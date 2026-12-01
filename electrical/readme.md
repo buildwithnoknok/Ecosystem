@@ -35,6 +35,23 @@ so without external ones the host never sees a device unplug or restart and does
 the brain resets. Below the USB 15 k nominal on purpose; a full-speed device's 1.5 k pull-up still holds
 D+ near 2.5 V. Harmless on an RP2040. Reference: MOD-0011 rev 1.1 (spec, section 2).
 
+**Several USB modules on one host port: use a hub WITHOUT its own power supply** (bench-tested Dec 2026, DEV-190,
+noknok LEDs 8x + LEDs 16x on the noknok PicoHub host port J2):
+- A plain bus-powered hub works: J2 powers the hub and the modules (switched 5 V, up to 1.45 A). Enumeration,
+  control, firmware update and rescue all worked through it.
+- A hub with a power input ("USB-C PD pass-through" hubs, made to charge a laptop) does **not** connect while its
+  supply is plugged in: its uplink then acts as a charger, and J2 never powers a charger, so neither side switches
+  on. Unplug the hub's supply (it then works as a bus-powered hub). Do not plug the supply in while the hub is on J2.
+- Behind a hub a LEDs 16x sees only default USB power and limits its LEDs to 450 mA (direct on J2: 1000 mA). Two
+  modules at full brightness behind one hub: the whole PicoHub (brain and I2C modules included) drew about 3.7 W
+  from its input, and the 16x still saw 4.73 V. Well inside the J2 limit.
+- Hub quality matters. One cheap 4-port USB-A hub passed every short test but dropped single USB writes while a full
+  product was running (the product stopped with `USBError`); a USB-C hub ran the same product for 40 minutes without
+  an error. Test your hub with your product running, not only with a quick script.
+- On a board without the pull-downs above, a module plugged into the hub while the brain runs is only found after
+  a brain restart (or a J2 power cycle). With the pull-downs it should be found at once; not yet bench-tested
+  through a hub.
+
 ---
 
 ## 2. Power Rules
