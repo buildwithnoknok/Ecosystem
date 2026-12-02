@@ -94,6 +94,8 @@ Display v0.4.0 (identical ~20-line block in each).
 
 ### 3a. Status LED on PD1: the app turns SWD off itself (CH32V003, decided 22 Nov 2026)
 
+> **Not released yet.** The behaviour below is that of stage-1 V003 **1.3.0** (DEV-22, ADR-012). It is written and bench-tested but **not served**: it was withdrawn from system v1.5.0 (DEV-316) and is planned for a later version. The released stage-1 is still **1.2.0** (status LED ~3 Hz, no `0xB4` at `0x7E`).
+
 PD1 is both the SWD pin (SWIO) and the status LED. Stage-1 (V003 1.3.0, DEV-22) does **not** touch
 SDI or PD1 when it starts a valid app: stage-1 has no automatic rollback, an app is OTA-fixable.
 An app that drives the status LED must therefore turn SDI off **itself**, by this rule:
