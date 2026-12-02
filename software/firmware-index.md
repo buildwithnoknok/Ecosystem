@@ -149,7 +149,7 @@ layout and index, all in repo `module-I2C-bootloader`:
 | Chip family | Used by | Index | Image | Layout |
 | --- | --- | --- | --- | --- |
 | `CH32V003` | Buzzer, Knob, LED Button, Display | `firmware/index.json` | `firmware/bin/noknok_stage1.bin` | 2 |
-| `CH32X035` | PicoHub power manager (MOD-0011) | `firmware/index_x035.json` | `firmware/bin/noknok_stage1_x035.bin` | 3 |
+| `CH32X035` | PicoHub power manager (MOD-0011) | `firmware/index_x035.json` | `firmware/bin/noknok_stage1_x035.bin` | 3 (**not offered by the brain at present**, see below) |
 | `CH32V203` | LEDs, LEDs 16x (USB) | `module-USB-bootloader/firmware/index_v203.json` | `module-USB-bootloader/firmware/bin/noknok_usb_stage1.bin` | 4 |
 
 The CH32V203 entry is in a different repo (`module-USB-bootloader`) and needs USB bootloader
@@ -182,7 +182,7 @@ family** (registry 2.0.0, DEV-128; 2.1.0 adds `CH32V203`, DEV-237):
 "bootloader": {
   "stage1": {
     "CH32V003": { "repo": "module-I2C-bootloader", "index": ".../firmware/index.json" },
-    "CH32X035": { "repo": "module-I2C-bootloader", "index": ".../firmware/index_x035.json" },
+    "_CH32X035_withdrawn": "note only: no CH32X035 entry while stage-1 1.1.0 is withdrawn",
     "CH32V203": { "repo": "module-USB-bootloader", "index": ".../firmware/index_v203.json" }
   }
 }
@@ -195,6 +195,13 @@ offers a module only the one whose `layout` equals the module's own layout. A
 module whose layout matches none is left alone. So an image for one chip can never
 be offered to another, and a new chip family is one more key here, with no
 special case in the brain.
+
+> **CH32X035 is deliberately not listed (registry 2.1.1, 2 Dec 2026).** The X035 stage-1 1.1.0 was
+> withdrawn (DEV-317), so the brain offers the PicoHub power manager no bootloader update. Stage-1 1.0.0,
+> already on every PicoHub, stays valid. The entry comes back, with `index_x035.json`, only when a fixed
+> 1.1.0 is republished. The brain skips any key that is not an object with an `index` (the `_CH32X035_withdrawn`
+> note), so older brains read the file unchanged. Likewise the V003 stage-1 **1.3.0** is not served yet
+> (`index.json` stays at 1.2.0) until the brain fix of DEV-316 is on every brain.
 
 > Registry 1.x had a single `bootloader.stage1: {repo, index}` (CH32V003 only).
 > Brains older than DEV-128 find no `index` field in the 2.0.0 shape, log that no

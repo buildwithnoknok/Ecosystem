@@ -230,6 +230,12 @@ Zeros are not an answer (an older app replies zeros, and the CRC-8 of zeros is a
 brain only asks at addresses its saved state lists (and at `0x7E` for a parked module it does
 not know), never as a bus scan.
 
+> **What answers `0xB4` today.** The apps (Buzzer 3.6.0, Knob 2.4.0, LED Button 2.5.0, Display 0.8.0,
+> PicoHub 0.4.0+) answer it. The released stage-1 bootloaders (V003 1.2.0, X035 1.0.0) do **not**; a parked
+> module at `0x7E` is identified by `0xB3` GET_UID and the saved state. The brain asks `0xB4` at `0x7E` only
+> from stage-1 versions that are known to answer it (V003 1.3.0, planned, not released). Nothing changes
+> for a module that is not parked.
+
 ---
 
 ## Role system: stable names across reboots
