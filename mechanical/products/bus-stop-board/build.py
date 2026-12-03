@@ -7,14 +7,14 @@
 Needs: pip install cadquery trimesh numpy matplotlib   (Python 3.12, same as the other products)
 
 What it looks like (world frame: X right, Y away from the viewer, Z up; you look at it from -Y):
-  base     - 100 x 57 x 34 tray: PicoHub flat inside (turned 180 deg, so its USB-C power J1 and the Qwiic
-             ports J5/J6 face the back), 4 standoffs, weight pocket under the floor, rubber feet
+  base     - 100 x 57 x 26 tray on the ballast block: PicoHub flat inside (turned 180 deg, so its USB-C power J1 and the Qwiic
+             ports J5/J6 face the back), 4 standoffs, corner columns for the lid and ballast screws
   top      - ONE printed part: base lid + pole (14 mm square, bore d8.5 for the Qwiic cable) + a 45 deg
              flared capital + a platform that carries the button cap. Prints upright, no support.
   sign     - flag on the left of the pole with the noknok Display (landscape), screwed to the pole
   cover    - back cover of the sign
   cap      - LED Button housing on top of the pole, slides over the platform
-  weight_lid - closes the weight pocket from below
+  ballast  - ballast block under the base: 3 cells open upward for weight (washers, steel balls), prints flat
 
 Rounded edges, printable: every edge that lies on the bed in the print pose is a 45 degree chamfer blended
 into the wall with a radius ("soft edge"): it looks round and never overhangs more than 45 degrees. Edges
@@ -40,7 +40,7 @@ T = 150.0                     # total height (top of the button cap); Christophe
 WALL = 2.0
 # base tray
 BW, BD, BR = 100.0, 57.0, 8.0     # width, depth, vertical corner radius
-FLOOR = 10.0                  # floor thickness: weight lid 2 + pocket 6 + ceiling 2
+FLOOR = 10.0                  # top of the tray floor: ballast block 8 + tray floor 2
 LID_Z, LID_T = 34.0, 3.0      # tray walls end at LID_Z; the lid (part of `top`) sits on them
 HUB_Y0 = 4.0                  # front edge of the PicoHub board (2 mm from the front wall)
 HUB_Z0 = FLOOR + PICOHUB["cb"]    # underside of the hub PCB
@@ -117,33 +117,24 @@ def sign_to_world(w):
 
 # ---------------- parts ----------------
 TRAY_SCREWS = [(sx * (BW / 2 - WALL - 3.0), y) for sx in (-1, 1) for y in (WALL + 3.0, BD - WALL - 3.0)]
-POCKET = dict(cell=20.6, rib=5.0, depth=6.0, y0=10.0, y1=38.0, lid=2.0)   # cells take M10 washers (d20)
-POCKET_X = 1.5 * POCKET["cell"] + POCKET["rib"]                           # half width of the pocket
-LIDSCREWS = [(-(POCKET["cell"] / 2 + POCKET["rib"] / 2), 24.0), (POCKET["cell"] / 2 + POCKET["rib"] / 2, 24.0)]
+# Ballast block under the tray (v2, Christopher 3 Dec: the v1 pocket opened DOWNWARD, so its cell ceilings and ribs
+# printed in the air). Now a separate part that prints flat with its cells open UPWARD - no bridge at all. Fill it on
+# the table, screw it under the tray (4x from below into the tray's corner columns); the tray floor closes the cells.
+BAL = dict(t=8.0, floor=2.0, x=38.0, y0=WALL + 2.0, y1=BD - WALL - 2.0, rib=3.0, n=3)
+TRAY_FLOOR = FLOOR - BAL["t"]                     # 2.0: the tray floor on top of the ballast block
 
 
 def tray():
-    t = rrect(-BW / 2, BW / 2, 0, BD, 0, LID_Z, BR)
-    t = soft_edge(t, "<Z", 1.0, 2.5)
+    z0 = BAL["t"]                                  # the tray sits on the ballast block
+    t = rrect(-BW / 2, BW / 2, 0, BD, z0, LID_Z, BR)
     t = t.cut(rrect(-BW / 2 + WALL, BW / 2 - WALL, WALL, BD - WALL, FLOOR, LID_Z + 1, BR - WALL))
-    for (x, y) in TRAY_SCREWS:                                     # lid screw bosses (0.2 into the walls)
-        t = t.union(cyl(x, y, FLOOR - 0.1, LID_Z, 6.4).cut(cyl(x, y, LID_Z - 8.0, LID_Z + 0.1, M25_PILOT)))
-    for (hx, hy) in PICOHUB["holes"]:                              # PicoHub standoffs, pilot 6 mm deep
+    for (x, y) in TRAY_SCREWS:                     # corner columns: lid screws from the top, ballast screws from below
+        col = cyl(x, y, FLOOR - 0.1, LID_Z, 6.4)
+        col = col.cut(cyl(x, y, LID_Z - 8.0, LID_Z + 0.1, M25_PILOT)).cut(cyl(x, y, z0 - 0.1, z0 + 8.0, M25_PILOT))
+        t = t.union(col)
+    for (hx, hy) in PICOHUB["holes"]:              # PicoHub standoffs, pilot 6 mm deep
         x, y = hub_xy(hx, hy)
         t = t.union(cyl(x, y, FLOOR - 0.1, HUB_Z0, 5.8).cut(cyl(x, y, HUB_Z0 - 6.0, HUB_Z0 + 0.1, M25_PILOT)))
-    # weight pocket, open from below: 3 cells (bridges of 20.6 mm), 2 ribs that take the lid screws
-    P = POCKET
-    x = -POCKET_X
-    for i in range(3):
-        t = t.cut(box(x, x + P["cell"], P["y0"], P["y1"], P["lid"] - 0.01, P["lid"] + P["depth"]))
-        x += P["cell"] + P["rib"]
-    t = t.cut(box(-POCKET_X - 1, POCKET_X + 1, P["y0"] - 1, P["y1"] + 1, -0.1, P["lid"]))   # lid rebate
-    for (x, y) in LIDSCREWS:
-        t = t.cut(cyl(x, y, P["lid"] - 0.1, P["lid"] + 6.0, M25_PILOT))
-    # rubber feet d10 x 1 (0.5 mm recess, foot stands 0.5 proud)
-    for sx in (-1, 1):
-        for y in (7.0, 50.0):
-            t = t.cut(cyl(sx * 42.5, y, -0.1, 0.5, 10.4))
     # back wall: USB-C power slot at J1 (15 x 9 lets a normal overmould pass, see REVIEW-Theo W3)
     jx, _ = hub_xy(*PICOHUB["usb_power"])
     zc = HUB_Z0 + PCB_T + 1.6
@@ -155,13 +146,22 @@ def tray():
     return t
 
 
-def weight_lid():
-    P, c = POCKET, 0.25
-    l = box(-POCKET_X - 1 + c, POCKET_X + 1 - c, P["y0"] - 1 + c, P["y1"] + 1 - c, 0, P["lid"])
-    l = l.edges("|Z").fillet(1.0)
-    for (x, y) in LIDSCREWS:
-        l = l.cut(countersink(x, y, 0.0, down=False))
-    return l
+def ballast():
+    b = rrect(-BW / 2, BW / 2, 0, BD, 0, BAL["t"], BR)
+    b = soft_edge(b, "<Z", 1.0, 2.5)                # desk edge (on the bed): round, printable
+    cw = (2 * BAL["x"] - (BAL["n"] - 1) * BAL["rib"]) / BAL["n"]
+    x = -BAL["x"]
+    for i in range(BAL["n"]):                      # cells open upward: walls rise from the bed, nothing in the air
+        b = b.cut(rrect(x, x + cw, BAL["y0"], BAL["y1"], BAL["floor"], BAL["t"] + 1, 1.5))
+        x += cw + BAL["rib"]
+    for (x, y) in TRAY_SCREWS:                     # countersunk from below (45 deg cone = the overhang limit)
+        b = b.cut(countersink(x, y, 0.0, down=False))
+    return b
+
+
+def ballast_volume():
+    cw = (2 * BAL["x"] - (BAL["n"] - 1) * BAL["rib"]) / BAL["n"]
+    return BAL["n"] * cw * (BAL["y1"] - BAL["y0"]) * (BAL["t"] - BAL["floor"])
 
 
 def top():
@@ -270,7 +270,7 @@ def main():
         "sign": sign_to_world(sign_frame()),
         "sign_cover": sign_to_world(sign_cover()),
         "cap": cap(),
-        "weight_lid": weight_lid(),
+        "ballast": ballast(),
     }
     bad = []
     for gn, gh in ghosts().items():
@@ -291,13 +291,14 @@ def main():
             n, p.val().isValid(), len(p.solids().vals()), volume(p), bb.xlen, bb.ylen, bb.zlen))
         cq.exporters.export(p, os.path.join(OUT, "bus-stop-board_%s.step" % n))
         to_mesh(p, os.path.join(OUT, "_assembly_%s.stl" % n))
-    # STL in PRINT pose: base, top, weight lid as they are; sign face down; cover and cap outside face down
+    # STL in PRINT pose: base, top, ballast as they are; sign face down; cover and cap outside face down
     to_mesh(print_pose(parts["base"], False), os.path.join(OUT, "bus-stop-board_base.stl"))
     to_mesh(print_pose(parts["top"], False), os.path.join(OUT, "bus-stop-board_top.stl"))
     to_mesh(print_pose(sign_frame(), True), os.path.join(OUT, "bus-stop-board_sign.stl"))
     to_mesh(print_pose(sign_cover(), False), os.path.join(OUT, "bus-stop-board_sign_cover.stl"))
     to_mesh(print_pose(parts["cap"], True), os.path.join(OUT, "bus-stop-board_cap.stl"))
-    to_mesh(print_pose(parts["weight_lid"], False), os.path.join(OUT, "bus-stop-board_weight_lid.stl"))
+    to_mesh(print_pose(parts["ballast"], False), os.path.join(OUT, "bus-stop-board_ballast.stl"))
+    print("ballast cells %.1f cm3 = about %.0f g of steel" % (ballast_volume() / 1000, ballast_volume() / 1000 * 7.85 * 0.6))
     print("total height %.1f mm; sign Z %.0f-%.0f; flare from %.1f; platform %.1f-%.1f" % (
         T, S_Z0, S_Z0 + SH, FLARE0, PLAT0, PLAT1))
     return parts

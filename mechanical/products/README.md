@@ -15,7 +15,7 @@ Made first by the exploration account (20 Nov 2026), reviewed and merged by Theo
 | --- | --- | --- |
 | Focus Timer (poc `focus-timer-v1`) | desk wedge, 30 degree face: PicoHub flat inside, Display, Knob, LED Button, Buzzer on the face | [focus-timer/](focus-timer/README.md): shell, base, knob cap |
 | Quiz Buzzers (poc `quiz-buzzers-v1`) | one console (same wedge: Display + Buzzer) and four team pucks (one LED Button each) | [quiz-buzzers/](quiz-buzzers/README.md): console shell + base, 4 puck bodies, puck base x4 |
-| Bus Stop Board (poc `bus-stop-board-v1`) | 150 mm bus stop: base with PicoHub + weight pocket, pole, Display as the sign, LED Button on top (DEV-329) | [bus-stop-board/](bus-stop-board/README.md): base, top (lid + pole), sign, sign cover, cap, weight lid |
+| Bus Stop Board (poc `bus-stop-board-v1`) | 150 mm bus stop: base with PicoHub + weight pocket, pole, Display as the sign, LED Button on top (DEV-329) | [bus-stop-board/](bus-stop-board/README.md): base, top (lid + pole), sign, sign cover, cap, ballast block |
 
 The same wedge generator (`lib/wedge.py`) serves every product with a Display and a row of controls (Metronome, Stopwatch,
 Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class), not a new design.
