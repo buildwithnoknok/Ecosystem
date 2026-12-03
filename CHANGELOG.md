@@ -11,12 +11,136 @@ reports and delivery checklists are not part of this file.
 ## Unreleased
 
 - Lamp shades for the noknok LEDs 16x: ready-made STLs in `mechanical/lamp-shades/` (mushroom, flutes, facet globe, rocket, moon and stars, police car, hero lamp, red egg, with optional diffusers), made by the Housing Configurator's shade buttons on the existing ø44 bayonet. Nothing printed yet. Breaking: no.
-- DEV-281 - data products: new optional manifest field `needs` (`["internet"]`: the app says "needs your home Wi-Fi"; information only, the brain never refuses on it), `text` settings documented (`help`, untrusted-input rules), new authoring chapter "Data feeds (`noknok_feeds`)" with the rules measured on a real Pico 2 W. Breaking: no (additive; every existing manifest still validates).
-- DEV-280 - manifest `3d_files` has a format: a list of parts `{part, file, qty, orientation, notes}` (schema + docs). Existing manifests (all `[]`) still validate. Breaking: no.
-- DEV-280 - new `mechanical/products/`: printable housings for finished products, generated with CadQuery (scripts + print-ready STL in the repo, STEP as release assets). Focus Timer desk wedge (shell, base, knob cap) and Quiz Buzzers (console + 4 team pucks), one shared wedge generator, fit coupon. Print-proven so far: the knob cap (D13) and the fit coupon (shaft bore 6.2, M2.5 pilot 2.4). The wedge shell/base, pucks and console are NOT printed yet; heat (DEV-146) and the USB-C plug are untested. The README lists the exact next prints. Docs/CAD only. Breaking: no.
-- DEV-251 (docs follow-up) - `authoring-products.md`: how a `product.py` uses third-party boards (`tp.attach()`, readings can be `None`, naming boards without an ID, pull-up warnings, link to the brain-Pico API (RAM figures live there)) and the known hot-plug edge case from ADR-011; `software/readme.md` links the registry. Docs only. Breaking: no.
-- DEV-268 - product manifests declare what they need from a brain instead of naming a board: new optional `requires` (`usb_host`, `i2c_b`, `ble`; derived from USB modules when left out), `brain_type` is now optional and deprecated (ignored). Brains report `hello.capabilities` (brain-Pico code.py 0.49) and refuse a product they cannot run; the app checks before sending the WiFi details (app 1.12.0). Every existing manifest still validates. Breaking: no.
-- DEV-251 - third-party Qwiic / Stemma QT boards: new registry `software/thirdparty-boards.json` (7 boards, version 1.0.0: addresses, identification, bus load, capabilities, pull-up removal), manifest schema accepts `modules_required[].thirdparty: true` with a type from the registry (additive; every existing manifest still validates), new check `software/tools/check_thirdparty_registry.py` (registry <-> schema <-> brain library, runs in CI), authoring-products.md chapter "Third-party boards". Brain library and ops follow in brain-Pico (DEV-248, DEV-249). Breaking: no.
+
+## v1.5.0 - 2026-12-03
+
+Every module can now say who it is. The noknok Buzzer, Knob, LED Button and Display, and the noknok PicoHub, answer a new
+standard command that returns their unique ID and type. The brain uses it to check that the module sitting at a saved
+address really is the module it remembers, so a Qwiic or Stemma QT board from another maker that ends up at the same
+address is no longer mistaken for a noknok module.
+
+**There is no bootloader update in this release.** Modules keep the bootloader they have today.
+
+### Pinned component versions
+
+| Component | Version | Source |
+|---|---|---|
+| noknok Buzzer firmware | 3.6.0 | [module-I2C-buzzer](https://github.com/buildwithnoknok/module-I2C-buzzer) |
+| noknok Knob firmware | 2.4.0 | [module-I2C-knob](https://github.com/buildwithnoknok/module-I2C-knob) |
+| noknok LED Button firmware | 2.5.0 | [module-I2C-ledbutton](https://github.com/buildwithnoknok/module-I2C-ledbutton) |
+| noknok Display firmware | 0.8.0 | [module-I2C-1.42-display](https://github.com/buildwithnoknok/module-I2C-1.42-display) |
+| noknok PicoHub firmware | 0.4.1 | [module-I2C-picohub-MOD-0011](https://github.com/buildwithnoknok/module-I2C-picohub-MOD-0011) |
+| Brain (code / noknok.py) | 0.56 / 1.34 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Module bootloader (stage-1) | unchanged: I2C modules 1.2.0, PicoHub 1.0.0 | [module-I2C-bootloader](https://github.com/buildwithnoknok/module-I2C-bootloader) |
+| Module registry | 2.1.1 | [Ecosystem](https://github.com/buildwithnoknok/Ecosystem) `software/modules.json` |
+
+### Highlights
+
+- **Standard identity command (`0xB4`, GET_ID).** Write `0xB4`, read 10 bytes: the module's 8-byte unique ID, its type and a checksum, the same
+  bytes it already sends during enumeration. It answers at any time once it has an address. Open spec in `software/readme.md`.
+- **The brain checks identity before it restores a remembered module.** A different noknok module at a saved address is not restored but
+  re-enumerated as itself; silence from a module that is known to answer `0xB4` means "something else is here" (a third-party board), and the
+  brain leaves it alone. Modules with older firmware keep working with the older check.
+- **Module apps carry their type in a small header** (Buzzer, Knob, LED Button, Display), a preparation for the bootloader work planned next.
+
+### Breaking changes
+
+None. Older modules and older brains keep working: a module without the new command is identified the old way.
+
+### Known limits
+
+- The bootloader at address `0x7E` does not answer the new command yet (apps only). Rescue of a module stuck in its bootloader works as before.
+
+### Component changelogs
+
+[Buzzer](https://github.com/buildwithnoknok/module-I2C-buzzer/blob/main/CHANGELOG.md) |
+[Knob](https://github.com/buildwithnoknok/module-I2C-knob/blob/main/CHANGELOG.md) |
+[LED Button](https://github.com/buildwithnoknok/module-I2C-ledbutton/blob/main/CHANGELOG.md) |
+[Display](https://github.com/buildwithnoknok/module-I2C-1.42-display/blob/main/CHANGELOG.md) |
+[PicoHub](https://github.com/buildwithnoknok/module-I2C-picohub-MOD-0011/blob/main/CHANGELOG.md) |
+[Bootloader](https://github.com/buildwithnoknok/module-I2C-bootloader/blob/main/CHANGELOG.md)
+
+*Release notes compiled with the help of AI; see the [safety and license page](https://buildwithnoknok.github.io/safety-and-license/).*
+
+## v1.4.0 - 2026-12-03
+
+Third-party boards, an updatable bootloader for the USB modules, and a calmer brain. The brain now recognises Qwiic and
+Stemma QT boards from other makers, the noknok LEDs modules can update their own bootloader over the air, and the brain no longer
+runs out of memory during the daily module update or under heavy app traffic.
+
+### Pinned component versions
+
+| Component | Version | Source |
+|---|---|---|
+| noknok Buzzer firmware | 3.6.0 | [module-I2C-buzzer](https://github.com/buildwithnoknok/module-I2C-buzzer) |
+| noknok Knob firmware | 2.4.0 | [module-I2C-knob](https://github.com/buildwithnoknok/module-I2C-knob) |
+| noknok LED Button firmware | 2.5.0 | [module-I2C-ledbutton](https://github.com/buildwithnoknok/module-I2C-ledbutton) |
+| noknok LEDs firmware | 1.8.3 | [module-usb-led](https://github.com/buildwithnoknok/module-usb-led) |
+| noknok LEDs 16x firmware | 2.2.2 | [module-usb-led-16x](https://github.com/buildwithnoknok/module-usb-led-16x) |
+| noknok Display firmware | 0.8.0 | [module-I2C-1.42-display](https://github.com/buildwithnoknok/module-I2C-1.42-display) |
+| noknok PicoHub power manager firmware | 0.4.1 | [module-I2C-picohub-MOD-0011](https://github.com/buildwithnoknok/module-I2C-picohub-MOD-0011) |
+| I2C module bootloader (stage-1) | unchanged: I2C modules 1.2.0, PicoHub 1.0.0 | [module-I2C-bootloader](https://github.com/buildwithnoknok/module-I2C-bootloader) |
+| USB module bootloader (stage-1), CH32V203 | 2.0.0 (flash layout 4) | [module-USB-bootloader](https://github.com/buildwithnoknok/module-USB-bootloader) |
+| Module registry (`software/modules.json`) | 2.1.1 | this repository |
+| Third-party board registry (`software/thirdparty-boards.json`) | 1.0.0 | this repository |
+| Brain library (`noknok.py`) | 1.34 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Brain USB driver (`noknok_usb.py`) | 1.4 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Brain app channel (`noknok_rpc.py`) | 0.7.2 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Brain data feeds (`noknok_feeds.py`) | 0.1.1 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Brain provisioning (`code.py`; program in `noknok_main.py`) | 0.56 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Products | Button Light 1.0.1, Smart Lamp Mini 1.0.0, Smart Lamp Midi 2.0.0, Smart Alarm Maxi 1.0.2, Smart Lamp Maxi 1.1.1, Multicolor Lamp 16x 1.0.0, Whack-a-Mole 1.0.0, Focus Timer 1.0.0, Quiz Buzzers 1.0.0 (catalog 2.9.0) | [poc](https://github.com/buildwithnoknok/poc) |
+| noknok app | 1.13.3 (build 38; store rollout follows) | closed source |
+
+Tested together with the module apps of v1.5.0 (released at the same time) on brain-Pico `main` at commit 70b2d63.
+
+### Highlights
+
+- **Third-party Qwiic and Stemma QT boards.** The brain recognises seven common boards from other makers on its I2C buses, lets
+  you name a board it cannot identify, and warns when pull-up resistors overload a bus or two boards share an address. The app
+  shows them on a new "Modules and boards" page, and products can use them. Registry and rules: `software/thirdparty-boards.json`
+  and `authoring-products.md`.
+- **USB modules can update their own bootloader.** noknok LEDs and LEDs 16x now have a two-stage bootloader: stage-0 never changes,
+  stage-1 is updated over USB by the brain's daily check. Existing USB modules need one full-image flash to get it; a module that
+  was not re-flashed keeps working as before.
+- **Products say what they need.** A manifest can list what it needs from a brain (`requires`: USB host, second I2C bus,
+  Bluetooth) and from the home network (`needs: ["internet"]`). The brain refuses a product it cannot run and the app checks
+  before it sends your WiFi details.
+- **Data products and a data-feed library.** Bus Stop Board, Weather Board and Power Price Board show public data through the new
+  `noknok_feeds` library, so a product contains no network code.
+- **A calmer brain.** The status reply fits in one network packet, a client that closes every connection no longer exhausts the
+  brain's memory (31-35 % ping loss before, 0-4 % now), the app paces rapid settings changes, and the daily module update no longer
+  runs out of memory when it saves its state or starts a large product.
+- **Better setup.** Each brain's setup hotspot has its own name (`noknok-setup-xxxx`); the app finds the brain by name first, can
+  join the hotspot for you, shows product pictures, supports Android password autofill for the WiFi password and accepts an open
+  network for setup.
+- **PicoHub power manager 0.4.1.** Power profile for 9 V / 3 A sources with an optional 12 V step, and a fix for a boot loop after
+  the Pico reset command.
+- **Steadier LED output.** LEDs 16x 2.2.2 and LEDs 1.8.3 no longer shift a frame by one bit when frames are re-sent quickly
+  (about 4-5 % of fast re-sent frames before).
+- **For makers.** Community products in the public poc show credit and a "Community" label; a submission validator and CI checks
+  are in the repository.
+- **Docs and CAD.** Printable housings for Focus Timer and Quiz Buzzers (CadQuery scripts, STL), a format for `3d_files` in
+  manifests, and a rule for several USB modules behind one hub.
+
+### Breaking changes
+
+- **USB modules (LEDs, LEDs 16x): new flash layout 4.** To get the updatable bootloader, flash each module once with the
+  `*_full.bin` image from its repository (SWD or BOOT0). Until then it keeps working and is not offered the stage-1 update.
+- **Brain status reply (code 0.53):** the default `status` no longer contains third-party rows, `link` or `last_bad_request`. Use
+  `status {"full": true}` for the old reply, `mem` for `link`, `status {"since": n}` for event pages. The app already does;
+  bench tools and scripts that read those fields must switch.
+- **Product start (code 0.56):** a product is imported instead of exec'd; one that relied on `__name__ == "__main__"` would not
+  run its main block. No product in `poc` does.
+- **Manifest `brain_type` is deprecated and ignored** (use `requires`); existing manifests still validate.
+- **Setup hotspot name:** `noknok-setup-xxxx` per brain instead of one shared name; older app versions look for the old name.
+
+### Known limitations
+
+- Two apps talking to one brain at the same time can still stall its network for minutes (DEV-295, in the backlog).
+
+Component details: each repository's `CHANGELOG.md` (links in the table).
+
+*Release notes compiled with the help of AI; see the [safety and license page](https://buildwithnoknok.github.io/safety-and-license/).*
 
 ## v1.3.1 - 2026-11-10
 
