@@ -10,6 +10,7 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
+- Bus Stop Board housing (DEV-329): a 150 mm bus stop in `mechanical/products/bus-stop-board/`, six parts (base with the PicoHub and a weight pocket, lid + pole in one part, Display sign + cover, LED Button cap on top, weight lid), rounded edges that print without support, Qwiic cables inside the pole. CadQuery source, STLs in print pose. Nothing printed yet. Breaking: no.
 - Lamp shades for the noknok LEDs 16x: ready-made STLs in `mechanical/lamp-shades/` (mushroom, flutes, facet globe, rocket, moon and stars, police car, hero lamp, red egg, with optional diffusers), made by the Housing Configurator's shade buttons on the existing ø44 bayonet. Nothing printed yet. Breaking: no.
 
 ## v1.5.0 - 2026-12-03

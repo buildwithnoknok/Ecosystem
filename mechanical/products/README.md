@@ -15,6 +15,7 @@ Made first by the exploration account (20 Nov 2026), reviewed and merged by Theo
 | --- | --- | --- |
 | Focus Timer (poc `focus-timer-v1`) | desk wedge, 30 degree face: PicoHub flat inside, Display, Knob, LED Button, Buzzer on the face | [focus-timer/](focus-timer/README.md): shell, base, knob cap |
 | Quiz Buzzers (poc `quiz-buzzers-v1`) | one console (same wedge: Display + Buzzer) and four team pucks (one LED Button each) | [quiz-buzzers/](quiz-buzzers/README.md): console shell + base, 4 puck bodies, puck base x4 |
+| Bus Stop Board (poc `bus-stop-board-v1`) | 150 mm bus stop: base with PicoHub + weight pocket, pole, Display as the sign, LED Button on top (DEV-329) | [bus-stop-board/](bus-stop-board/README.md): base, top (lid + pole), sign, sign cover, cap, weight lid |
 
 The same wedge generator (`lib/wedge.py`) serves every product with a Display and a row of controls (Metronome, Stopwatch,
 Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class), not a new design.
@@ -35,6 +36,7 @@ Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class),
 | Stiffness of the 60 mm back wall at 1.6 mm | **NOT tested** (fallback: 2.0 mm on the back wall only). |
 | Qwiic cable bend in the 3 mm gap; PicoHub/Pico micro-USB access | **NOT checked** (no opening; the case must be opened to reach them). |
 | Puck: deck slap loads (hit it 20 times), key opening 16.4 x 16.2 | **NOT tested** (key opening equals the print-proven configurator value). |
+| Bus Stop Board (all 6 parts) | **NOT printed** (3 Dec 2026). Computer checks only; open points in [bus-stop-board/README.md](bus-stop-board/README.md). |
 
 Do not describe any housing as "fit-tested" except the knob cap and the coupon.
 
