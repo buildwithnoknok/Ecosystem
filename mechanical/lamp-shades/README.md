@@ -53,7 +53,7 @@ Same bayonet foot, same configurator buttons (one per part). Each is my own take
 
 | Shade | Parts | Size | Notes |
 | --- | --- | --- | --- |
-| Kids rocket | `rocket_body` (3 fins, round-hole perforation) + `rocket_nose` (colour 2) | about 126 mm | Nose presses onto a thin spigot ring on the body (6 crush ribs). Fins have a 45 degree underside. |
+| Kids rocket | `rocket_body` (3 fins, round-hole perforation) + `rocket_nose` (colour 2) | about 126 mm | Nose presses onto a thin spigot ring on the body (6 crush ribs). Fins have a 45 degree underside. Nose STL regenerated 4 Dec 2026: flat inner ceiling under the tip (the old one had a floating region in Bambu Studio). |
 | Moon and stars | `stars` | 110 mm | Wide tube (76 mm) after a 45 degree flare out of the bayonet, OPEN at the top, 1.6 mm wall. About 150 stars, six crescent moons and one shooting star cut through the wall. |
 | Police car | `police_car` | 88 x 52 x 64 mm | Generic toy car, not a licensed model, rounded. Wheels and the body edge sit on the base level (the cover face), the underside is open, a thin 45 degree cone inside joins the bayonet to the body. **Prints upside down** (roof on the bed, the light bar is its foot, bayonet pointing up); the STL is already in that pose. Paint the light bar red and blue. |
 | Hero lamp | `hero_head` + `hero_face` + `hero_body` | about 155 mm assembled | See "Hero lamp assembly" below. The 16x is the face. Blocky hero with a lightning bolt and belt, no cape. **The neck cradle assumes the 16x housing box is 54 mm wide and 54 mm tall (`HERO.boxW`). Measure the real box and change that number before printing the body.** |
