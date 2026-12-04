@@ -114,8 +114,9 @@ A maker can give you one of these, or write their own in the same shape:
 Everything about noknok products is open. A product reaches the noknok app in one of two ways:
 
 - **Pull request:** fork `buildwithnoknok/poc`, put the files in `manifests/`, `scripts/`,
-  `images/` and add one line to `manifests/catalog.json` (see the poc README, "Contributing a
-  product"), open a pull request. The same validator runs on it.
+  `images/`, propose the product's line in `manifests/catalog.json` (see the poc README,
+  "Contributing a product"), open a pull request. The same validator runs on it. A maker may
+  propose catalog changes, but only the noknok team merges them.
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
 To try it on their own brain first, the maker runs
