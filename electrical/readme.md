@@ -48,6 +48,9 @@ noknok LEDs 8x + LEDs 16x on the noknok PicoHub host port J2):
 - Hub quality matters. One cheap 4-port USB-A hub passed every short test but dropped single USB writes while a full
   product was running (the product stopped with `USBError`); a USB-C hub ran the same product for 40 minutes without
   an error. Test your hub with your product running, not only with a quick script.
+  Since brain code.py 0.66 / noknok_usb 1.9 (DEV-303) such a drop no longer stops the product: the brain retries the
+  write, finds the modules again and, if the hub left them in a stuck state, power-cycles J2 by itself (the LEDs go
+  dark for about 20 s, then come back with their colours). A better hub still avoids those dark seconds.
 - On a board without the pull-downs above, a module plugged into the hub while the brain runs is only found after
   a brain restart (or a J2 power cycle). With the pull-downs it should be found at once; not yet bench-tested
   through a hub.
