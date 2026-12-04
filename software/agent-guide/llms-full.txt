@@ -30,7 +30,7 @@ Or load the parts you need:
 Licence: this guide CC BY-SA 4.0, code MIT. Written by the noknok team with the help of AI.
 Safety and licence notes: https://buildwithnoknok.github.io/safety-and-license/
 
-Built from: noknok.py 1.36, noknok_usb.py 1.7, noknok_feeds.py 0.1.1, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
+Built from: noknok.py 1.37, noknok_usb.py 1.7, noknok_feeds.py 0.1.1, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
 
 
 ==============================================================================
@@ -83,7 +83,10 @@ module or a module function that does not exist, stop and tell the maker.
    example). Every `config_schema` entry has a `default` (except `info`). `files[]` has one
    entry with `"dest": "product.py"` and as `url` the raw address the script will have once
    published: `https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/<name>.py`
-   (the validator reads the local `product.py` next to the manifest).
+   (the validator reads the local `product.py` next to the manifest). Then
+   `python tools/validate_product.py --fix-hashes --folder <dir>` writes each file's `size` and
+   `sha256`; run it again after every change. Helper modules or data files are extra `files[]`
+   entries (at most 8 files, names not used by the brain; see product-manifest.md).
 4. **Write `product.py`.** Follow the lifecycle in authoring-products.md: `Conductor()`,
    `enumerate()` (or `enumerate_all()` when a USB module is used), check the modules you need
    are there, signal ready, main loop. Use `c.settings` for everything the app may change.
@@ -215,8 +218,11 @@ rather than duplicating them (duplication drifts out of date).
 | 4 | *(optional)* housing files + `README` | 3D housing (Theo) and docs, added when the physical product is designed. |
 
 Both files live in the **public `poc` repo**. The manifest's `files[].url` are
-**raw GitHub URLs** the app fetches at provision time, so your script must be
-pushed to `main` for the product to install.
+**raw GitHub URLs** the brain fetches at provision time, so your script must be
+pushed to `main` for the product to install. Each entry also carries the file's `size` and
+`sha256`, written by `python tools/validate_product.py --fix-hashes <id>` (run it after every
+change to a file). A product may ship helper modules and data files next to `product.py`
+(DEV-120): see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain).
 
 ---
 
@@ -615,8 +621,8 @@ For a **role-based** product instead, read
    the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets)
    and the picture. Python 3 standard library only, works offline after the first run. The
    same check runs on every pull request; WARNINGs are for the human reviewer.
-3. Manifest `files[].url` point at raw `main` URLs; `module_firmware` declares a
-   `min` per module type.
+3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
+   (`--fix-hashes`); `module_firmware` declares a `min` per module type.
 4. Added to `catalog.json` (new product line + bump `catalog_version` + `updated`).
 5. `git push` — the app fetches from `main`, so unpushed = uninstallable.
 6. Bench-test on real hardware: enumerate, run, verify behaviour.
@@ -693,7 +699,9 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
       "dest": "product.py",
       "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/smart_lamp.py",
       "version": "1.0.0",
-      "required": true
+      "required": true,
+      "size": 13634,
+      "sha256": "7384f9e060a1b7003cfda6f94a6bca35111a58b6755af8583bd2343b328d452c"
     }
   ],
 
@@ -732,7 +740,7 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `requires` | no | Brain capabilities the product needs beyond I2C (DEV-268): `usb_host` (a USB host port, for USB modules), `i2c_b` (a second I2C bus), `ble`. Leave it out and it is derived: `usb_host` when `modules_required` has a `usb_*` module, else nothing. The brain reports what it has in `hello.capabilities` (code.py 0.49+); the app does not send the WiFi details to a brain that lacks a need, and the brain refuses `provision` with reason `brain_lacks`. A written list that leaves out `usb_host` while a USB module is required is a validator error. |
+| `requires` | no | Brain capabilities the product needs beyond I2C (DEV-268): `usb_host` (a USB host port, for USB modules), `i2c_b` (a second I2C bus), `ble`, `files` (installs a multi-file product, code.py 0.65+). Leave it out and it is derived: `usb_host` when `modules_required` has a `usb_*` module, `files` when `files[]` has more than one entry, else nothing. The brain reports what it has in `hello.capabilities` (code.py 0.49+); the app does not send the WiFi details to a brain that lacks a need, and the brain refuses `provision` with reason `brain_lacks`. A written list that leaves out `usb_host` while a USB module is required is a validator error. |
 | `needs` | no | What the customer's home must provide that is not a module (DEV-281): `["internet"]` = the product reads public data over the home Wi-Fi (bus departures, weather, power price). The app shows "needs your home Wi-Fi" on the product page. Unlike `requires` the brain never refuses a product because of `needs`: it is information, and a product must keep working (show "no data") when the network is away. `validate_product.py` makes `needs: ["internet"]` mandatory when the script imports `noknok_feeds`. |
 | `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
 | `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
@@ -783,19 +791,45 @@ gate, is in [`firmware-index.md`](firmware-index.md).
 
 ## `files` — what gets installed on the brain
 
-**Today exactly one entry is used:** the one whose `dest` is `product.py`. The app takes its
-`url` and sends it to the brain as `script_url`; the brain downloads that single file,
-compile-checks it and stores it as `/data/product.py` (never on the CIRCUITPY root). The
-brain never reads the manifest itself, so any other entry, and the `version` and `required`
-keys, are ignored for now. Keep them in the manifest anyway: they describe intent and keep
-the format open for multi-file products later.
+A product is `product.py` plus, if it wants, up to seven more files: helper modules (`.py` or
+`.mpy`), a driver for a non-noknok board, or data files (`.json`, `.txt`, `.bmp`, `.bin`).
+
+**How it is installed (DEV-120, code.py 0.65+).** The app sends the brain the manifest's own raw
+URL (`manifest_url`); the brain reads `files[]` itself. It downloads every entry into a free slot
+folder (`/data/p0` or `/data/p1`), checks each file (size and `sha256` against the manifest, a
+compile check for `.py`, the format header for `.mpy`), and only when every `required` file is in
+switches to the new slot. A failed required file or a power cut leaves the old product running;
+never half a product. A file with `"required": false` that fails is left out and the product
+starts without it.
+
+- **Sources.** The brain accepts files only from the reviewed `poc` repo:
+  `https://raw.githubusercontent.com/buildwithnoknok/poc/main/...` (decided 4 Dec 2026). To try an
+  unpublished product on your own brain, add your source to its `settings.toml`, e.g.
+  `NOKNOK_DEV_SOURCES = "https://raw.githubusercontent.com/<you>/poc/"` (needs USB access to the
+  brain), then use `tools/dev_install.py`.
+- **Importing a helper.** The product runs from its slot folder, which is first on the import path:
+  `import my_helper` finds `my_helper.py` / `my_helper.mpy`. A data file is read next to the
+  script: `open(__file__.rsplit("/", 1)[0] + "/stops.json")`. Read only — never write files.
+- **Names.** Lower-case letters, digits and `_`, no folders. Names the brain itself uses are
+  refused so a helper can never replace brain code: `noknok*`, `adafruit_*`, `code`, `boot`,
+  `main`, `safemode`, `settings`, `product` (except `product.py`), built-ins such as `json`, and any
+  library already on the brain.
+- **Limits.** At most 8 files and 128 KB together. Prefer `.mpy` for big helpers (less RAM; build
+  it with the `mpy-cross` of the brain's CircuitPython version).
+- **More than one file** means older brains (before code.py 0.65) cannot run the product: the
+  validator then derives `requires: ["files"]`, and the app refuses such a brain with "update the
+  brain" instead of installing half of it.
+- **Older apps** send only `script_url` (the `product.py` entry). The brain then installs
+  `product.py` alone, as it always did, without the hash check.
 
 | Key | Required | Notes |
 | --- | --- | --- |
-| `dest` | yes | Target file name. Must include one entry with `product.py` (the only one installed today, as `/data/product.py`). |
-| `url` | yes | Raw GitHub URL to the source (usually `poc/scripts/`). Must be pushed to `main` — unpushed means uninstallable. |
-| `version` | yes | Version of this file. Informational; not checked by app or brain today. |
-| `required` | yes | Intended: if `true`, provisioning fails when the file can't be fetched. Not evaluated today: a failed `product.py` download always keeps the brain in setup / the old product. |
+| `dest` | yes | File name on the brain (rules above). Exactly one entry is `product.py`. |
+| `url` | yes | Raw URL in the `poc` repo (`.../poc/main/scripts/...`). Must be pushed to `main`: unpushed means uninstallable. |
+| `version` | yes | Version of this file. Informational. |
+| `required` | yes | `true`: the install fails when this file can't be fetched or checked, and the old product keeps running. `false`: optional. `product.py` is always required. |
+| `size` | yes | Bytes. Written by `python tools/validate_product.py --fix-hashes <folder or id>` in `poc`, never typed. |
+| `sha256` | yes | Lower-case hex SHA-256 of the file, written by the same `--fix-hashes`. The validator fails when it no longer matches the file (run `--fix-hashes` after every change); the brain refuses a file that does not match. |
 
 ## `roles` — telling identical modules apart
 
@@ -1011,7 +1045,7 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 GENERATED by `software/tools/build_agent_guide.py` from the docstrings in the brain library (brain-Pico `software/`). Do not edit by hand: fix the docstring and rebuild.
 
-Built from: noknok.py 1.36, noknok_usb.py 1.7, noknok_feeds.py 0.1.1, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
+Built from: noknok.py 1.37, noknok_usb.py 1.7, noknok_feeds.py 0.1.1, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
 
 A product never creates module objects itself. `Conductor.enumerate()` (I2C only) or `enumerate_all()` (I2C + USB) fills one list per module type on the Conductor; an empty list means none was found. Every `read()` can return `None` on a bus hiccup: guard it.
 
@@ -2292,8 +2326,8 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
     "requires": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "enum": ["usb_host", "i2c_b", "ble"] },
-      "description": "Brain capabilities the product needs beyond I2C (DEV-268): 'usb_host' = a USB host port for USB modules, 'i2c_b' = a second I2C bus, 'ble' = Bluetooth. Absent = derived: 'usb_host' when modules_required has a usb_* module type, else nothing. The brain reports what it has in `hello.capabilities`; the app and the brain refuse a product whose requirements the brain lacks. validate_product.py rejects a list that omits 'usb_host' while a usb_* module is required."
+      "items": { "type": "string", "enum": ["usb_host", "i2c_b", "ble", "files"] },
+      "description": "Brain capabilities the product needs beyond I2C (DEV-268): 'usb_host' = a USB host port for USB modules, 'i2c_b' = a second I2C bus, 'ble' = Bluetooth, 'files' = installs a multi-file product (code.py 0.65+, DEV-120; derived when files[] has more than one entry). Absent = derived: 'usb_host' when modules_required has a usb_* module type, else nothing. The brain reports what it has in `hello.capabilities`; the app and the brain refuse a product whose requirements the brain lacks. validate_product.py rejects a list that omits 'usb_host' while a usb_* module is required."
     },
     "needs": {
       "type": "array",
@@ -2364,16 +2398,19 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
     "files": {
       "type": "array",
       "minItems": 1,
-      "description": "Files the app installs onto the brain's CIRCUITPY drive. At minimum a product.py.",
+      "maxItems": 8,
+      "description": "Files the brain installs (DEV-120, code.py 0.65+): product.py plus helper modules (.py/.mpy) and data files. The brain reads this list itself from the manifest (the app sends manifest_url) and installs every entry into a slot folder, checked against size and sha256, all or nothing. At most 8 files and 128 KB in total. Sources: raw files of the poc repo's main branch only.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["dest", "url", "version", "required"],
+        "required": ["dest", "url", "version", "required", "size", "sha256"],
         "properties": {
-          "dest": { "type": "string", "description": "Destination filename on CIRCUITPY, e.g. 'product.py'." },
-          "url": { "type": "string", "format": "uri", "description": "Raw URL to the source file (usually in poc/scripts/)." },
-          "version": { "type": "string", "description": "Version of this file." },
-          "required": { "type": "boolean", "description": "If true, provisioning fails when the file can't be fetched." }
+          "dest": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,26}\\.(py|mpy|json|txt|bmp|bin)$", "description": "File name on the brain: product.py (exactly one), or a helper / data file. Lower-case letters, digits, _; no folders. Names of brain modules (noknok*, adafruit_*, code, boot, main, safemode, settings, product, built-ins like json) are refused." },
+          "url": { "type": "string", "format": "uri", "description": "Raw URL of the file: https://raw.githubusercontent.com/buildwithnoknok/poc/main/... (the brain accepts no other source)." },
+          "version": { "type": "string", "description": "Version of this file. Informational." },
+          "required": { "type": "boolean", "description": "true: the install fails (the old product keeps running) when this file can't be fetched or checked. false: the product starts without it. product.py is always required." },
+          "size": { "type": "integer", "minimum": 0, "description": "Size in bytes. Written by tools/validate_product.py --fix-hashes, never typed." },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the file, lower-case hex. Written by tools/validate_product.py --fix-hashes, never typed. The brain refuses a file that does not match." }
         }
       }
     },
@@ -2929,7 +2966,9 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/but
       "dest": "product.py",
       "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/button_light.py",
       "version": "1.0.0",
-      "required": true
+      "required": true,
+      "size": 1916,
+      "sha256": "5a812fe0b5ae61ce0321f85a5bf3712db2d17db75f99560913398b53f0eb3db3"
     }
   ],
 
@@ -3051,7 +3090,9 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/wha
       "dest": "product.py",
       "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/whack_a_mole.py",
       "version": "1.0.0",
-      "required": true
+      "required": true,
+      "size": 8963,
+      "sha256": "abf56d4aaa9853222f0ea0a843b769eaf817ab5aa4079e98a3ed930ed5145b0c"
     }
   ],
 
@@ -3335,7 +3376,9 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bre
       "dest": "product.py",
       "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/breathing_guide.py",
       "version": "1.0.0",
-      "required": true
+      "required": true,
+      "size": 4513,
+      "sha256": "ce7195216edb27aa766da6cf72942a0a42d3a156c7b3caeb5842a720ec9dd240"
     }
   ],
   "3d_files": [],
@@ -3617,7 +3660,9 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
       "dest": "product.py",
       "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/bus_stop_board.py",
       "version": "1.0.0",
-      "required": true
+      "required": true,
+      "size": 6569,
+      "sha256": "33b9b9ac0a4e5104c4baac2b99125b2755f377c3347816bbf66c9dfec05eaad8"
     }
   ],
   "3d_files": [],

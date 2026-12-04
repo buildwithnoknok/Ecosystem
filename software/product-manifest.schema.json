@@ -36,8 +36,8 @@
     "requires": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "enum": ["usb_host", "i2c_b", "ble"] },
-      "description": "Brain capabilities the product needs beyond I2C (DEV-268): 'usb_host' = a USB host port for USB modules, 'i2c_b' = a second I2C bus, 'ble' = Bluetooth. Absent = derived: 'usb_host' when modules_required has a usb_* module type, else nothing. The brain reports what it has in `hello.capabilities`; the app and the brain refuse a product whose requirements the brain lacks. validate_product.py rejects a list that omits 'usb_host' while a usb_* module is required."
+      "items": { "type": "string", "enum": ["usb_host", "i2c_b", "ble", "files"] },
+      "description": "Brain capabilities the product needs beyond I2C (DEV-268): 'usb_host' = a USB host port for USB modules, 'i2c_b' = a second I2C bus, 'ble' = Bluetooth, 'files' = installs a multi-file product (code.py 0.65+, DEV-120; derived when files[] has more than one entry). Absent = derived: 'usb_host' when modules_required has a usb_* module type, else nothing. The brain reports what it has in `hello.capabilities`; the app and the brain refuse a product whose requirements the brain lacks. validate_product.py rejects a list that omits 'usb_host' while a usb_* module is required."
     },
     "needs": {
       "type": "array",
@@ -108,16 +108,19 @@
     "files": {
       "type": "array",
       "minItems": 1,
-      "description": "Files the app installs onto the brain's CIRCUITPY drive. At minimum a product.py.",
+      "maxItems": 8,
+      "description": "Files the brain installs (DEV-120, code.py 0.65+): product.py plus helper modules (.py/.mpy) and data files. The brain reads this list itself from the manifest (the app sends manifest_url) and installs every entry into a slot folder, checked against size and sha256, all or nothing. At most 8 files and 128 KB in total. Sources: raw files of the poc repo's main branch only.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["dest", "url", "version", "required"],
+        "required": ["dest", "url", "version", "required", "size", "sha256"],
         "properties": {
-          "dest": { "type": "string", "description": "Destination filename on CIRCUITPY, e.g. 'product.py'." },
-          "url": { "type": "string", "format": "uri", "description": "Raw URL to the source file (usually in poc/scripts/)." },
-          "version": { "type": "string", "description": "Version of this file." },
-          "required": { "type": "boolean", "description": "If true, provisioning fails when the file can't be fetched." }
+          "dest": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,26}\\.(py|mpy|json|txt|bmp|bin)$", "description": "File name on the brain: product.py (exactly one), or a helper / data file. Lower-case letters, digits, _; no folders. Names of brain modules (noknok*, adafruit_*, code, boot, main, safemode, settings, product, built-ins like json) are refused." },
+          "url": { "type": "string", "format": "uri", "description": "Raw URL of the file: https://raw.githubusercontent.com/buildwithnoknok/poc/main/... (the brain accepts no other source)." },
+          "version": { "type": "string", "description": "Version of this file. Informational." },
+          "required": { "type": "boolean", "description": "true: the install fails (the old product keeps running) when this file can't be fetched or checked. false: the product starts without it. product.py is always required." },
+          "size": { "type": "integer", "minimum": 0, "description": "Size in bytes. Written by tools/validate_product.py --fix-hashes, never typed." },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the file, lower-case hex. Written by tools/validate_product.py --fix-hashes, never typed. The brain refuses a file that does not match." }
         }
       }
     },

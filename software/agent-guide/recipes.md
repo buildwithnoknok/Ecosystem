@@ -43,7 +43,10 @@ module or a module function that does not exist, stop and tell the maker.
    example). Every `config_schema` entry has a `default` (except `info`). `files[]` has one
    entry with `"dest": "product.py"` and as `url` the raw address the script will have once
    published: `https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/<name>.py`
-   (the validator reads the local `product.py` next to the manifest).
+   (the validator reads the local `product.py` next to the manifest). Then
+   `python tools/validate_product.py --fix-hashes --folder <dir>` writes each file's `size` and
+   `sha256`; run it again after every change. Helper modules or data files are extra `files[]`
+   entries (at most 8 files, names not used by the brain; see product-manifest.md).
 4. **Write `product.py`.** Follow the lifecycle in authoring-products.md: `Conductor()`,
    `enumerate()` (or `enumerate_all()` when a USB module is used), check the modules you need
    are there, signal ready, main loop. Use `c.settings` for everything the app may change.

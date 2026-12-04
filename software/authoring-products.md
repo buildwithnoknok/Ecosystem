@@ -34,8 +34,11 @@ rather than duplicating them (duplication drifts out of date).
 | 4 | *(optional)* housing files + `README` | 3D housing (Theo) and docs, added when the physical product is designed. |
 
 Both files live in the **public `poc` repo**. The manifest's `files[].url` are
-**raw GitHub URLs** the app fetches at provision time, so your script must be
-pushed to `main` for the product to install.
+**raw GitHub URLs** the brain fetches at provision time, so your script must be
+pushed to `main` for the product to install. Each entry also carries the file's `size` and
+`sha256`, written by `python tools/validate_product.py --fix-hashes <id>` (run it after every
+change to a file). A product may ship helper modules and data files next to `product.py`
+(DEV-120): see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain).
 
 ---
 
@@ -434,8 +437,8 @@ For a **role-based** product instead, read
    the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets)
    and the picture. Python 3 standard library only, works offline after the first run. The
    same check runs on every pull request; WARNINGs are for the human reviewer.
-3. Manifest `files[].url` point at raw `main` URLs; `module_firmware` declares a
-   `min` per module type.
+3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
+   (`--fix-hashes`); `module_firmware` declares a `min` per module type.
 4. Added to `catalog.json` (new product line + bump `catalog_version` + `updated`).
 5. `git push` — the app fetches from `main`, so unpushed = uninstallable.
 6. Bench-test on real hardware: enumerate, run, verify behaviour.
