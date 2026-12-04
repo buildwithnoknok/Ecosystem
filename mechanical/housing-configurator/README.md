@@ -34,6 +34,14 @@ A single monolithic box of uniform height:
   stem is vertical, and the only overhang is the cap's ~45° underside cone. These are an **assembly aid**
   for holding cable slack while the box is closed; the cable may loosen afterwards, which is fine.
 - **2 mm clearance** between each module and the outer wall for easy assembly.
+- **Edge rounding** (slider, 0-5 mm, default 3) rounds the box's upright outer corners; the inner
+  cavity corners follow at radius - 1.5 mm, so the wall stays 1.5 mm thick. The front face's top edge
+  and the back face's bottom edge get a smaller round (0.8 x radius, max 1.5 mm, the plates are only
+  1.2 / 2 mm). That round ends in a short 45 deg chamfer at the face, so the face-down print has no
+  overhang over 45 deg. 5 mm is the cap: a corner tile's latch window starts 5.1 mm from the outer
+  corner. Only convex corners are rounded; inside corners of an L-shaped box stay sharp. Saved in the
+  design file; files from before load square (0). Joined boxes: use the same value on both.
+  Tuning: `EDGE` in `main.js`. Not print-validated yet.
 - **Engraved text labels** on the top cover (built-in single-stroke font, bold, 0.8 mm deep),
   along a chosen module edge; the labelled tiles are reserved so no module can sit under the text.
   Mirrored in the print build so they read correctly on the face-down-printed cover.

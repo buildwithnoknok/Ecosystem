@@ -12,9 +12,9 @@ const { cuboid, cylinder, cylinderElliptic, rectangle, circle, polygon, sphere, 
 const { union, subtract, intersect } = booleans;
 const { hull } = hulls;
 const { translate, rotate, mirror } = transforms;
-const { extrudeLinear, extrudeRotate } = extrusions;
+const { extrudeLinear, extrudeRotate, extrudeFromSlices, slice } = extrusions;
 const { offset, expand } = expansions;
-const { path2, geom3 } = jscad.geometries;
+const { path2, geom2, geom3 } = jscad.geometries;
 const { vectorText } = jscad.text;   // built-in single-stroke font for engraved labels
 import { LOGO } from './logo-data.js';   // noknok square logo (2-line "nok/nok"), flattened vector contours
 const TAU = Math.PI * 2;
@@ -173,6 +173,7 @@ let dtMale = new Set();    // male dovetail RAIL on the OUTSIDE of a wall (slide
 let dtFemale = new Set();  // female dovetail GROOVE — grows a boss inward and reserves that tile for the socket
 let openings = new Set();  // cable pass-through — most of the wall removed at the floor line
 let logos = [];            // { gx, gy } — noknok logo debossed on the TOP cover, on empty in-box tiles
+let edgeR = 3;              // mm, outer edge rounding (0 = square box). See EDGE / roundConvex()
 let logoDismissed = false; // true once the user removes the logo, so the default-on placement won't re-add it
 
 // footprint accounting for rotation (90/270 swaps w/h)
@@ -1239,6 +1240,52 @@ function boardKeepout(p, H, clr) {
     fp2d = rectangle({ size:[Math.abs(c.x - a.x) + 2*clr, Math.abs(c.y - a.y) + 2*clr], center:[(a.x + c.x)/2, (a.y + c.y)/2] }); }
   return translate([0, 0, z0], extrudeLinear({ height: H - z0 + 1 }, fp2d));
 }
+// EDGE ROUNDING (Christopher 2026-12-04: the square box looked too much like a box). One user value
+// edgeR (0..EDGE.max) rounds the box's UPRIGHT outer corners with that radius; the inner cavity corners
+// get edgeR - wallT, so the wall stays 1.5 mm thick all the way round. The FRONT face's top edge and the
+// BACK face's bottom edge get a smaller round, faceEdgeOf(edgeR) <= EDGE.faceMax, because the plates are
+// only 1.2 / 2.0 mm thick. Limits: a latch window starts 5.1 mm from an outer corner (corner tile), so
+// EDGE.max 5 keeps every latch, USB-C notch and dovetail rail on the straight part of the wall.
+// Only CONVEX corners are rounded; inside corners of an L-shaped box stay sharp (no wall-thickness risk).
+// Face edges print as the FIRST layers (both covers print face-down), so the profile is a quarter round
+// that turns into a short 45 deg chamfer where it meets the face: no layer overhangs more than 45 deg.
+const EDGE = { max:5, faceMax:1.5, steps:8 };
+function roundConvex(g, r) {                       // round every convex corner of a 2D outline with radius r
+  return r > 0.05 ? offset({ delta:r, corners:'round', segments:64 }, offset({ delta:-r, corners:'edge' }, g)) : g;
+}
+const faceEdgeOf = (r) => Math.min(EDGE.faceMax, 0.8*r);
+function edgeInset(t, e) {                         // inset of the outline at distance t (0..e) toward the face
+  const t0 = e/Math.SQRT2;                         // here the round reaches 45 deg; from here on a straight 45 deg chamfer
+  return t <= t0 ? e - Math.sqrt(Math.max(0, e*e - t*t)) : (e - t0) + (t - t0);
+}
+function insetRing(pts, d) {                       // move each vertex of a CCW ring inward by d (mitred)
+  const n = pts.length;
+  return pts.map((p, i) => {
+    const a = pts[(i-1+n)%n], b = pts[(i+1)%n];
+    const e1 = [p[0]-a[0], p[1]-a[1]], e2 = [b[0]-p[0], b[1]-p[1]];
+    const l1 = Math.hypot(e1[0], e1[1]) || 1, l2 = Math.hypot(e2[0], e2[1]) || 1;
+    const n1 = [-e1[1]/l1, e1[0]/l1], n2 = [-e2[1]/l2, e2[0]/l2];
+    const k = 1 + n1[0]*n2[0] + n1[1]*n2[1];
+    const m = k > 0.2 ? [(n1[0]+n2[0])/k, (n1[1]+n2[1])/k] : [n1[0]+n2[0], n1[1]+n2[1]];
+    return [p[0] + d*m[0], p[1] + d*m[1]];
+  });
+}
+// A solid slab of outline foot2d from z0 to z1 whose face edge (top if `top`, else bottom) is rounded by e.
+// Built as ONE loft of inset copies of the outline (no CSG union, so no seam). A box outline with a hole
+// in it (a ring of cells) falls back to a plain square edge.
+function roundedSlab(foot2d, z0, z1, e, top) {
+  const outs = geom2.toOutlines(foot2d);
+  if (!(e > 0.05) || outs.length !== 1) return translate([0,0,z0], extrudeLinear({ height:z1-z0 }, foot2d));
+  let ring = outs[0];
+  { let a = 0; for (let i=0; i<ring.length; i++) { const j=(i+1)%ring.length; a += ring[i][0]*ring[j][1]-ring[j][0]*ring[i][1]; }
+    if (a < 0) ring = ring.slice().reverse(); }
+  const N = EDGE.steps, t = (k) => k/N*e, layers = [];
+  if (top) { layers.push([z0, 0]); for (let k=0; k<=N; k++) layers.push([z1-e+t(k), edgeInset(t(k), e)]); }
+  else     { for (let k=N; k>=0; k--) layers.push([z0+e-t(k), edgeInset(t(k), e)]); layers.push([z1, 0]); }
+  const rings = layers.map(([z, d]) => insetRing(ring, d).map(p => [p[0], p[1], z]));
+  return extrudeFromSlices({ numberOfSlices: rings.length, capStart:true, capEnd:true, close:false,
+    callback: (prog, i) => slice.fromPoints(rings[i]) }, slice.fromPoints(rings[0]));
+}
 // Build the box from the current layout (ASSEMBLED orientation). Returns { front, back, H, xMax };
 // printLayout() turns that into the print layout, so generate() builds the geometry only once.
 async function buildBox() {
@@ -1259,12 +1306,14 @@ async function buildBox() {
   // cavity = the module cells inflated by WALL_GAP so a module isn't jammed against the outer wall.
   // The wall is added OUTSIDE the cavity; wall-relative features (cable slot, latch) shift out to meet it.
   const inner2d = union(...cells.map(([gx,gy]) => rectangle({ size:[GRID,GRID], center:[(gx+0.5)*GRID,(gy+0.5)*GRID] })));
-  const cavity2d = offset({ delta: WALL_GAP, corners:'edge' }, inner2d);
-  const foot2d = offset({ delta: wallT, corners:'edge' }, cavity2d);
+  const cavSq = offset({ delta: WALL_GAP, corners:'edge' }, inner2d);
+  const er = Math.max(0, Math.min(EDGE.max, +edgeR || 0)), fe = faceEdgeOf(er);   // edge rounding, see EDGE
+  const foot2d = roundConvex(offset({ delta: wallT, corners:'edge' }, cavSq), er);
+  const cavity2d = roundConvex(cavSq, Math.max(0, er - wallT));                   // concentric: wall stays wallT
 
   // FRONT cover = perimeter walls (backT..H) + front plate (H-frontT..H)
   let front = subtract(
-    translate([0,0,backT], extrudeLinear({ height: H-backT }, foot2d)),
+    roundedSlab(foot2d, backT, H, fe, true),
     translate([0,0,backT], extrudeLinear({ height: (H-frontT)-backT }, cavity2d)));
   for (const p of placed) { front = subtract(front, topCut(p, H)); await breathe(); }   // payload openings
   for (const key of holes) {                                                // USB-C cable slots
@@ -1296,7 +1345,7 @@ async function buildBox() {
     front = subtract(front, translate([mid.x, mid.y, capZ], cap));          // round the closed top
   }
   // BACK cover = back plate (0..backT)
-  let back = extrudeLinear({ height: backT }, foot2d);
+  let back = roundedSlab(foot2d, 0, backT, fe, false);
 
   // per-module M2.5 columns — these ONLY clamp the PCB (front post presses the front, back post
   // presses the back, a peg locates the board through the hole). They do NOT join the covers, so
@@ -1404,7 +1453,8 @@ async function buildBox() {
   for (const key of dtFemale) { const [gx,gy,s] = key.split(','); const f = wallFrame(+gx,+gy,s); await breathe();
     const Ld = BOX.wallT + WALL_GAP + DT.bossDepth, bw = DT.tip + 2*DT.clr + 3.0;   // boss reach & tangential width (fits inside the 10 mm tile)
     const bcx = f.outFace.x - f.on[0]*Ld/2, bcy = f.outFace.y - f.on[1]*Ld/2;
-    front = union(front, cuboid({ size: f.alongY?[Ld,bw,H-backT]:[bw,Ld,H-backT], center:[bcx, bcy, backT+(H-backT)/2] }));
+    front = union(front, intersect(cuboid({ size: f.alongY?[Ld,bw,H-backT]:[bw,Ld,H-backT], center:[bcx, bcy, backT+(H-backT)/2] }),
+      translate([0,0,backT-1], extrudeLinear({ height: H-backT+2 }, foot2d))));   // a corner tile's boss must not poke out of a rounded corner
     const groove = dovetailPoly(f, DT.neck+2*DT.clr, DT.tip+2*DT.clr, DT.depth+DT.clr, true);
     front = subtract(front, translate([0,0,backT], extrudeLinear({ height: (H-backT)+2 }, groove)));   // +2 => also cuts the entry slot through the top plate
     // crush ribs: centred ON each flank, 30% of the way from the wide end toward the neck
@@ -1724,6 +1774,10 @@ document.querySelectorAll('#labelSide button').forEach(b => b.addEventListener('
   labelSide = b.dataset.side;
   document.querySelectorAll('#labelSide button').forEach(x => x.classList.toggle('on', x === b));
 }));
+function syncEdgeUI() { document.getElementById('edgeR').value = edgeR;
+  document.getElementById('edgeRVal').textContent = edgeR ? edgeR.toFixed(1) + ' mm' : 'off (square)'; }
+document.getElementById('edgeR').addEventListener('input', (e) => { edgeR = +e.target.value; syncEdgeUI(); });
+syncEdgeUI();
 document.getElementById('labelSize').addEventListener('input', (e) => {
   labelSize = +e.target.value; document.getElementById('labelSizeVal').textContent = labelSize.toFixed(1);
 });
@@ -1809,7 +1863,7 @@ shadeBtn('dlFacet', 'Building facet globe… (a few seconds)', 'noknok_shade_fac
 function serializeDesign() {
   return {
     type: 'noknok-housing-configurator', version: 1,
-    placed, autoBox, labels, hooks, logos, logoDismissed,
+    placed, edgeR, autoBox, labels, hooks, logos, logoDismissed,
     region: [...region],
     holes: [...holes], latches: [...latches],
     dtMale: [...dtMale], dtFemale: [...dtFemale], openings: [...openings],
@@ -1839,6 +1893,8 @@ function loadDesign(data) {
   holes   = new Set(data.holes || []);   latches  = new Set(data.latches || []);
   dtMale  = new Set(data.dtMale || []);  dtFemale = new Set(data.dtFemale || []);  openings = new Set(data.openings || []);
   autoBox = data.autoBox !== false;
+  edgeR   = Math.max(0, Math.min(EDGE.max, +data.edgeR || 0));   // files from before rounding load square, as printed
+  syncEdgeUI();
   selId   = null;
   nextId      = placed.reduce((m,p) => Math.max(m, p.id), 0) + 1;
   nextLabelId = labels.reduce((m,l) => Math.max(m, l.id), 0) + 1;
