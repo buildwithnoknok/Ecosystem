@@ -174,12 +174,13 @@ PIN_RIB = dict(r=0.3, at=1.05, lead=0.4)   # 3 vertical crush ribs reach r 1.35 
                                             # `lead` before the pin tip so the hole starts over the plain pin
 
 
-def grip_pin(x, y, z_root, up=True):
+def grip_pin(x, y, z_root, up=True, length=PIN_LEN):
     """Pin with 3 crush ribs standing on a column top at z_root, pointing up (+Z) or down (-Z). The board is pushed
-    onto it and stays by friction; it still pulls off by hand. Ribs start at the root, so they print from the column."""
+    onto it and stays by friction; it still pulls off by hand. Ribs start at the root, so they print from the column.
+    length: PCB thickness for a board; longer to hold a part in a d2.5 hole (e.g. a cover)."""
     s = 1 if up else -1
-    z_tip = z_root + s * PIN_LEN
-    rib_end = z_root + s * (PIN_LEN - PIN_RIB["lead"])
+    z_tip = z_root + s * length
+    rib_end = z_root + s * (length - PIN_RIB["lead"])
     p = cyl(x, y, min(z_root, z_tip) - (0.01 if up else 0), max(z_root, z_tip) + (0 if up else 0.01), PIN_D)
     for k in range(3):
         a = 2 * math.pi * k / 3

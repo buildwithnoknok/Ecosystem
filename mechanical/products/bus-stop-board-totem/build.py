@@ -10,16 +10,18 @@ Needs: pip install cadquery trimesh numpy matplotlib   (Python 3.12)
 
 World frame: X right, Y away from the viewer, Z up (you look from -Y). Parts:
   base     - v2's tray: 86 x 52 x 30, PicoHub turned 180 deg (USB-C power at the back, Qwiic bus A in front). r4: the
-             PicoHub sits on grip pins (housing configurator pins) instead of screws.
+             PicoHub sits on grip pins (housing configurator pins) instead of screws. r5: latch windows instead of
+             side screws, USB-C hole centred on J1. NO SCREWS anywhere since r5.
   lid      - flat lid inside the tray walls, printed TOP DOWN (smooth top; every recess opens upward). Four columns
-             under it clamp the PicoHub onto its pins. Holds the totem (2 friction pegs in ribbed holes) and the button
+             under it clamp the PicoHub onto its pins; 4 flexing latches click it into the tray. Holds the totem (2 friction pegs in ribbed holes) and the button
              cup (press fit), the outlet grille, a cable notch and channel.
   totem    - the panel: 56 wide, 15 deep, 110 tall, standing on the lid, Y 31-46 (r2: moved 6 mm forward for
              stability; r1 stood flush with the back of the base). Hollow shell open at the back and at the bottom; the noknok Display sits behind a
              window in its upper face, so there is no separate sign and no frame to see. "noknok / Bus Stop" is
              engraved below the screen (45 deg V, no bridges; print the first layer in another colour). Prints FACE DOWN.
              r4: the Display sits on grip pins; two pegs under the corner blocks push into the lid (no screws).
-  cover    - back cover of the totem, flat, chimney slots at the top, 4 columns that clamp the Display onto its pins.
+  cover    - back cover of the totem, flat, chimney slots at the top, 4 columns that clamp the Display onto its pins,
+             4 grip pins into the totem (r5, no screws).
   pedestal - r4: a press-fit cup for the LED Button (Christopher's sketch, 4 Dec 2026): open at the top, floor with two
              columns + grip pins. The LED Button is pushed onto the pins FROM ABOVE, so no screws and no columns from
              below (the Pico is under it). The cup pushes into a chamfered lid hole (45 deg shoulder, crush ribs).
@@ -34,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import cadquery as cq
 from nk_cad import (box, cyl, union, to_mesh, volume, engrave, grip_pin, MODULES, PICOHUB, PCB_T, M25_PILOT,
-                    POST_D, PIN_LEN)
+                    POST_D, PIN_LEN, PIN_D)
 
 _spec = importlib.util.spec_from_file_location("bsb_v2", os.path.join(HERE, "..", "bus-stop-board-slim", "build.py"))
 v2 = importlib.util.module_from_spec(_spec)
@@ -68,8 +70,8 @@ DV = TH - 14.0 - DISP["h"]         # 14 mm "header" above the Display PCB, like 
 # to the window bottom (v 71.8); the two lines sit centred in it. Lilita One = the noknok wordmark font.
 TEXT = (("noknok", 14.0, 47.0), ("Bus Stop", 10.0, 31.0))
 TEXT_D = 1.2                  # engraving depth (45 deg V, 6 layers); the front plate is 2.0
-BLK_V = 16.0                  # bottom corner blocks: carry the cover screws (along z) and the lid pegs
-SCREW_U = WALL + 2.9          # 4.9: cover screw column on both sides
+BLK_V = 16.0                  # bottom corner blocks: carry the cover pin holes (along z) and the lid pegs
+SCREW_U = WALL + 2.9          # 4.9: cover pin column on both sides
 COVER_V = (12.0, TH - WALL - 2.9)
 NOTCH_X = 14.0                # lid notch for the cable: X -14..19 (to the channel), under the totem's hollow
 GROOVE_X, GROOVE_W, GROOVE_D = 16.0, 6.0, 2.5   # cable channel under the lid, over the Pico, notch -> front gap (J4)
@@ -80,6 +82,22 @@ PEG_Z = (-FD + 1.0, 0.0)                        # totem z range: flush with the 
                                                 # 1 mm shoulder at the back
 PEG_H = 3.8                                     # into the 4.0 lid; never pokes out below
 FIT_CLR, RIB_W, RIB_PROUD, RIB_LEAD = 0.1, 0.6, 0.2, 0.4
+# r5: no screws at all
+COVER_PIN = 4.0               # cover -> totem: 4 grip pins this long in d2.5 holes in the totem bosses (configurator ribs)
+COVER_HOLE = 2.5              # = the M2.5 hole the pin is made for
+# lid -> tray: 4 flexing latches (housing configurator idea): an arm hangs from the lid edge, its 45 deg detent clicks
+# into a window in the tray's side wall. To open, push the detents in through the windows (a pen tip) and lift the lid.
+LATCH_Y = (18.0, 40.0)        # clear of the lid's hub columns (Y 9.4-13.4, 44.9-48.9) and the vents' Z
+LATCH_W, LATCH_T = 8.0, 1.2   # arm width (Y) and thickness (X)
+LATCH_ROOT_DROP = 10.5        # arm length below the lid
+LATCH_BUMP_DZ = 9.0           # detent centre below the lid underside
+LATCH_BUMP_W = 5.0            # detent width (Y)
+LATCH_BITE = 0.6              # how far the detent reaches past the wall's inside face (arm bends 0.6: strain ~1.3 %)
+# USB-C power (J1, HRO TYPE-C-31-M-12, top mount, shell 8.94 x 3.26, mouth 0.81 past the hub edge): the hole is centred
+# exactly on the receptacle and sized for the cable's overmold, because the mouth sits 0.5 + 1.6 mm (gap + wall)
+# inside: a receptacle-sized hole would stop the overmold before the plug seats.
+USB_SHELL_H = 3.26
+USB_HOLE_W, USB_HOLE_H = 12.8, 6.8    # typical USB-C overmold 12.4 x 6.4 + 0.2 per side; round ends (stadium)
 # r4 button cup (centred in X on the base and the totem). Heights bottom-up: floor just above the Pico envelope (Z 25.1,
 # margin included), 2 columns as tall as the LED Button's underside parts, PCB on grip pins, rim, keycap.
 PX = 0.0
@@ -152,14 +170,53 @@ def peg_world():
 
 
 # ---------------- parts ----------------
+def usb_xz():
+    """World X and Z of the centre of J1's receptacle."""
+    jx, _ = v2.hub_xy(*PICOHUB["usb_power"])
+    return jx, v2.HUB_Z0 + PCB_T + USB_SHELL_H / 2
+
+
 def base():
-    """v2's tray with grip pins (configurator gripPeg: 0.10 mm crush ribs, print-confirmed) on the 4 hub standoffs
-    instead of screw pilots. The PicoHub is pushed onto them; the lid's 4 columns clamp it from above."""
-    t = v2.tray()
+    """v2's tray with: grip pins (configurator gripPeg: 0.10 mm crush ribs, print-confirmed) on the 4 hub standoffs
+    instead of screw pilots; no side screw holes (latch windows instead); the USB-C hole centred on J1."""
+    keep, v2.LID_SCREW_Y = v2.LID_SCREW_Y, ()                      # build v2's tray without its side screw holes
+    try:
+        t = v2.tray()
+    finally:
+        v2.LID_SCREW_Y = keep
     for (hx, hy) in PICOHUB["holes"]:
         x, y = v2.hub_xy(hx, hy)
         t = t.union(cyl(x, y, 0.0, v2.HUB_Z0, M25_PILOT + 0.2)).union(grip_pin(x, y, v2.HUB_Z0, up=True))
+    # USB-C: close v2's 15 x 9 slot again, cut a stadium centred exactly on J1
+    jx, jz = usb_xz()
+    zs = v2.HUB_Z0 + PCB_T + 1.6
+    t = t.union(box(jx - 7.5, jx + 7.5, BD - v2.WALL - 0.05, BD, zs - 4.5, zs + 4.5))
+    t = t.cut(cq.Workplane("XZ").workplane(offset=-(BD - v2.WALL - 1)).center(jx, jz)
+              .slot2D(USB_HOLE_W, USB_HOLE_H).extrude(-(v2.WALL + 2)))
+    # latch windows in the side walls, gable top (no bridge in the upright print)
+    for sx in (-1, 1):
+        for y in LATCH_Y:
+            zb = LID_Z0 - LATCH_BUMP_DZ
+            h = LATCH_BUMP_W / 2 + 0.3
+            lo, hi = zb - LATCH_BITE - 0.25 - 0.3, zb + LATCH_BITE + 0.25 + 0.3
+            pts = [(y - h, lo), (y + h, lo), (y + h, hi), (y, hi + h), (y - h, hi)]
+            x0 = IN_X - 0.5 if sx > 0 else -BW / 2 - 1
+            t = t.cut(cq.Workplane("YZ").workplane(offset=x0).polyline(pts).close().extrude(BW / 2 - IN_X + 1.5))
     return t
+
+
+def latch(sx, y):
+    """Flexing arm under the lid edge with a 45/45 deg detent (both faces print at 45 deg in the lid's top-down pose)."""
+    xe = sx * (IN_X - LID_C)                                       # lid edge
+    xi = xe - sx * LATCH_T
+    z0 = LID_Z0 - LATCH_ROOT_DROP
+    arm = box(min(xe, xi), max(xe, xi), y - LATCH_W / 2, y + LATCH_W / 2, z0, LID_Z0 + 0.01)
+    arm = arm.edges("|Y").edges("<Z").chamfer(0.5)                 # lead-in at the tip
+    zb = LID_Z0 - LATCH_BUMP_DZ
+    out = LID_C + LATCH_BITE
+    pts = [(xe - sx * 0.01, zb - out), (xe + sx * out, zb), (xe - sx * 0.01, zb + out)]
+    bump = v2.xz_prism(pts, y - LATCH_BUMP_W / 2, y + LATCH_BUMP_W / 2)
+    return arm.union(bump)
 
 
 def totem():
@@ -175,11 +232,11 @@ def totem():
         adds.append(grip_pin(x, y, z_pcb, up=False))               # points to the back = UP in the face-down print
     for u in (SCREW_U, TW - SCREW_U):
         # top cover bosses
-        adds.append(cyl(u, COVER_V[1], -FD, -SF + 0.1, 5.4).cut(cyl(u, COVER_V[1], -FD - 0.1, -FD + 8.0, M25_PILOT)))
-        # bottom corner blocks: full depth, joined to the side wall and the face; cover pilot ends inside the block
+        adds.append(cyl(u, COVER_V[1], -FD, -SF + 0.1, 5.4).cut(cyl(u, COVER_V[1], -FD - 0.1, -FD + COVER_PIN + 0.5, COVER_HOLE)))
+        # bottom corner blocks: full depth, joined to the side wall and the face; cover pin hole ends inside the block
         x0 = u - 3.0 if u < TW / 2 else u - 2.9
         blk = box(x0, x0 + 5.9, 0, BLK_V, -FD, -SF + 0.1)
-        adds.append(blk.cut(cyl(u, COVER_V[0], -FD - 0.1, -FD + 8.0, M25_PILOT)))
+        adds.append(blk.cut(cyl(u, COVER_V[0], -FD - 0.1, -FD + COVER_PIN + 0.5, COVER_HOLE)))
     for (u0, u1) in PEG_U:                                         # friction pegs into the lid, under the corner blocks
         adds.append(box(u0, u1, -PEG_H, 0.01, PEG_Z[0], PEG_Z[1]).edges("|Y").chamfer(0.4))
     s = s.union(union(*adds))
@@ -193,9 +250,10 @@ def totem():
 def cover():
     c = outline(0, TW, 0, TH, -SD, -FD, TR)
     c = soft_edge(c, "<Z", 0.6, 1.5)                               # outside edges (on the bed in the print pose)
-    for u in (SCREW_U, TW - SCREW_U):
+    for u in (SCREW_U, TW - SCREW_U):                              # 4 grip pins into the totem bosses (no screws)
         for v in COVER_V:
-            c = c.cut(countersink(u, v, -SD, down=False))
+            c = c.union(grip_pin(u, v, -FD - 0.01, up=True, length=COVER_PIN))
+    c = c.cut(box(TW / 2 - 5, TW / 2 + 5, TH - 1.2, TH + 1, -SD - 1, -FD + 0.01))   # pry notch: fingernail in, lift off
     for u in (16.0, 22.0, 28.0, 34.0, 40.0):                       # chimney: warm air from the base leaves at the top
         c = c.cut(box(u - 1.0, u + 1.0, TH - 13.0, TH - 6.0, -SD - 1, -FD + 1))
     z_back = -SF - DISP["ct"] - PCB_T                               # Display PCB back
@@ -224,12 +282,10 @@ def lid():
     # LED Button cable: notch from the cup hole to the lid's front edge, under the keycap, into the front gap (J3)
     sx_, _ = led_xy(3.1, 15.5)
     l = l.cut(box(sx_ - 4.0, sx_ + 4.0, IN_Y0 - 1, PY - h + 0.5, LID_Z0 - 1, LID_Z1 + 1))
-    # side-screw pilots (v2's tray screws, unchanged)
-    zc2 = (LID_Z0 + LID_Z1) / 2
+    # latches into the tray's side walls (no screws)
     for sx in (-1, 1):
-        xe = sx * (IN_X - LID_C)
-        for y in v2.LID_SCREW_Y:
-            l = l.cut(cq.Workplane("YZ").workplane(offset=min(xe, xe - sx * 5.0)).center(y, zc2).circle(M25_PILOT / 2).extrude(5.0))
+        for y in LATCH_Y:
+            ribs.append(latch(sx, y))
     # outlet grille over the Pico, right of the cup, in front of the totem (starts at Y 14: clear of the hub column)
     for x in (24.0, 28.0, 32.0, 36.0):
         l = l.cut(box(x - 1.0, x + 1.0, 14.0, 28.0, LID_Z0 - 1, LID_Z1 + 1))
@@ -304,6 +360,10 @@ def ghosts():
     g["mx_switch"] = sw                                            # MX housing; the stem slides in the middle 8 x 8
     sx_, sy_ = led_xy(3.1, 15.5)
     g["led_plug"] = box(sx_ - 3.0, sx_ + 3.0, PY - 14.0, sy_ + 2.0, LED_BOT - 3.0, LED_BOT - 0.01)
+    jx, jz = usb_xz()                                               # USB-C power plug in J1: metal shell, overmold
+    g["usb_plug"] = box(jx - 4.2, jx + 4.2, v2.HUB_Y0 + 40 + 0.81, BD + 1, jz - 1.3, jz + 1.3)
+    g["usb_overmold"] = (cq.Workplane("XZ").workplane(offset=-(BD - v2.WALL)).center(jx, jz)    # rounded, 12.4 x 6.4
+                         .slot2D(USB_HOLE_W - 0.4, USB_HOLE_H - 0.4).extrude(-15))
     g["led_cable"] = box(sx_ - 2.0, sx_ + 2.0, PY - 14.0, PY - 12.0, HUB_Z0 + PCB_T + 1.0, LED_BOT - 3.0)
     return g
 

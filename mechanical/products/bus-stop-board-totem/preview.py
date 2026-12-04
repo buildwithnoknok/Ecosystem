@@ -58,3 +58,10 @@ cut_peg += [half(box_mesh(-40, 40, 9.5, 49.5, 5.5, 7.1), (-23.75, 0, 0), (-1, 0,
 render(cut_peg, os.path.join(O, "preview_section_peg.png"), views=((12, -100),),
        titles=["cut at X -23.75: totem peg in the lid, lid columns on the PicoHub pins"],
        colors=[COL[n] for n in ("base", "lid", "totem", "cover")] + [GREY], size=7)
+# Lid latch (r5, no screws): cut through the right front latch at Y 18, right part of the base only.
+def latch_cut(m):
+    return (m.slice_plane((0, 18.0, 0), (0, 1, 0), cap=True).slice_plane((24.0, 0, 0), (1, 0, 0), cap=True)
+            .slice_plane((0, 0, 32.0), (0, 0, -1), cap=True))
+render([latch_cut(asm["base"]), latch_cut(asm["lid"])], os.path.join(O, "preview_section_latch.png"), views=((5, 0),),
+       titles=["cut at Y 18: lid latch clicked into the window in the side wall (push it in there to open)"],
+       colors=[COL["base"], COL["lid"]], size=6)
