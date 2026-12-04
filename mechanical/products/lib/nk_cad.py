@@ -165,3 +165,25 @@ def engrave(txt, size, x, y, depth=1.2, step=0.2, font=FONT_LILITA):
     out = cq.Workplane("XY").add(letters)
     bb = out.val().BoundingBox() if len(out.vals()) == 1 else cq.Compound.makeCompound(out.vals()).BoundingBox()
     return out.translate((x - (bb.xmin + bb.xmax) / 2, y - (bb.ymin + bb.ymax) / 2, 0))
+
+
+# --- column + grip pin, as the housing configurator (main.js gripPeg / PEG_RIB, PRINT-CONFIRMED 17 Nov 2026) ---
+POST_D = 4.0          # column that presses on the PCB around the M2.5 hole (configurator BOX.postR 2.0)
+PIN_D, PIN_LEN = 2.3, 1.6   # pin in the d2.5 hole, as long as the PCB is thick (configurator pegR 1.15, pegLen 1.6)
+PIN_RIB = dict(r=0.3, at=1.05, lead=0.4)   # 3 vertical crush ribs reach r 1.35 = 0.10 mm interference; they stop
+                                            # `lead` before the pin tip so the hole starts over the plain pin
+
+
+def grip_pin(x, y, z_root, up=True):
+    """Pin with 3 crush ribs standing on a column top at z_root, pointing up (+Z) or down (-Z). The board is pushed
+    onto it and stays by friction; it still pulls off by hand. Ribs start at the root, so they print from the column."""
+    s = 1 if up else -1
+    z_tip = z_root + s * PIN_LEN
+    rib_end = z_root + s * (PIN_LEN - PIN_RIB["lead"])
+    p = cyl(x, y, min(z_root, z_tip) - (0.01 if up else 0), max(z_root, z_tip) + (0 if up else 0.01), PIN_D)
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        rx, ry = x + PIN_RIB["at"] * math.cos(a), y + PIN_RIB["at"] * math.sin(a)
+        p = p.union(cyl(rx, ry, min(z_root, rib_end) - (0.01 if up else 0), max(z_root, rib_end) + (0 if up else 0.01), 2 * PIN_RIB["r"]))
+    return p
+

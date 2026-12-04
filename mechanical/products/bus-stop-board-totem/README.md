@@ -7,8 +7,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 The third version of the Bus Stop Board housing, modelled on a Geneva (tpg) bus stop: one flat panel (the "totem") runs from
 the base to the top, and the noknok Display sits behind a window in its upper face. There is no separate sign box, so
-there is no screen frame to see. The base is version 2's base, unchanged; the LED Button stands on a small pedestal,
-centred in front of the totem.
+there is no screen frame to see. The base is version 2's base with grip pins; the LED Button sits in a press-fit cup,
+centred in front of the totem. Since revision 4 the boards and the totem are held without screws.
 Versions 1 ([bus-stop-board](../bus-stop-board/README.md)) and 2 ([bus-stop-board-slim](../bus-stop-board-slim/README.md))
 stay as they are. 140 mm tall, base 86 x 52 x 30 mm, totem 56 x 15 x 110 mm. Product: poc `bus-stop-board-v1`.
 Standard housing: the colour is the customer's filament.
@@ -17,10 +17,15 @@ Standard housing: the colour is the customer's filament.
 Revision 2 (4 Dec 2026, Christopher): totem 6 mm forward towards the base centre (tips back at 26.5 instead of 23.8
 degrees), LED Button centred on the base and on the totem (on a pedestal), totem screws with proper head recesses.
 Revision 3 (4 Dec 2026, Christopher): "noknok / Bus Stop" engraved below the screen, for a two-colour first layer.
+Revision 4 (4 Dec 2026, Christopher): screwless. PicoHub and Display on columns + grip pins (the housing configurator's
+print-confirmed pins), the totem and the button cup pushed into the lid by friction, a translucent keycap. Only the 4
+lid side screws and the 4 cover screws are left.
 
 ![assembled, front, from behind](out/preview_assembly.png)
 ![cover off: Display and cable inside the totem](out/preview_open_back.png)
 ![printed with a dark first layer: the engraving shows in the body colour](out/preview_two_colour.png)
+![cut at X 0: the button cup in the lid, LED Button on grip pins, keycap over the rim](out/preview_section_button.png)
+![cut through the left totem peg: peg in the lid, lid columns clamping the PicoHub on its pins](out/preview_section_peg.png)
 
 ## Why a full-width totem and not two poles
 
@@ -33,7 +38,7 @@ Both ideas were weighed; the totem wins on every point that matters here:
 - **It prints better.** The totem prints face down: the window is a hole in the first layer and every cavity opens
   upward. Two poles 110 mm tall would print upright as thin towers (they wobble at the top, and the wobble shows in
   the print), plus a third part for the sign.
-- **Fewer parts and joints:** 5 parts (v2: 5, v1: 6), and the sign-to-pole joint (v1/v2's weakest point) is gone.
+- **Fewer parts and joints:** 5 housing parts + a keycap (v2: 5, v1: 6), and the sign-to-pole joint (v1/v2's weakest point) is gone.
 - It is the shape on the real tpg stops, so it reads as "bus stop" right away.
 
 Downside: the totem cannot stand in the middle of the base, because the button needs the front half; its weight sits
@@ -43,11 +48,12 @@ behind the centre (see "Stability").
 
 | File | Print | Notes |
 | --- | --- | --- |
-| `bus-stop-board-totem_base.stl` | 1x, as is (floor down) | **v2's base, unchanged** (same code): tray 86 x 52 x 30, 4 hub standoffs, 7.5 mm plug gap in front, USB-C power slot at the back, side vents, ledges for the lid, 4 side screws |
-| `bus-stop-board-totem_lid.stl` | 1x, **top down** (as in the STL) | Flat lid inside the tray walls (82 x 48 x 4). Printed top down, so its top surface is smooth and the two head recesses for the totem screws open upward. Cable notch (33 x 11) under the totem, a cable channel 6 x 2.5 mm in its underside from the notch to the front gap (it opens upward in the print pose, so no bridge), pedestal opening, outlet grille |
-| `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display bosses, 2 cover bosses at the top, 2 corner blocks at the bottom (lid screw from below + cover screw from behind). "noknok" (Lilita One 14, 44 mm wide) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
-| `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. 4 countersunk screws, 5 chimney slots at the top |
-| `bus-stop-board-totem_pedestal.stl` | 1x, top down | LED Button housing 26.6 x 26.6, standing 5.7 mm proud of the lid, centred on the base and on the totem. Key opening 16.4 x 16.2 in a 1.2 mm plate, 2 LED bosses, a skirt that sits in the lid with v2's 0.35 mm snap bumps, a plug slot in the skirt's front wall |
+| `bus-stop-board-totem_base.stl` | 1x, as is (floor down) | v2's tray (same code: 86 x 52 x 30, 7.5 mm plug gap in front, USB-C power slot at the back, side vents, ledges for the lid, 4 side screws). The 4 hub standoffs carry **grip pins** instead of screw holes |
+| `bus-stop-board-totem_lid.stl` | 1x, **top down** (as in the STL) | Flat lid inside the tray walls (82 x 48 x 4), smooth top. **4 columns** underneath press the PicoHub onto its pins. **2 ribbed holes** for the totem pegs, a **chamfered hole** for the button cup, a notch from it to the front edge for the LED cable. Cable notch (33 x 11) under the totem, cable channel 6 x 2.5 mm in its underside to the front gap, outlet grille |
+| `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display columns with **grip pins**, 2 cover bosses at the top, 2 corner blocks at the bottom (cover screw) with a **peg** underneath (7 x 12.4 x 3.8) that pushes into the lid. "noknok" (Lilita One 14) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
+| `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. **4 columns** press the Display onto its pins. 4 countersunk screws, 5 chimney slots at the top |
+| `bus-stop-board-totem_pedestal.stl` | 1x, **upright** (floor down, as in the STL) | The button **cup** (Christopher's sketch): 22.8 square in the lid, 24.8 above it, rim 8.4 above the lid, open at the top. Floor with **2 columns + grip pins** for the LED Button, a 45 degree shoulder that seats in the lid's chamfer, 6 crush ribs, a plug slot (gable top) in the front wall |
+| `bus-stop-board-totem_keycap.stl` | 1x, top down, **translucent** filament | 28 x 28 cap on the Cherry MX stem. The socket is the print-proven one from `../../mushroom-caps/` (Christopher's cheese keycap V2). Its skirt hangs 1.8 mm over the cup rim |
 
 **Design notes**
 - The **Display window is centred** on the panel; the Display's W socket is on the left, with 6.2 mm for the plug.
@@ -58,11 +64,19 @@ behind the centre (see "Stability").
   and the widest flat spot left at the bottom of the V is 0.73 mm (thick strokes; `lib/check_floors.py`).
 - **Chimney:** the lid notch opens the base into the totem, and the cover has 5 slots at the top. Warm air from the
   PicoHub can rise through the panel and out at the top, on top of v2's side inlets and lid grille.
-- **Why the button stands on a pedestal:** centred on the base (X = 0), the LED Button is over the Pico 2 W. In v2's
-  flush pod its underside parts would hit the Pico envelope by about 4 mm. Raising it 4.5 mm leaves 0.3 mm above the
-  envelope (which already includes a margin). The pedestal also makes the button easier to find and press.
-- **Both cables stay on bus A**, as in v2: the Display goes to J4, the LED Button to J3. The LED cable leaves the
-  pedestal through its skirt slot and drops straight into the front gap.
+- **Screwless, the housing configurator way:** a board rests on columns; a **grip pin** (d2.3, as long as the PCB is
+  thick, 3 crush ribs that reach 0.10 mm into the d2.5 hole) goes through each M2.5 hole, and a column from the other
+  part presses the board down. Same numbers as the configurator's `gripPeg` (print-confirmed 17 Nov 2026; 0.15 mm was
+  too hard). PicoHub: pins on the base standoffs, columns from the lid. Display: pins on the totem, columns from the cover.
+- **LED Button without screws, although the Pico is below it:** it is not mounted from below any more. It sits in a
+  cup, on two columns with grip pins on the cup's floor, and is **pushed on from above** like a keyboard switch into a
+  keyboard. Pressing the key pushes the board further onto its pins. The cup's floor is 0.5 mm above the Pico envelope.
+- **Friction fits** (totem pegs, cup): hole 0.1 mm per side larger than the peg, crush ribs 0.6 wide reaching 0.1 mm into
+  it (the configurator pin's interference), stopping 0.4 mm before the entry so the part starts straight. The totem
+  pegs are flush with its face (they lie on the bed when printed) and leave a 0.8 / 1 mm shoulder at the sides and the
+  back, which sits on the lid. The cup's 45 degree shoulder sits in a 45 degree chamfer at the top of its lid hole.
+- **Both cables stay on bus A**, as in v2: the Display goes to J4, the LED Button to J3. The LED cable leaves the cup
+  through the slot in its front wall and drops through the lid notch (under the keycap) into the front gap.
 - Every bed edge is a 45 degree chamfer blended with a radius; every cavity opens upward in its print pose.
 
 ## Printing (Bambu Lab X1 Carbon)
@@ -72,10 +86,11 @@ Overhang check (`lib/check_print.py`), every patch inspected:
 
 | Part | What overhangs | OK because |
 | --- | --- | --- |
-| totem | the tops of the 2 lid-screw pilots (d2.4, 8 mm long, horizontal in the print pose); the 0.2 mm steps of the engraved text (check_print counts them as about 370 mm2 of "overhang") | screw-hole tops; the text steps are a 45 degree V, widest flat spot 0.73 mm (`lib/check_floors.py`) |
-| lid | the tops of the 4 side-screw pilots (d2.4, 5 mm); the head recesses open upward | screw-hole tops |
+| totem | the 0.2 mm steps of the engraved text (check_print counts them as about 370 mm2 of "overhang") | the text steps are a 45 degree V, widest flat spot 0.73 mm (`lib/check_floors.py`) |
+| lid | the tops of the 4 side-screw pilots (d2.4, 5 mm); the lower ends of the crush ribs (0.6 x 0.2) | screw-hole tops; tiny |
 | cover | nothing | |
-| pedestal | the 2 LED bosses where the key opening cuts them (3 mm) and the 2 snap bumps (0.4 mm) | same as v2's pod |
+| pedestal | the 45 degree shoulder (exactly 45, check_print counts it); the lower ends of the crush ribs (0.6 x 0.2) | 45 degrees; tiny |
+| keycap | the lead-in of the MX cross (0.35 mm) | as the printed mushroom stems |
 | base | the same as v2: USB slot (15 mm bridge), vent tops | unchanged v2 part |
 
 The totem and the cover lie flat (110 mm long, 13.4 and 1.6 mm high): no brim needed, and nothing tall to wobble.
@@ -87,44 +102,49 @@ In Bambu Studio: slice, then on the layer slider right-click layer 2 (0.2-0.4 mm
 best: one 0.2 mm layer of a light colour lets a dark body show through. The rounded front edge then shows a thin frame
 in the body colour too (the chamfer starts above the first layer).
 
-Order for the first prints: **pedestal** (small: LED Button fit, key travel, snap) > **totem** (the Display window against
-a real Display) > **lid** > **cover** > base. If you already printed v2's base, reuse it: it is the same part.
+Order for the first prints: **pedestal + keycap** (small: grip pins, key travel, cup in a test piece of lid) > **lid** (cup
+and totem friction) > **totem** (Display window and pins against a real Display) > **cover** > base. v2's printed base
+does NOT fit any more (it has screw holes, v3 needs the pins).
 
 ## Parts list
 
 | What | Count | Where |
 | --- | --- | --- |
-| M2.5 x 6 self-tapping (steel) | 4 PicoHub, 4 lid (sides), 2 totem to lid (from below), 4 cover, 2 LED Button = **16** | pilot holes d2.4 |
-| M2.5 x 4 self-tapping | 4 | Display |
+| M2.5 x 6 self-tapping (steel) | 4 lid (sides), 4 cover = **8** | pilot holes d2.4 |
 | Qwiic / JST-SH 4-pin cable **200 mm** | 1 | PicoHub **J4** > channel under the lid > lid notch > up the totem > Display (W socket) |
 | Qwiic / JST-SH 4-pin cable **100 mm** | 1 | PicoHub **J3** > front gap > LED Button (W socket) |
 | rubber feet d10 x 1 mm, self-adhesive | 4 | flat bottom of the base |
 
 ## Assembly
 
-1. **Display:** face down into the totem (glass into the window), 4x M2.5 x 4. Plug the 200 mm cable into its W socket
-   and lay it down the left column, across above the corner block and out of the open bottom (see the picture above).
-2. **Totem on the lid:** stand the totem on the lid over the notch, with the cable through the notch. Then 2x M2.5 x 6
-   from under the lid into the corner blocks; the heads sink into the recesses.
-3. **Cover:** 4x M2.5 x 6 into the totem.
-4. **Pedestal:** LED Button into the pedestal (key through the opening, its W socket at the skirt slot), 2x M2.5 x 6.
-   Plug in the 100 mm cable, lead it out of the slot, then press the pedestal into the lid until it clicks.
-5. **Base:** Pico 2 W into the PicoHub, hub onto the standoffs (4x M2.5 x 6), USB-C **power** to the back. Lay the Display
-   cable into the channel under the lid (it comes out at the front, right of centre) and plug it into **J4**; the LED
-   cable goes into **J3**. Put the lid into the tray (it rests on the ledges), then 4x M2.5 x 6 through the side walls.
+1. **Display:** plug the 200 mm cable into its W socket. Face down into the totem (glass into the window), holes over
+   the 4 pins, press it down evenly. Lay the cable down the left column, across above the corner block and out of the
+   open bottom (see the picture above).
+2. **Cover:** 4x M2.5 x 6 into the totem. Its 4 columns now hold the Display.
+3. **Totem into the lid:** cable through the notch, then push the two pegs into their holes until the totem sits flat.
+4. **Button:** plug the 100 mm cable into the LED Button's W socket. Lead it out through the slot in the cup's front
+   wall, then push the LED Button onto the 2 pins in the cup (switch up). Push the keycap onto the switch. Press the cup
+   into the lid from the top, the cable through the notch at the front of the hole.
+5. **Base:** Pico 2 W into the PicoHub, hub onto the 4 pins (USB-C **power** to the back). Lay the Display cable into
+   the channel under the lid and plug it into **J4**; the LED cable goes into **J3**. Put the lid into the tray (its 4
+   columns land on the hub corners and hold it), then 4x M2.5 x 6 through the side walls.
+   To take it apart: side screws out, lift the lid; the boards pull off their pins by hand.
 
 ## Numbers you may want to change (top of `build.py`)
 
 `TW` totem width (56), `TY0` totem position (31), `TH` follows from `T` (140), `DV` screen height (14 mm header),
-`PX`/`PY`/`RAISE` button position and height, `TEXT` (text, size, height) and `TEXT_D` (1.2) for the engraving, `NOTCH_X` / `GROOVE_X` cable notch and channel. The base and module numbers
-come from v2's `build.py` (imported: if v2's tray changes, v3's base changes with it), v1's `build.py` and `lib/nk_cad.py`.
+`PX`/`PY` button position, `CUP_*`, `RIM_TOP`, `CAP_*` cup and keycap, `FIT_CLR`/`RIB_*` friction fits, `TEXT` (text, size, height) and `TEXT_D` (1.2) for the engraving, `NOTCH_X` / `GROOVE_X` cable notch and channel. The base and module numbers
+come from v2's `build.py` (imported: if v2's tray changes, v3's base changes with it), v1's `build.py`, `lib/nk_cad.py`
+(`grip_pin`, the configurator's pin) and `../../mushroom-caps/build.py` (MX socket).
 
 ## What is checked and what is NOT
 
 Checked by computer (`build.py`, `lib/check_print.py`): every part is one valid, watertight solid. No part touches the
 PicoHub, the Pico 2 W, the Display, the Display's W plug, the LED Button or its plug's way to the front gap. A 20 x 7.5
 mm cable path from the lid notch up into the totem, a 5 x 2.2 mm cable in the lid channel and the LED cable's drop into the
-front gap are free. The totem screw heads sit inside the lid. The parts do not overlap. The engraved text leaves no
+front gap are free. The MX switch housing is clear of the keycap, and at full press (4 mm) the keycap touches neither the
+cup, the lid nor the totem (skirt 2.6 mm above the lid). The parts touch only where a crush rib is meant to bite
+(0.1 mm). Columns and pins stand only on the boards' M2.5 holes (keep-out d4.4). The engraved text leaves no
 flat spot wider than 0.73 mm (`lib/check_floors.py`, 0.025 mm raster per layer).
 
 ## Stability
@@ -136,18 +156,26 @@ about 104 g in all. The angle is how far it can lean before it falls over:
 | --- | --- | --- | --- |
 | v2 slim | 24.5 / 46.5 mm | 27.8 deg | 30.6 deg |
 | v3 revision 1 (totem flush at the back) | 18.9 / 42.8 mm | 23.8 deg | 37.7 deg |
-| **v3 now** (totem 6 mm forward) | 21.4 / 42.9 mm | **26.5 deg** | 35.5 deg |
+| **v3 revision 2/3** (totem 6 mm forward) | 21.4 / 42.9 mm | **26.5 deg** | 35.5 deg |
+
+Revision 4 was not recalculated: it adds about 3 g in front (cup + keycap instead of the pedestal) and takes off 10 screws,
+so it tips back about the same or a little later.
 
 The totem cannot move further forward without moving the button off-centre. If it still falls too easily, weight in
 the base helps most (v1's ballast block idea).
 
 NOT checked (needs a print):
 - **Stability** in real life (the table above is a calculation). Push it gently from the front and see.
-- Screw bite of the 2 totem screws (head about 2.3 mm up in the 4 mm lid, then about 4.2 mm into the block).
-- The LED Button parts 0.3 mm above the Pico envelope: check with the real Pico 2 W and its headers.
+- **The friction fits.** Totem pegs (3.8 mm deep): does the totem stay when you lift the whole thing by it? If not, add
+  0.05 mm to `RIB_PROUD`, or glue. The cup: firm, but can you still pull it out (a fingernail under the rim)?
+- **The LED Button on 2 pins only** (it has 2 holes, diagonal). Pressing is fine (it pushes onto the pins); pulling the
+  keycap off may pull the board off its pins too. Hold the board through the cup's front slot, or accept it.
+- The 28 mm keycap on one MX stem: does it wobble or tilt at the corners? Does the LED light the translucent cap evenly?
+- The cup floor 0.5 mm above the Pico envelope: check with the real Pico 2 W and its headers.
 - The cable in the lid channel over the Pico (0.9 mm above the Pico envelope + 2.5 mm channel, same idea as v2's groove).
-- The lid is thin over the channel (1.5 mm): its two halves are held together by the totem screws and the side screws.
+- The lid is thin over the channel (1.5 mm): its two halves are held together by the totem pegs and the side screws.
   Fine once assembled; handle the loose lid with care.
-- The Display glass offset (`verified: false`, same as v1/v2). The pedestal snap (v2's bump, not printed yet).
+- The Display glass offset (`verified: false`, same as v1/v2).
+- The LED plug overhang (assumed 4 mm beyond the PCB edge; the tray wall is 0.8 mm beyond that).
 - Whether the chimney actually helps with heat (DEV-146).
 - How the engraving looks: the 0.73 mm floors, the colour change, and whether a light first layer is opaque enough.

@@ -5,9 +5,9 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 from preview import load, render, box_mesh
 O = os.path.join(HERE, "out")
-NAMES = ("base", "lid", "totem", "cover", "pedestal")
+NAMES = ("base", "lid", "totem", "cover", "pedestal", "keycap")
 COL = {"base": (0.55, 0.78, 0.55), "lid": (0.62, 0.45, 0.9), "totem": (0.95, 0.75, 0.3),
-       "cover": (0.85, 0.6, 0.25), "pedestal": (0.4, 0.7, 0.95)}
+       "cover": (0.85, 0.6, 0.25), "pedestal": (0.4, 0.7, 0.95), "keycap": (0.85, 0.9, 0.95)}
 asm = {n: load(os.path.join(O, "_assembly_%s.stl" % n)) for n in NAMES}
 render([asm[n] for n in NAMES], os.path.join(O, "preview_assembly.png"), views=((20, -35), (0, 0), (20, 145)),
        titles=["assembled, from front-left", "front", "from behind (cover, chimney slots)"], colors=[COL[n] for n in NAMES])
@@ -20,12 +20,12 @@ cable = [box_mesh(-24.5, -22.5, 38.0, 40.0, 50.0, 112.0),                # W plu
          box_mesh(-24.5, 15.0, 38.0, 40.0, 48.0, 50.0),                  # across, above the corner block
          box_mesh(13.0, 15.0, 34.0, 40.0, 26.5, 50.0),                   # down through the lid notch
          box_mesh(13.0, 15.0, 3.0, 34.0, 26.5, 28.0)]                    # forward in the lid channel to the front gap (J4)
-names = ("base", "lid", "totem", "pedestal")
+names = ("base", "lid", "totem", "pedestal", "keycap")
 render([asm[n] for n in names] + extra + cable, os.path.join(O, "preview_open_back.png"), views=((25, 150), (0, 180)),
        titles=["cover off, from behind: Display (grey), cable (dark)", "cover off, straight from behind"],
        colors=[COL[n] for n in names] + [GREY] + [DARK] * len(cable), size=6)
 
-for n in ("lid", "totem", "cover", "pedestal"):
+for n in ("base", "lid", "totem", "cover", "pedestal", "keycap"):
     m = load(os.path.join(O, "bus-stop-board-totem_%s.stl" % n))
     render([m], os.path.join(O, "preview_%s.png" % n), views=((35, 35), (-35, 35)), titles=[n + " (print pose)", n + " from below"],
            colors=[COL[n]])
@@ -39,3 +39,22 @@ FIRST, BODY = (0.2, 0.22, 0.28), (0.95, 0.8, 0.35)
 render([t.submesh([first.nonzero()[0]], append=True), t.submesh([(~first).nonzero()[0]], append=True)],
        os.path.join(O, "preview_two_colour.png"), views=((0, 0),),
        titles=["front, first layer dark + body light (the engraving shows in the body colour)"], colors=[FIRST, BODY], size=6)
+
+# Screwless mounts, cut in half (X = 0 for the button, X = -23.7 through the left totem peg): grey = boards (LED Button
+# PCB + MX switch, PicoHub, Display), so you can see the grip pins, the clamp columns and the press fits.
+import numpy as np
+def half(m, origin, normal, ztop=56.0):
+    return m.slice_plane(origin, normal, cap=True).slice_plane((0, 0, ztop), (0, 0, -1), cap=True)
+boards = [box_mesh(-10, 10, 6.4, 26.4, 30.0, 31.6),                  # LED Button PCB (world numbers from build.py)
+          box_mesh(-7.95, 7.95, 8.55, 24.25, 31.6, 43.2),            # MX switch housing
+          box_mesh(-40, 40, 9.5, 49.5, 5.5, 7.1)]                    # PicoHub PCB
+cut_btn = [half(asm[n], (0, 0, 0), (-1, 0, 0)) for n in ("base", "lid", "pedestal", "keycap", "totem")]
+cut_btn += [half(b, (0, 0, 0), (-1, 0, 0)) for b in boards]
+render(cut_btn, os.path.join(O, "preview_section_button.png"), views=((10, -100),),
+       titles=["cut at X 0: cup pressed into the lid, LED Button on grip pins, keycap over the rim"],
+       colors=[COL[n] for n in ("base", "lid", "pedestal", "keycap", "totem")] + [GREY] * 3, size=7)
+cut_peg = [half(asm[n], (-23.75, 0, 0), (-1, 0, 0), 40.0) for n in ("base", "lid", "totem", "cover")]
+cut_peg += [half(box_mesh(-40, 40, 9.5, 49.5, 5.5, 7.1), (-23.75, 0, 0), (-1, 0, 0), 40.0)]
+render(cut_peg, os.path.join(O, "preview_section_peg.png"), views=((12, -100),),
+       titles=["cut at X -23.75: totem peg in the lid, lid columns on the PicoHub pins"],
+       colors=[COL[n] for n in ("base", "lid", "totem", "cover")] + [GREY], size=7)

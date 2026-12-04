@@ -9,32 +9,40 @@ unchanged and v1's helpers.
 Needs: pip install cadquery trimesh numpy matplotlib   (Python 3.12)
 
 World frame: X right, Y away from the viewer, Z up (you look from -Y). Parts:
-  base     - v2's tray, unchanged: 86 x 52 x 30, PicoHub turned 180 deg (USB-C power at the back, Qwiic bus A in front).
-  lid      - flat lid inside the tray walls, printed TOP DOWN (smooth top; every recess opens upward). Carries the totem
-             (2 screws from below in head recesses), the button pedestal, the outlet grille, a cable notch and channel.
+  base     - v2's tray: 86 x 52 x 30, PicoHub turned 180 deg (USB-C power at the back, Qwiic bus A in front). r4: the
+             PicoHub sits on grip pins (housing configurator pins) instead of screws.
+  lid      - flat lid inside the tray walls, printed TOP DOWN (smooth top; every recess opens upward). Four columns
+             under it clamp the PicoHub onto its pins. Holds the totem (2 friction pegs in ribbed holes) and the button
+             cup (press fit), the outlet grille, a cable notch and channel.
   totem    - the panel: 56 wide, 15 deep, 110 tall, standing on the lid, Y 31-46 (r2: moved 6 mm forward for
              stability; r1 stood flush with the back of the base). Hollow shell open at the back and at the bottom; the noknok Display sits behind a
              window in its upper face, so there is no separate sign and no frame to see. "noknok / Bus Stop" is
              engraved below the screen (45 deg V, no bridges; print the first layer in another colour). Prints FACE DOWN.
-  cover    - back cover of the totem, flat, with chimney slots at the top.
-  pedestal - LED Button housing, centred on the base and on the totem, right in front of the totem. It stands 5.7 mm
-             proud of the lid because at X = 0 the button is over the Pico 2 W: the raise keeps the LED Button's
-             underside parts above the Pico. Snaps into the lid (v2's 0.35 mm bump), prints top down.
+             r4: the Display sits on grip pins; two pegs under the corner blocks push into the lid (no screws).
+  cover    - back cover of the totem, flat, chimney slots at the top, 4 columns that clamp the Display onto its pins.
+  pedestal - r4: a press-fit cup for the LED Button (Christopher's sketch, 4 Dec 2026): open at the top, floor with two
+             columns + grip pins. The LED Button is pushed onto the pins FROM ABOVE, so no screws and no columns from
+             below (the Pico is under it). The cup pushes into a chamfered lid hole (45 deg shoulder, crush ribs).
+  keycap   - translucent cap on the Cherry MX stem; its skirt hangs over the cup rim.
 
 Cable: PicoHub J4 (bus A, front) -> channel in the lid underside, over the Pico -> up through the lid notch
--> inside the totem -> Display W socket. LED Button W socket -> slot in the pedestal skirt -> straight down into the
+-> inside the totem -> Display W socket. LED Button W socket -> slot in the cup's front wall + lid notch -> down into the
 front gap -> J3.
 """
 import os, sys, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import cadquery as cq
-from nk_cad import box, cyl, union, to_mesh, volume, engrave, MODULES, PICOHUB, PCB_T, M25_PILOT, M25_CLEAR
+from nk_cad import (box, cyl, union, to_mesh, volume, engrave, grip_pin, MODULES, PICOHUB, PCB_T, M25_PILOT,
+                    POST_D, PIN_LEN)
 
 _spec = importlib.util.spec_from_file_location("bsb_v2", os.path.join(HERE, "..", "bus-stop-board-slim", "build.py"))
 v2 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(v2)
 v1 = v2.v1
+_spec = importlib.util.spec_from_file_location("mushroom", os.path.join(HERE, "..", "..", "mushroom-caps", "build.py"))
+mush = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mush)                # Cherry MX keycap socket, print-proven ("cheese keycap V2")
 soft_edge, countersink, rrect = v1.soft_edge, v1.countersink, v1.rrect
 SF, SD, FD = v1.SF, v1.SD, v1.FD          # front plate 2.0, depth 15, frame depth 13.4 (as v1's sign)
 
@@ -60,28 +68,45 @@ DV = TH - 14.0 - DISP["h"]         # 14 mm "header" above the Display PCB, like 
 # to the window bottom (v 71.8); the two lines sit centred in it. Lilita One = the noknok wordmark font.
 TEXT = (("noknok", 14.0, 47.0), ("Bus Stop", 10.0, 31.0))
 TEXT_D = 1.2                  # engraving depth (45 deg V, 6 layers); the front plate is 2.0
-BLK_V = 16.0                  # bottom corner blocks: lid screws from below (pilot along v) + cover screws (along z)
-SCREW_U = WALL + 2.9          # 4.9: cover screws and lid screws share this column on both sides
+BLK_V = 16.0                  # bottom corner blocks: carry the cover screws (along z) and the lid pegs
+SCREW_U = WALL + 2.9          # 4.9: cover screw column on both sides
 COVER_V = (12.0, TH - WALL - 2.9)
 NOTCH_X = 14.0                # lid notch for the cable: X -14..19 (to the channel), under the totem's hollow
 GROOVE_X, GROOVE_W, GROOVE_D = 16.0, 6.0, 2.5   # cable channel under the lid, over the Pico, notch -> front gap (J4)
-HEAD_D, HEAD_REC = 5.0, 2.0   # recess for an M2.5 pan head under the lid (head 4.5 x 1.7): head stays inside the lid
-# button pedestal (centred in X on the base and the totem; as far forward as the lid allows)
+# r4 friction fit, totem -> lid: one peg under each corner block, 1 mm shoulder all round, in a lid hole 0.1 mm per
+# side larger; crush ribs on the hole walls reach 0.1 mm into the peg (the configurator pin's 0.10, print-confirmed)
+PEG_U = ((0.8, 7.8), (TW - 7.8, TW - 0.8))      # totem u ranges (side wall + corner block; 0.8 mm shoulder outside)
+PEG_Z = (-FD + 1.0, 0.0)                        # totem z range: flush with the face (it lies on the bed when printed),
+                                                # 1 mm shoulder at the back
+PEG_H = 3.8                                     # into the 4.0 lid; never pokes out below
+FIT_CLR, RIB_W, RIB_PROUD, RIB_LEAD = 0.1, 0.6, 0.2, 0.4
+# r4 button cup (centred in X on the base and the totem). Heights bottom-up: floor just above the Pico envelope (Z 25.1,
+# margin included), 2 columns as tall as the LED Button's underside parts, PCB on grip pins, rim, keycap.
 PX = 0.0
-PY = IN_Y0 + LID_C + 0.65 + 13.3   # 15.8: pedestal front edge 0.65 behind the lid's front edge
-PED, PED_R = 26.6, 3.0        # pedestal outside (= v2's pod flange)
-P_IN, P_SK = 20.6, 1.6        # inside, skirt wall (= v2's pod body); skirt sits in the lid opening (0.15 gap)
-P_T = 1.2                     # top plate (print-tuned configurator value, as v1/v2)
-RAISE = 4.5                   # pedestal top this much higher than v2's pod: LED Button underside parts end 0.3 above the
-                              # Pico envelope (Z 25.1, which already includes a margin)
-P_TOP = LID_Z1 + P_T + RAISE  # 35.7
-LED_TOP = P_TOP - P_T - BTN["ct"]  # 30.0: LED PCB front
-LED_LOW = LED_TOP - PCB_T - BTN["cb"]   # 25.4: lowest LED Button part
-SKIRT_Z0 = LID_Z0 - 0.5       # 25.5: skirt bottom, carries the snap bumps (they reach down to LID_Z0 - 0.4)
+PY = 16.4                     # cup centre: keycap Y 2.4-30.4 (0.6 to the totem face), plug end >= 2.4 (tray wall 2.0)
+CUP_IN, CUP_WALL = 20.4, 1.2  # inside: LED Button 20 x 20 + 0.2 per side
+CUP_OUT = CUP_IN + 2 * CUP_WALL     # 22.8: the part inside the lid hole
+SHOULDER = 1.0                # 45 deg shoulder: the cup widens by 1 mm per side in the top 1 mm of the lid (seat)
+RIM_OUT = CUP_OUT + 2 * SHOULDER    # 24.8: the rim above the lid
+FLOOR_Z0 = LID_Z0 - 0.4       # 25.6: cup bottom, 0.5 above the Pico envelope
+FLOOR_T = 1.2
+LED_BOT = FLOOR_Z0 + FLOOR_T + BTN["cb"] + 0.2   # 30.0: LED PCB back (columns 3.2 tall)
+LED_TOP = LED_BOT + PCB_T     # 31.6: LED PCB front
+LED_LOW = LED_BOT - BTN["cb"] # 27.0: lowest LED Button part
+RIM_TOP = LED_TOP + 6.8       # 38.4: the keycap skirt stays above the lid at full press (rest 36.6, pressed 32.6)
+SEAT_Z = LID_Z1 - SHOULDER    # 29.0: where the shoulder starts
+# keycap: MX socket from mushroom-caps; post bottom = MX housing top (PCB + 11.6) at rest, as the proven cheese keycap
+CAP_GAP, CAP_WALL, CAP_TOP_T = 0.4, 1.2, 1.6
+CAP_OUT = RIM_OUT + 2 * (CAP_GAP + CAP_WALL)     # 28.0
+CAP_POST_BOT = LED_TOP + 11.6                    # 43.2
+CAP_CEIL = CAP_POST_BOT + mush.MX_CEIL           # 48.2
+CAP_TOP = CAP_CEIL + CAP_TOP_T                   # 49.8
+CAP_SKIRT = RIM_TOP - 1.8                        # 36.6: skirt overlaps the rim by 1.8 at rest
 
 
 def led_xy(lx, ly):
-    """LED Button payload coords -> world, turned 90 deg so its W socket points to the front gap (-Y), as v2."""
+    """LED Button payload coords -> world, turned 90 deg so its W socket points to the front (-Y): the cable drops
+    through the lid notch into the front gap, where J3 is."""
     return (PX - (ly - 10.0), PY + (lx - 10.0))
 
 
@@ -102,35 +127,61 @@ def ycyl(u, z, v0, v1_, d):
     return cq.Workplane("XZ").workplane(offset=-v0).center(u, z).circle(d / 2).extrude(-(v1_ - v0))
 
 
-def head_recess(x, y, z_face):
-    """Screw from below through a plate whose underside is z_face: clearance hole + a d5.0 recess for the pan head,
-    closed by a 45 deg cone (no flat ceiling). The head ends up inside the plate."""
-    hole = cyl(x, y, z_face - 1, z_face + 20, M25_CLEAR)
-    rec = cyl(x, y, z_face - 1, z_face + HEAD_REC, HEAD_D)
-    cone = (cq.Workplane("XY").workplane(offset=z_face + HEAD_REC - 0.01).center(x, y).circle(HEAD_D / 2)
-            .workplane(offset=(HEAD_D - M25_CLEAR) / 2).circle(M25_CLEAR / 2).loft())
-    return hole.union(rec).union(cone)
+def seat_block(cx, cy, w, z0, z1, r, c):
+    """Rounded square w x w from z0 to z1, its bottom edge chamfered by c at 45 deg: the cup's shoulder and, 0.1 larger,
+    the matching seat in the lid."""
+    return rrect(cx - w / 2, cx + w / 2, cy - w / 2, cy + w / 2, z0, z1, r).faces("<Z").chamfer(c)
+
+
+def ribs_on_rect(x0, x1, y0, y1, z0, z1, xs, ys, inward):
+    """Vertical crush ribs on the walls of a rectangle: at the given x positions on the front/back walls and y
+    positions on the left/right walls. inward=True: ribs stand INTO the rectangle (on a hole's walls); False: outward
+    (on a peg's walls). Each rib is RIB_W wide and RIB_PROUD proud."""
+    a, b = (0.05, RIB_PROUD) if inward else (RIB_PROUD, 0.05)     # depth outside / inside the rectangle edge
+    out = []
+    for x in xs:
+        out += [box(x - RIB_W / 2, x + RIB_W / 2, y0 - a, y0 + b, z0, z1), box(x - RIB_W / 2, x + RIB_W / 2, y1 - b, y1 + a, z0, z1)]
+    for y in ys:
+        out += [box(x0 - a, x0 + b, y - RIB_W / 2, y + RIB_W / 2, z0, z1), box(x1 - b, x1 + a, y - RIB_W / 2, y + RIB_W / 2, z0, z1)]
+    return out
+
+
+def peg_world():
+    """The two totem pegs in world coords as (x0, x1, y0, y1) (Y = TY0 - z)."""
+    return [(TX0 + u0, TX0 + u1, TY0 - PEG_Z[1], TY0 - PEG_Z[0]) for (u0, u1) in PEG_U]
 
 
 # ---------------- parts ----------------
+def base():
+    """v2's tray with grip pins (configurator gripPeg: 0.10 mm crush ribs, print-confirmed) on the 4 hub standoffs
+    instead of screw pilots. The PicoHub is pushed onto them; the lid's 4 columns clamp it from above."""
+    t = v2.tray()
+    for (hx, hy) in PICOHUB["holes"]:
+        x, y = v2.hub_xy(hx, hy)
+        t = t.union(cyl(x, y, 0.0, v2.HUB_Z0, M25_PILOT + 0.2)).union(grip_pin(x, y, v2.HUB_Z0, up=True))
+    return t
+
+
 def totem():
     s = outline(0, TW, 0, TH, -FD, 0, TR)
     s = soft_edge(s, ">Z", 1.2, 3.0)                              # front edges (on the bed in the print pose)
     inner = box(WALL, TW - WALL, -1, TH - WALL, -FD - 1, -SF).edges("|Z").edges(">Y").fillet(TR - WALL)
     s = s.cut(inner)                                               # open at the back AND at the bottom (cable)
     adds = []
-    for (hx, hy) in DISP["holes"]:                                 # Display bosses, M2.5 x 4 from behind, 0.6 skin
+    z_pcb = -SF - DISP["ct"]                                       # Display PCB front face
+    for (hx, hy) in DISP["holes"]:                                 # Display: columns + grip pins (no screws)
         x, y = DU + hx, DV + hy
-        adds.append(cyl(x, y, -SF - DISP["ct"], -SF + 0.4, 5.8).cut(cyl(x, y, -SF - DISP["ct"] - 0.1, -0.6, M25_PILOT)))
+        adds.append(cyl(x, y, z_pcb, -SF + 0.4, 5.8))
+        adds.append(grip_pin(x, y, z_pcb, up=False))               # points to the back = UP in the face-down print
     for u in (SCREW_U, TW - SCREW_U):
         # top cover bosses
         adds.append(cyl(u, COVER_V[1], -FD, -SF + 0.1, 5.4).cut(cyl(u, COVER_V[1], -FD - 0.1, -FD + 8.0, M25_PILOT)))
-        # bottom corner blocks: full depth, joined to the side wall and the face; both pilots end inside the block
+        # bottom corner blocks: full depth, joined to the side wall and the face; cover pilot ends inside the block
         x0 = u - 3.0 if u < TW / 2 else u - 2.9
         blk = box(x0, x0 + 5.9, 0, BLK_V, -FD, -SF + 0.1)
-        blk = blk.cut(cyl(u, COVER_V[0], -FD - 0.1, -FD + 8.0, M25_PILOT))          # cover screw (from the back)
-        blk = blk.cut(ycyl(u, -(SF + FD) / 2, -0.1, 8.0, M25_PILOT))               # lid screw (from below)
-        adds.append(blk)
+        adds.append(blk.cut(cyl(u, COVER_V[0], -FD - 0.1, -FD + 8.0, M25_PILOT)))
+    for (u0, u1) in PEG_U:                                         # friction pegs into the lid, under the corner blocks
+        adds.append(box(u0, u1, -PEG_H, 0.01, PEG_Z[0], PEG_Z[1]).edges("|Y").chamfer(0.4))
     s = s.union(union(*adds))
     _, fx, fy, fw, fh = DISP["feature"]                             # window frames the whole glass
     s = s.cut(box(DU + fx - fw / 2, DU + fx + fw / 2, DV + fy - fh / 2, DV + fy + fh / 2, -SF - 1, 1))
@@ -147,90 +198,128 @@ def cover():
             c = c.cut(countersink(u, v, -SD, down=False))
     for u in (16.0, 22.0, 28.0, 34.0, 40.0):                       # chimney: warm air from the base leaves at the top
         c = c.cut(box(u - 1.0, u + 1.0, TH - 13.0, TH - 6.0, -SD - 1, -FD + 1))
+    z_back = -SF - DISP["ct"] - PCB_T                               # Display PCB back
+    for (hx, hy) in DISP["holes"]:                                 # columns press the Display onto its pins
+        c = c.union(cyl(DU + hx, DV + hy, -FD - 0.01, z_back, POST_D))
     return c
 
 
 def lid():
     l = rrect(-IN_X + LID_C, IN_X - LID_C, IN_Y0 + LID_C, IN_Y1 - LID_C, LID_Z0, LID_Z1, IN_R - LID_C)
     l = soft_edge(l, ">Z", 0.5, 0.8)                               # top edge (on the bed: the lid prints top down)
-    # totem screws from below, heads in recesses (they open UPWARD in the print pose)
-    for u in (SCREW_U, TW - SCREW_U):
-        l = l.cut(head_recess(TX0 + u, TY0 + (SF + FD) / 2, LID_Z0))
     # cable notch under the totem's hollow (closed hole: the totem now stands fully on the lid)
     l = l.cut(box(-NOTCH_X, GROOVE_X + GROOVE_W / 2, TY0 + SF, TY0 + FD, LID_Z0 - 1, LID_Z1 + 1))
     # cable channel in the lid underside, notch -> front gap: opens UPWARD in the print pose (no bridge)
     l = l.cut(box(GROOVE_X - GROOVE_W / 2, GROOVE_X + GROOVE_W / 2, IN_Y0 - 1, TY0 + SF + 1, LID_Z0 - 1, LID_Z0 + GROOVE_D))
-    # pedestal opening (its skirt + 0.15)
-    o = P_IN / 2 + P_SK + 0.15
-    l = l.cut(box(PX - o, PX + o, PY - o, PY + o, LID_Z0 - 1, LID_Z1 + 1))
+    # totem peg holes with crush ribs (ribs stop RIB_LEAD below the top, where the peg goes in)
+    ribs = []
+    for (x0, x1, y0, y1) in peg_world():
+        x0, x1, y0, y1 = x0 - FIT_CLR, x1 + FIT_CLR, y0 - FIT_CLR, y1 + FIT_CLR
+        l = l.cut(box(x0, x1, y0, y1, LID_Z0 - 1, LID_Z1 + 1))
+        ribs += ribs_on_rect(x0, x1, y0, y1, LID_Z0, LID_Z1 - RIB_LEAD, [(x0 + x1) / 2], [(y0 + y1) / 2 - 3, (y0 + y1) / 2 + 3], True)
+    # button cup hole: straight part + 45 deg seat at the top (opens toward the bed in the print pose: 45 deg, fine)
+    h = CUP_OUT / 2 + FIT_CLR
+    l = l.cut(rrect(PX - h, PX + h, PY - h, PY + h, LID_Z0 - 1, LID_Z1 + 1, 2.0 + FIT_CLR))
+    l = l.cut(seat_block(PX, PY, RIM_OUT + 2 * FIT_CLR, SEAT_Z, LID_Z1 + 1, 3.0 + FIT_CLR, SHOULDER))
+    # LED Button cable: notch from the cup hole to the lid's front edge, under the keycap, into the front gap (J3)
+    sx_, _ = led_xy(3.1, 15.5)
+    l = l.cut(box(sx_ - 4.0, sx_ + 4.0, IN_Y0 - 1, PY - h + 0.5, LID_Z0 - 1, LID_Z1 + 1))
     # side-screw pilots (v2's tray screws, unchanged)
     zc2 = (LID_Z0 + LID_Z1) / 2
     for sx in (-1, 1):
         xe = sx * (IN_X - LID_C)
         for y in v2.LID_SCREW_Y:
             l = l.cut(cq.Workplane("YZ").workplane(offset=min(xe, xe - sx * 5.0)).center(y, zc2).circle(M25_PILOT / 2).extrude(5.0))
-    # outlet grille over the Pico, right of the pedestal, in front of the totem
+    # outlet grille over the Pico, right of the cup, in front of the totem (starts at Y 14: clear of the hub column)
     for x in (24.0, 28.0, 32.0, 36.0):
-        l = l.cut(box(x - 1.0, x + 1.0, 10.0, 28.0, LID_Z0 - 1, LID_Z1 + 1))
-    return l
+        l = l.cut(box(x - 1.0, x + 1.0, 14.0, 28.0, LID_Z0 - 1, LID_Z1 + 1))
+    # columns down onto the PicoHub corner holes: they clamp the board on its grip pins (in the print pose they
+    # stand UP from the lid)
+    hub_top = v2.HUB_Z0 + PCB_T
+    for (hx, hy) in PICOHUB["holes"]:
+        x, y = v2.hub_xy(hx, hy)
+        ribs.append(cyl(x, y, hub_top, LID_Z0 + 0.01, POST_D))
+    return l.union(union(*ribs))
 
 
 def pedestal():
-    o_f, o_s, o_i = PED / 2, P_IN / 2 + P_SK, P_IN / 2
-    p = rrect(PX - o_f, PX + o_f, PY - o_f, PY + o_f, LID_Z1, P_TOP, PED_R)
-    p = soft_edge(p, ">Z", 0.5, 1.2)                               # top edge (on the bed in the print pose)
-    p = p.union(rrect(PX - o_s, PX + o_s, PY - o_s, PY + o_s, SKIRT_Z0, LID_Z1 + 0.01, 1.0))   # skirt in the lid
-    p = p.cut(rrect(PX - o_i, PX + o_i, PY - o_i, PY + o_i, LID_Z0 - 1, P_TOP - P_T, 0.8))          # open below
-    adds = []
-    for (lx, ly) in BTN["holes"]:                                  # LED Button bosses, M2.5 x 6 from below
+    """Press-fit cup for the LED Button, printed UPRIGHT (floor on the bed, open at the top: nothing hangs)."""
+    o, r_ = CUP_OUT / 2, RIM_OUT / 2
+    p = rrect(PX - o, PX + o, PY - o, PY + o, FLOOR_Z0, SEAT_Z + 0.01, 2.0)
+    p = p.union(seat_block(PX, PY, RIM_OUT, SEAT_Z, RIM_TOP, 3.0, SHOULDER))
+    try:
+        p = p.faces(">Z").edges().fillet(0.8)                      # rounded rim (Christopher's sketch)
+    except Exception:
+        pass
+    i_ = CUP_IN / 2
+    p = p.cut(rrect(PX - i_, PX + i_, PY - i_, PY + i_, FLOOR_Z0 + FLOOR_T, RIM_TOP + 1, 1.0))
+    adds = ribs_on_rect(PX - o, PX + o, PY - o, PY + o, FLOOR_Z0 + RIB_LEAD, SEAT_Z, [PX + 5.0], [PY - 5.0, PY + 5.0], False)
+    for (lx, ly) in BTN["holes"]:                                  # 2 columns + grip pins: the LED Button pushes on from above
         x, y = led_xy(lx, ly)
-        adds.append(cyl(x, y, LED_TOP, P_TOP - P_T + 0.4, 5.8).cut(cyl(x, y, LED_TOP - 0.1, P_TOP - 0.6, M25_PILOT)))
+        adds.append(cyl(x, y, FLOOR_Z0 + FLOOR_T - 0.01, LED_BOT, POST_D))
+        adds.append(grip_pin(x, y, LED_BOT, up=True))
     p = p.union(union(*adds))
-    _, fx, fy, fw, fh = BTN["feature"]
-    kx, ky = led_xy(fx, fy)
-    p = p.cut(box(kx - fh / 2, kx + fh / 2, ky - fw / 2, ky + fw / 2, P_TOP - P_T - 1, P_TOP + 1))   # turned 90 deg
-    # plug slot in the skirt's front wall at the W socket, open at the bottom: the cable drops into the front gap
+    # plug slot in the front wall at the W socket (gable top: no bridge in the upright print)
     sx_, _ = led_xy(3.1, 15.5)
-    p = p.cut(box(sx_ - 4.0, sx_ + 4.0, PY - o_s - 1, PY - o_i + 0.01, LID_Z0 - 1, LED_TOP - PCB_T + 0.3))
-    # snap bumps under the lid on the left and right skirt walls (v2's: flat top catches the lid, 45 deg below)
-    for s in (-1, 1):
-        xw = PX + s * o_s
-        pts = [(LID_Z0 - 0.05, 0.0), (LID_Z0 - 0.05, 0.35), (LID_Z0 - 0.4, 0.0)]      # (z, out)
-        bump = (cq.Workplane("XZ").polyline([(xw + s * d, z) for (z, d) in pts]).close()
-                .extrude(-6.0).translate((0, PY - 3.0, 0)))
-        p = p.union(bump)
-    return p
+    pts = [(sx_ - 4.0, FLOOR_Z0 - 1), (sx_ + 4.0, FLOOR_Z0 - 1), (sx_ + 4.0, LED_BOT + 0.3), (sx_, LED_BOT + 4.3),
+           (sx_ - 4.0, LED_BOT + 0.3)]
+    return p.cut(v2.xz_prism(pts, PY - r_ - 1, PY - i_ + 0.01))
+
+
+def keycap():
+    """Translucent keycap on the Cherry MX stem (socket = mushroom-caps' print-proven one). Its skirt hangs over the
+    cup rim. World pose at rest; prints top down (skirt and post point up)."""
+    o, oi = CAP_OUT / 2, CAP_OUT / 2 - CAP_WALL
+    c = rrect(PX - o, PX + o, PY - o, PY + o, CAP_SKIRT, CAP_TOP, 4.0)
+    c = soft_edge(c, ">Z", 0.8, 1.5)                               # top edge (on the bed)
+    c = c.cut(rrect(PX - oi, PX + oi, PY - oi, PY + oi, CAP_SKIRT - 1, CAP_CEIL, 4.0 - CAP_WALL))
+    c = c.union(cyl(PX, PY, CAP_POST_BOT, CAP_CEIL + 0.01, mush.MX_POST_D))
+    return c.cut(mush.mx_socket().translate((PX, PY, CAP_POST_BOT)))
 
 
 def ghosts():
     g = {}
     hub_xy = v2.hub_xy
     HUB_Z0 = v2.HUB_Z0
-    g["hub_pcb"] = box(-40, 40, v2.HUB_Y0, v2.HUB_Y0 + 40, HUB_Z0 + 0.01, HUB_Z0 + PCB_T + 5.0)
+    keep = lambda w, pts, z0, z1, d: w.cut(union(*[cyl(x, y, z0, z1, d) for (x, y) in pts]))
+    hub_holes = [hub_xy(hx, hy) for (hx, hy) in PICOHUB["holes"]]
+    # PCB + parts, minus the hole + column keep-out (d4.4) at the 4 corner holes
+    g["hub_pcb"] = keep(box(-40, 40, v2.HUB_Y0, v2.HUB_Y0 + 40, HUB_Z0 + 0.01, HUB_Z0 + PCB_T + 5.0), hub_holes,
+                        HUB_Z0 - 1, HUB_Z0 + 10, POST_D + 0.4)
     xa, ya = hub_xy(52.37, 30.46)
     xb, yb = hub_xy(1.37, 9.46)
     g["pico"] = box(xa, xb, ya, yb, HUB_Z0 + PCB_T, HUB_Z0 + PCB_T + PICOHUB["ct"])
+    dh = [(DU + hx, DV + hy) for (hx, hy) in DISP["holes"]]
     d = box(DU, DU + 40, DV, DV + 30, -SF - DISP["ct"] - PCB_T - DISP["cb"], -SF - DISP["ct"] - 0.01)
-    g["display"] = totem_to_world(d)
+    g["display"] = totem_to_world(keep(d, dh, -20, 1, POST_D + 0.4))
     # Display W plug + cable dropping down the left column behind the face
     g["display_plug"] = totem_to_world(box(DU - 6.0, DU, DV + 11.0, DV + 19.0, -SF - DISP["ct"] - PCB_T - 4.5, -SF - DISP["ct"] - 0.01))
     # the cable's way: through the lid notch up into the totem, and along the channel under the lid
     g["cable_up"] = box(-10.0, 10.0, TY0 + SF + 0.5, TY0 + SF + 8.5, LID_Z0 + 0.05, LID_Z1 + DV - 2.0)
     g["cable_run"] = box(GROOVE_X - 2.5, GROOVE_X + 2.5, IN_Y0 + 1.0, TY0 + SF + 2.0, LID_Z0 + 0.05, LID_Z0 + 2.3)
-    g["ledbutton"] = box(PX - 10, PX + 10, PY - 10, PY + 10, LED_LOW, LED_TOP - 0.01)
+    lh = [led_xy(lx, ly) for (lx, ly) in BTN["holes"]]
+    g["ledbutton_pcb"] = keep(box(PX - 10, PX + 10, PY - 10, PY + 10, LED_BOT + 0.01, LED_TOP - 0.01), lh, 0, 60, 2.8)
+    g["ledbutton_parts"] = keep(box(PX - 10, PX + 10, PY - 10, PY + 10, LED_LOW, LED_BOT - 0.01), lh, 0, 60, POST_D + 0.4)
+    sw = box(PX - 7.95, PX + 7.95, PY - 7.85, PY + 7.85, LED_TOP + 0.01, LED_TOP + 11.6).cut(box(PX - 4, PX + 4, PY - 4, PY + 4, 0, 60))
+    g["mx_switch"] = sw                                            # MX housing; the stem slides in the middle 8 x 8
     sx_, sy_ = led_xy(3.1, 15.5)
-    g["led_plug"] = box(sx_ - 3.0, sx_ + 3.0, IN_Y0 + 2.4, sy_ + 2.0, HUB_Z0 + PCB_T + 4.0, LED_TOP - PCB_T - 0.01)
-    # pan heads of the totem screws (d4.5 x 1.7) must sit inside the lid
-    for i, u in enumerate((SCREW_U, TW - SCREW_U)):
-        g["screw_head_%d" % i] = cyl(TX0 + u, TY0 + (SF + FD) / 2, LID_Z0 + HEAD_REC - 1.7, LID_Z0 + HEAD_REC - 0.05, 4.5)
+    g["led_plug"] = box(sx_ - 3.0, sx_ + 3.0, PY - 14.0, sy_ + 2.0, LED_BOT - 3.0, LED_BOT - 0.01)
+    g["led_cable"] = box(sx_ - 2.0, sx_ + 2.0, PY - 14.0, PY - 12.0, HUB_Z0 + PCB_T + 1.0, LED_BOT - 3.0)
     return g
 
 
-def clearances():
-    """Ghost-to-ghost gaps that the part collision test cannot see."""
+def clearances(parts):
+    """Ghost-to-ghost gaps the part collision test cannot see, and the keycap at full press."""
     pico_top = v2.HUB_Z0 + PCB_T + PICOHUB["ct"]
-    print("LED Button lowest part Z %.1f, Pico envelope top Z %.1f: gap %.1f mm" % (LED_LOW, pico_top, LED_LOW - pico_top))
-    print("pedestal skirt bottom Z %.2f (Pico envelope %.1f)" % (SKIRT_Z0, pico_top))
+    print("LED Button lowest part Z %.1f, cup floor Z %.1f..%.1f, Pico envelope top Z %.1f" % (
+        LED_LOW, FLOOR_Z0, FLOOR_Z0 + FLOOR_T, pico_top))
+    print("keycap skirt bottom Z %.1f at rest, %.1f pressed (lid top %.1f, rim top %.1f)" % (
+        CAP_SKIRT, CAP_SKIRT - mush.MX_TRAVEL, LID_Z1, RIM_TOP))
+    pressed = parts["keycap"].translate((0, 0, -mush.MX_TRAVEL))
+    sw = ghosts()["mx_switch"]
+    for n in ("lid", "pedestal", "totem"):
+        print("  keycap pressed vs %s: %.2f mm3" % (n, volume(pressed.intersect(parts[n]))))
+    print("  keycap pressed vs MX housing: %.2f mm3" % volume(pressed.intersect(sw)))
 
 
 def print_pose(w, flip):
@@ -242,26 +331,27 @@ def print_pose(w, flip):
 
 def main():
     parts = {
-        "base": v2.tray(),
+        "base": base(),
         "lid": lid(),
         "totem": totem_to_world(totem()),
         "cover": totem_to_world(cover()),
         "pedestal": pedestal(),
+        "keycap": keycap(),
     }
     bad = []
     for gn, gh in ghosts().items():
         for pn, p in parts.items():
             v = volume(p.intersect(gh))
-            if v > 1.0 or (gn.startswith("screw_head") and v > 0.01):
+            if v > 1.0:
                 bad.append((gn, pn, round(v, 2)))
     print("collisions:", bad if bad else "none")
-    clearances()
+    clearances(parts)
     names = list(parts)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             v = volume(parts[a].intersect(parts[b]))
-            if v > 1.0:
-                print("  part overlap %s / %s: %.1f mm3" % (a, b, v))
+            if v > 0.01:
+                print("  part overlap %s / %s: %.2f mm3" % (a, b, v))
     for n, p in parts.items():
         bb = p.val().BoundingBox()
         print("%-8s valid=%s solids=%d volume=%.0f mm3 bbox=%.1f x %.1f x %.1f (X %.1f..%.1f Y %.1f..%.1f Z %.1f..%.1f)" % (
@@ -273,9 +363,10 @@ def main():
     to_mesh(print_pose(parts["lid"], True), os.path.join(OUT, "bus-stop-board-totem_lid.stl"))
     to_mesh(print_pose(totem(), True), os.path.join(OUT, "bus-stop-board-totem_totem.stl"))
     to_mesh(print_pose(cover(), False), os.path.join(OUT, "bus-stop-board-totem_cover.stl"))
-    to_mesh(print_pose(parts["pedestal"], True), os.path.join(OUT, "bus-stop-board-totem_pedestal.stl"))
-    print("height %.1f; totem %.0f x %.0f x %.0f at Y %.0f-%.0f; Display PCB Z %.0f-%.0f; pedestal at (%.1f, %.1f), top Z %.1f" % (
-        T, TW, TD, TH, TY0, TY0 + TD, LID_Z1 + DV, LID_Z1 + DV + 30, PX, PY, P_TOP))
+    to_mesh(print_pose(parts["pedestal"], False), os.path.join(OUT, "bus-stop-board-totem_pedestal.stl"))
+    to_mesh(print_pose(parts["keycap"], True), os.path.join(OUT, "bus-stop-board-totem_keycap.stl"))
+    print("height %.1f; totem %.0f x %.0f x %.0f at Y %.0f-%.0f; Display PCB Z %.0f-%.0f; cup at (%.1f, %.1f), rim Z %.1f, "
+          "keycap top Z %.1f" % (T, TW, TD, TH, TY0, TY0 + TD, LID_Z1 + DV, LID_Z1 + DV + 30, PX, PY, RIM_TOP, CAP_TOP))
     return parts
 
 
