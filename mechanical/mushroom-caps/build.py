@@ -13,7 +13,7 @@ import cadquery as cq
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
 # --- cap (same idea as the lamp shade: brim, dome, 38 degree cone tip, diamond holes, sleeve on 4 spokes)
-CAP_R, CAP_B, CAP_LIP, CAP_W, SLOPE = 9.0, 7.0, 1.2, 1.0, 38.0   # d18: 2 mm air between two caps at 20 mm pitch
+SLOPE = 38.0                                                      # cone tip: never flatter than this (as the lamp shade)
 SPIGOT_D, SPIGOT_H, FIT_CLR, CRUSH = 9.6, 4.4, 0.15, 0.15          # fit values of the lamp shade (printed, fits)
 SLEEVE_W, SPOKE_W, SPOKE_T = 1.2, 1.8, 1.2
 
@@ -22,9 +22,13 @@ BUSHING_TOP, FLAT_START, SHAFT_END = 11.5, 14.5, 24.5            # above the PCB
 BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.2            # 6.2 = print-tested bore
 FACE_TOP, GAP = 6.0 + 1.2, 0.6                                   # configurator box: clearance_top + plate
 
-# --- LED Button: Cherry MX style stem
-MX_SPAN, MX_ARM_X, MX_ARM_Y, MX_DEPTH = 4.15, 1.30, 1.20, 4.0    # cross socket; arm widths NOT print-tested
-MX_POST_D, MX_POST_H = 5.6, 4.5   # stays slim for the full 4 mm key travel, so it cannot hit the switch housing
+# --- LED Button: Cherry MX switch (KiCad footprint SW_Cherry_MX_1.00u). Heights above the PCB: housing top 11.6
+# (housing.json), stem top 15.2 (Cherry: 18.5 total minus 3.3 pins) -> 9.5 above the housing face (PCB 4.5 + plate 1.2).
+MX_SPAN, MX_ARM_X, MX_ARM_Y, MX_DEPTH = 4.15, 1.30, 1.20, 3.8    # cross socket; arm widths NOT print-tested
+MX_POST_D, MX_TRAVEL = 5.5, 4.0                                  # keycap post (standard), full key travel
+STEM_TOP_ABOVE_FACE = 15.2 - 5.7                                 # ASSUMED from the datasheet, measure before trusting
+SKIRT = 4.6                                                      # skirt bottom this far below the stem top (keycap ~4.8)
+BOWL_IN, BOWL_IN_R, BOWL_OUT, BOWL_OUT_R = 16.4, 1.0, 18.8, 2.6   # inner clears the 15.9 x 15.7 switch body
 
 
 def revolve(pts):
@@ -35,27 +39,31 @@ def cyl(z0, z1, d):
     return cq.Workplane("XY").workplane(offset=z0).circle(d / 2).extrude(z1 - z0)
 
 
-def cap():
+KNOB_CAP = dict(R=9.0, B=7.0, lip=1.2, w=1.0, rings=((3.6, 2.4, 3.4, 12, 0.0), (6.3, 2.0, 2.8, 9, 0.5)))
+LED_CAP = dict(R=12.0, B=9.3, lip=1.4, w=1.1, rings=((4.8, 3.0, 4.3, 16, 0.0), (8.4, 2.6, 3.6, 12, 0.5)))
+
+
+def cap(R, B, lip, w, rings):
     # outer profile: vertical lip, ellipse, then a straight cone so it never gets flatter than SLOPE
     def dome(r, b, lip):
         te = math.atan(b / (r * math.tan(math.radians(SLOPE))))
         pts = [(r * math.cos(te * i / 24), lip + b * math.sin(te * i / 24)) for i in range(25)]
         r1, z1 = pts[-1]
         return [(r, 0)] + pts + [(0, z1 + r1 * math.tan(math.radians(SLOPE)))]
-    outer = revolve([(0, 0)] + dome(CAP_R, CAP_B, CAP_LIP))
-    inner = revolve([(0, -1), (CAP_R - CAP_W, -1)] + dome(CAP_R - CAP_W, CAP_B - CAP_W, CAP_LIP)[1:])
+    outer = revolve([(0, 0)] + dome(R, B, lip))
+    inner = revolve([(0, -1), (R - w, -1)] + dome(R - w, B - w, lip)[1:])
     shell = outer.cut(inner)
     # diamond through-holes in two rings (pointed top = prints without support)
-    for z, w, h, n, off in ((3.6, 2.4, 3.4, 12, 0.0), (6.3, 2.0, 2.8, 9, 0.5)):
+    for z, dw, h, n, off in rings:
         for k in range(n):
-            c = (cq.Workplane("YZ").polyline([(0, z - h / 2), (w / 2, z), (0, z + h / 2), (-w / 2, z)]).close()
-                 .extrude(CAP_R + 1))
+            c = (cq.Workplane("YZ").polyline([(0, z - h / 2), (dw / 2, z), (0, z + h / 2), (-dw / 2, z)]).close()
+                 .extrude(R + 1))
             shell = shell.cut(c.rotate((0, 0, 0), (0, 0, 1), 360.0 * (k + off) / n))
     rsi = SPIGOT_D / 2 + FIT_CLR
     rso = rsi + SLEEVE_W
     sleeve = cyl(0, SPIGOT_H - 0.4, 2 * rso).cut(cyl(-1, SPIGOT_H + 1, 2 * rsi))
     for k in range(4):                                            # spokes sleeve -> rim
-        s = cq.Workplane("XY").box(CAP_R - CAP_W - rso + 0.6, SPOKE_W, SPOKE_T, centered=(False, True, False))
+        s = cq.Workplane("XY").box(R - w - rso + 0.6, SPOKE_W, SPOKE_T, centered=(False, True, False))
         sleeve = sleeve.union(s.translate((rso - 0.3, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 90 * k))
     for k in range(6):                                            # crush ribs
         rib = cq.Workplane("XY").box(0.5, 0.8, SPIGOT_H - 0.4, centered=(False, True, False)).translate((rsi - CRUSH, 0, 0))
@@ -99,25 +107,61 @@ def mx_socket():
     return cross.union(lead).union(lead2)                         # lead-in also absorbs first-layer squish
 
 
+def rr_pts(size, r, n=192):
+    """Rounded square as a polygon, one point per angle step (so it can be lofted onto a circle with n points)."""
+    h, pts = size / 2, []
+    def inside(x, y):
+        dx, dy = max(abs(x) - (h - r), 0), max(abs(y) - (h - r), 0)
+        return abs(x) <= h and abs(y) <= h and math.hypot(dx, dy) <= r
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        lo, hi = 0.0, size
+        for _ in range(40):
+            m = (lo + hi) / 2
+            lo, hi = (m, hi) if inside(m * math.cos(a), m * math.sin(a)) else (lo, m)
+        pts.append((lo * math.cos(a), lo * math.sin(a)))
+    return pts
+
+
 def led_stem():
-    # same brim height above the face as the knob mushroom: the MX stem base is about 5.9 mm above the face
-    brim = 9.7
-    top = brim + SPIGOT_H
-    r = MX_POST_D / 2
-    s = revolve([(0, 0), (r, 0), (r, MX_POST_H), (5.4, MX_POST_H + (5.4 - r)), (5.4, 8.0), (5.4, brim - 0.5), (5.4, brim),
-                 (SPIGOT_D / 2, brim), (SPIGOT_D / 2, top - 0.4), (SPIGOT_D / 2 - 0.4, top), (0, top)])
-    return s.cut(mx_socket())
+    """Keycap-style stem, built in USE pose (z = 0 at the skirt bottom, opening down). A square bowl swallows the top
+    of the switch, the cross post hangs from its ceiling, diamond windows in the bowl let the backlight out. Above the
+    bowl a solid 45 degree taper (white filament = light pipe) narrows to the neck and the spigot for the cap."""
+    top = SKIRT                                                   # stem top of the switch, in these coordinates
+    ceil = top + 1.0                                              # cavity ceiling: housing top at full press stays 0.6 below
+    taper = 7.4
+    neck = ceil + taper
+    brim = neck + 1.0
+    tip = brim + SPIGOT_H
+    bowl = cq.Workplane("XY").polyline(rr_pts(BOWL_OUT, BOWL_OUT_R)).close().extrude(ceil)
+    n = 192
+    circ = [(5.4 * math.cos(2 * math.pi * i / n), 5.4 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    loft = (cq.Workplane("XY").workplane(offset=ceil).polyline(rr_pts(BOWL_OUT, BOWL_OUT_R)).close()
+            .workplane(offset=taper).polyline(circ).close().loft(ruled=True))
+    head = revolve([(0, neck - 0.01), (5.4, neck - 0.01), (5.4, brim - 0.6), (SPIGOT_D / 2, brim),
+                    (SPIGOT_D / 2, tip - 0.4), (SPIGOT_D / 2 - 0.4, tip), (0, tip)])
+    s = bowl.union(loft).union(head)
+    s = s.cut(cq.Workplane("XY").workplane(offset=-0.1).polyline(rr_pts(BOWL_IN, BOWL_IN_R)).close().extrude(ceil + 0.1))
+    post_bot = top + 0.2 - MX_DEPTH                               # 0.2 air above the stem top inside the socket
+    s = s.union(cyl(post_bot, ceil + 0.01, MX_POST_D)).cut(mx_socket().translate((0, 0, post_bot)))
+    for k in range(4):                                            # 3 backlight windows per side, pointed top and bottom
+        for x in (-4.6, 0.0, 4.6):
+            d = (cq.Workplane("YZ").workplane(offset=BOWL_IN / 2 - 0.5)
+                 .polyline([(x, 1.0), (x + 1.2, 2.9), (x, 4.8), (x - 1.2, 2.9)]).close().extrude(3))
+            s = s.cut(d.rotate((0, 0, 0), (0, 0, 1), 90 * k))
+    return s, dict(ceil=ceil, brim=brim, post_bot=post_bot)
 
 
 def mx_coupon():
-    """Three bare sockets, 1 / 2 / 3 dots = tight / nominal / loose."""
+    """Three bare sockets, opening UP like in the printed stem: 1 / 2 / 3 dots = tight / nominal / loose."""
     global MX_ARM_X, MX_ARM_Y
     base_x, base_y, parts = MX_ARM_X, MX_ARM_Y, None
+    H = MX_DEPTH + 1.5
     for i, d in enumerate((-0.1, 0.0, 0.1)):
         MX_ARM_X, MX_ARM_Y = base_x + d, base_y + d
-        p = cyl(0, MX_POST_H + 1.5, MX_POST_D).cut(mx_socket())
-        tab = cq.Workplane("XY").box(6, 7, 1.2, centered=(True, False, False)).translate((0, 2.4, 0))
-        p = p.union(tab.cut(mx_socket()))
+        sock = mx_socket().mirror("XY").translate((0, 0, H))
+        p = cyl(0, H, MX_POST_D).union(cq.Workplane("XY").box(6, 7, 1.2, centered=(True, False, False)).translate((0, 2.4, 0)))
+        p = p.cut(sock)
         for k in range(i + 1):
             p = p.union(cq.Workplane("XY").center((k - i / 2) * 1.8, 7.4).circle(0.6).extrude(2.0))
         p = p.translate(((i - 1) * 9, 0, 0))
@@ -126,15 +170,33 @@ def mx_coupon():
     return parts
 
 
+def press_check(stem, info):
+    """Ghost the switch (face plate + switch body as a box, without the middle 8 x 8 where the stem slides) at rest and
+    at full press; report collisions and the skirt-to-face gap."""
+    face = -(STEM_TOP_ABOVE_FACE - SKIRT)                         # face height in stem coordinates, key at rest
+    housing_top = SKIRT - (15.2 - 11.6)
+    for press in (0.0, MX_TRAVEL):
+        z0 = face + press
+        body = (cq.Workplane("XY").box(15.9, 15.7, housing_top - face, centered=(True, True, False)).translate((0, 0, z0))
+                .cut(cq.Workplane("XY").box(8, 8, 40, centered=(True, True, False)).translate((0, 0, z0 - 1))))
+        plate = cq.Workplane("XY").box(30, 30, 1.2, centered=(True, True, False)).translate((0, 0, z0 - 1.2))
+        hit = sum(v.Volume() for v in stem.intersect(body.union(plate)).solids().vals())
+        print("  press %.1f mm: skirt %.2f mm above the face, collision %.2f mm3" % (press, -z0, hit))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     ks, knob_brim = knob_stem()
-    print("brim above PCB: knob %.1f, face %.1f" % (knob_brim, FACE_TOP))
-    for name, part in (("mushroom_cap", cap()), ("mushroom_stem_knob", ks), ("mushroom_stem_ledbutton", led_stem()),
-                       ("mx_fit_coupon", mx_coupon())):
+    ls, info = led_stem()
+    print("knob: brim %.1f above PCB = %.1f above the face" % (knob_brim, knob_brim - FACE_TOP))
+    print("led button: brim %.1f above the face at rest" % (STEM_TOP_ABOVE_FACE - SKIRT + info["brim"]))
+    press_check(ls, info)
+    flip = lambda p: p.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, info["brim"] + SPIGOT_H))
+    for name, part in (("mushroom_cap_knob", cap(**KNOB_CAP)), ("mushroom_cap_ledbutton", cap(**LED_CAP)),
+                       ("mushroom_stem_knob", ks), ("mushroom_stem_ledbutton", flip(ls)), ("mx_fit_coupon", mx_coupon())):
         bb = part.val().BoundingBox()
         print(name, "solids", len(part.solids().vals()), "valid", all(v.isValid() for v in part.solids().vals()),
-              "size %.1f x %.1f x %.1f" % (bb.xlen, bb.ylen, bb.zlen))
+              "size %.1f x %.1f x %.1f, z %.2f" % (bb.xlen, bb.ylen, bb.zlen, bb.zmin))
         shape = cq.Compound.makeCompound(part.solids().vals())
         cq.exporters.export(shape, os.path.join(OUT, name + ".stl"), tolerance=0.01, angularTolerance=0.1)
         if name != "mx_fit_coupon":
