@@ -122,6 +122,7 @@ TRAY_SCREWS = [(sx * (BW / 2 - WALL - 3.0), y) for sx in (-1, 1) for y in (WALL 
 # the table, screw it under the tray (4x from below into the tray's corner columns); the tray floor closes the cells.
 BAL = dict(t=8.0, floor=2.0, x=38.0, y0=WALL + 2.0, y1=BD - WALL - 2.0, rib=3.0, n=3)
 TRAY_FLOOR = FLOOR - BAL["t"]                     # 2.0: the tray floor on top of the ballast block
+BAL_REC = 4.0                                     # head recess depth from below (M2.5 x 8 screws, see head_recess)
 
 
 def tray():
@@ -154,9 +155,20 @@ def ballast():
     for i in range(BAL["n"]):                      # cells open upward: walls rise from the bed, nothing in the air
         b = b.cut(rrect(x, x + cw, BAL["y0"], BAL["y1"], BAL["floor"], BAL["t"] + 1, 1.5))
         x += cw + BAL["rib"]
-    for (x, y) in TRAY_SCREWS:                     # countersunk from below (45 deg cone = the overhang limit)
-        b = b.cut(countersink(x, y, 0.0, down=False))
+    for (x, y) in TRAY_SCREWS:                     # screws from below, pan heads sunk in a recess (fix 4 Dec 2026)
+        b = b.cut(head_recess(x, y, 0.0))
     return b
+
+
+def head_recess(x, y, z_face):
+    """Screw from below through the block: clearance hole + a d5.0 recess BAL_REC deep for the M2.5 pan head (4.5 x 1.7),
+    closed by a 45 deg cone (no flat ceiling). Fix 4 Dec 2026: the old 1.63 mm countersink left an M2.5 x 6 short of the
+    tray columns (8 mm block) and its head under the feet. Now M2.5 x 8: head inside the block, about 4.2 mm bite."""
+    hole = cyl(x, y, z_face - 1, z_face + BAL["t"] + 1, M25_CLEAR)
+    rec = cyl(x, y, z_face - 1, z_face + BAL_REC, 5.0)
+    cone = (cq.Workplane("XY").workplane(offset=z_face + BAL_REC - 0.01).center(x, y).circle(2.5)
+            .workplane(offset=(5.0 - M25_CLEAR) / 2).circle(M25_CLEAR / 2).loft())
+    return hole.union(rec).union(cone)
 
 
 def ballast_volume():

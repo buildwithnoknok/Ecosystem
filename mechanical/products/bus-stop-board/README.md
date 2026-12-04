@@ -19,7 +19,7 @@ colour is the customer's filament.
 | File | Print | Notes |
 | --- | --- | --- |
 | `bus-stop-board_base.stl` | 1x, as is (floor down) | Tray 100 x 57 x 26. PicoHub on 4 standoffs, USB-C power slot (15 x 9) in the back wall, side vents, 4 corner columns (lid screws from the top, ballast screws from below) |
-| `bus-stop-board_ballast.stl` | 1x, as is (cells up) | Ballast block 100 x 57 x 8 under the base: 3 cells open upward (20.6 cm3, about 95 g of washers or steel balls), 4 countersunk screws, flat bottom for the feet. No bridge at all |
+| `bus-stop-board_ballast.stl` | 1x, as is (cells up) | Ballast block 100 x 57 x 8 under the base: 3 cells open upward (20.6 cm3, about 95 g of washers or steel balls), 4 screws from below with their heads in 4 mm recesses (45 degree top, no ceiling), flat bottom for the feet. No bridge at all |
 | `bus-stop-board_top.stl` | 1x, as is (lid down, pole up, 102 mm tall) | Lid + pole + flared capital + platform in one part: no joint to break. Pole 14 mm square, cable bore d8.5 from the base into the button cap, two cable windows into the sign, outlet grille in the lid |
 | `bus-stop-board_sign.stl` | 1x, face down | Sign 54 x 44 x 13.4 for the Display (landscape), window 37.5 x 18.4 frames the glass, 4 Display bosses, 2 cover bosses, 2 screw holes into the pole |
 | `bus-stop-board_sign_cover.stl` | 1x, as is (outside down) | Back of the sign, 2 countersunk screws, 2 locating lips |
@@ -43,7 +43,8 @@ Order for the first prints: **cap** (small, checks the LED Button fit) > **sign*
 
 | What | Count | Where |
 | --- | --- | --- |
-| M2.5 x 6 self-tapping (steel) | 4 PicoHub, 4 lid, 2 LED Button, 2 cap-to-platform, 2 sign-to-pole, 2 sign cover, 4 ballast = **20** | pilot holes d2.4 (fit coupon) |
+| M2.5 x 6 self-tapping (steel) | 4 PicoHub, 4 lid, 2 LED Button, 2 cap-to-platform, 2 sign-to-pole, 2 sign cover = **16** | pilot holes d2.4 (fit coupon) |
+| M2.5 x 8 self-tapping (steel), pan head | 4 | ballast block to base (heads sink into the block, about 4 mm bite in the corner columns) |
 | M2.5 x 4 self-tapping | 4 | Display (shallow bosses) |
 | Qwiic / JST-SH 4-pin cable **200 mm** | 1 | PicoHub J5 > up the pole > Display |
 | Qwiic / JST-SH 4-pin cable **100 mm** | 1 | Display > up the pole > LED Button |
@@ -62,7 +63,7 @@ Order for the first prints: **cap** (small, checks the LED Button fit) > **sign*
 5. **Base:** Pico 2 W into the PicoHub; hub onto the standoffs (4x M2.5 x 6) with its USB-C **power** connector to the back wall.
    Plug the 200 mm cable into **J5**, put the top part on, 4x M2.5 x 6 from above.
 6. **Ballast:** lay the block on the table cells up, fill the cells (optional), put the base on it and screw them together
-   from below (4x M2.5 x 6 through the block into the corner columns). The tray floor closes the cells. Feet on.
+   from below (4x **M2.5 x 8** through the block into the corner columns; the heads sink into the recesses). The tray floor closes the cells. Feet on.
 
 **Cable to J5 = PicoHub bus B.** The pole stands over J5/J6 (the back edge of the hub), so the cable is shortest there. Bus B
 works when the brain's `settings.toml` has `NOKNOK_I2C_B_SDA` / `_SCL` (the brain-Pico default for the PicoHub has them).
