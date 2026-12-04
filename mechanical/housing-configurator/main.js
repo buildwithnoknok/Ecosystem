@@ -1401,8 +1401,12 @@ async function buildBox() {
   // bottom plate, closes the light/cable gap at the seam. Interrupted wherever a wall feature needs the
   // seam: the latch arms, the USB-C cable notches, the cable openings and the female dovetail bosses.
   { const LW = BOX.locWall;
-    let rim = subtract(offset({ delta: -LW.clr, corners:'edge' }, cavity2d),
-                       offset({ delta: -(LW.clr + LW.t), corners:'edge' }, cavity2d));
+    // Inset the SQUARE cavity and round each ring on its own (concentric with the wall). Insetting the rounded
+    // cavity2d by more than its corner radius turns the corner inside out: at edgeR 3 (cavity radius 1.5 < 1.65)
+    // that broken rim made the union drop half the bottom plate (2026-12-04, Smart Lamp Mini print view).
+    const ri = Math.max(0, er - wallT);
+    let rim = subtract(roundConvex(offset({ delta: -LW.clr, corners:'edge' }, cavSq), Math.max(0, ri - LW.clr)),
+                       roundConvex(offset({ delta: -(LW.clr + LW.t), corners:'edge' }, cavSq), Math.max(0, ri - LW.clr - LW.t)));
     rim = translate([0,0,backT], extrudeLinear({ height: LW.h }, rim));
     const gap = (key, w) => { const [gx,gy,s] = key.split(','); const f = wallFrame(+gx,+gy,s);
       const c = { x: f.wm.x + f.on[0]*(WALL_GAP - 2), y: f.wm.y + f.on[1]*(WALL_GAP - 2) };   // straddles the rim, inside the wall
