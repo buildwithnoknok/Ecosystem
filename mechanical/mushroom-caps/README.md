@@ -35,7 +35,8 @@ through the funnel. Print the stem in white or translucent filament.
 
 ## Fit
 
-- **Knob:** bore 6.2 mm (print-tested on the [Focus Timer](../products/focus-timer/README.md) cap), push until the
+- **Knob:** bore 6.3 mm (6.2, which fits the shorter [Focus Timer](../products/focus-timer/README.md) cap, was very tight
+  in this 10 mm long bore), push until the
   flat lines up. Assumes the Housing Configurator box (knob board 6.0 mm behind a 1.2 mm plate): the stem floats
   0.6 mm above the face. On the Focus Timer wedge (plate 2.0) it floats 0.2 mm.
 - **LED Button:** the fitting copies Christopher's printed and proven *cheese keycap V2* (measured from its STL): cross
@@ -49,4 +50,5 @@ through the funnel. Print the stem in white or translucent filament.
   at rest and 1.9 mm at full press. That is only for the pictures; the real proof is the keycap, which works.
 - **Spacing:** with both mushrooms side by side, keep the module centres at least **22 mm** apart (caps d18 + d24 leave
   1 mm). Two modules in neighbouring 20 mm tiles are too close.
-- **Cap on stem:** same spigot clearance and crush ribs as the printed lamp shade.
+- **Cap on stem:** sleeve 0.25 mm clear of the spigot, 6 ribs 0.08 mm clear, 0.4 mm lead-in chamfer at the opening.
+  The lamp shade's values (0.15, ribs touching) made these small caps very hard to mount (print 5 Dec 2026).

@@ -14,12 +14,14 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
 # --- cap (same idea as the lamp shade: brim, dome, 38 degree cone tip, diamond holes, sleeve on 4 spokes)
 SLOPE = 38.0                                                      # cone tip: never flatter than this (as the lamp shade)
-SPIGOT_D, SPIGOT_H, FIT_CLR, CRUSH = 9.6, 4.4, 0.15, 0.15          # fit values of the lamp shade (printed, fits)
+SPIGOT_D, SPIGOT_H, FIT_CLR, CRUSH = 9.6, 4.4, 0.25, 0.17          # 0.15 / 0.15 (lamp shade) was too hard to mount on
+                                                                  # these small caps (print 5 Dec 2026): ribs now 0.08 clear
 SLEEVE_W, SPOKE_W, SPOKE_T = 1.2, 1.8, 1.2
 
 # --- Knob: Alps EC11E D-shaft, values from products/focus-timer/build.py
 BUSHING_TOP, FLAT_START, SHAFT_END = 11.5, 14.5, 24.5            # above the PCB top
-BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.2            # 6.2 = print-tested bore
+BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.3            # 6.2 fits the short Focus Timer cap, but was very tight
+                                                                 # in this 10 mm long bore (print 5 Dec 2026)
 FACE_TOP, GAP = 6.0 + 1.2, 0.6                                   # configurator box: clearance_top + plate
 
 # --- LED Button: Cherry MX switch (KiCad footprint SW_Cherry_MX_1.00u). Heights above the PCB: housing top 11.6
@@ -73,6 +75,9 @@ def cap(R, B, lip, w, rings):
     for k in range(6):                                            # crush ribs
         rib = cq.Workplane("XY").box(0.5, 0.8, SPIGOT_H - 0.4, centered=(False, True, False)).translate((rsi - CRUSH, 0, 0))
         sleeve = sleeve.union(rib.rotate((0, 0, 0), (0, 0, 1), 60 * k + 30))
+    # 0.4 mm lead-in chamfer at the sleeve opening (on the bed when printed: also takes up the first-layer squish)
+    sleeve = sleeve.cut(cq.Workplane("XY").workplane(offset=-0.01).circle(rsi + 0.4).workplane(offset=0.61)
+                        .circle(rsi - 0.2).loft())
     return shell.union(sleeve)
 
 
