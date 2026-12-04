@@ -66,7 +66,7 @@ the PicoHub repo's `firmware/readme.md`.
 
 ## Status LED & the SWIO flashing window (Flashing Interface V3)
 
-> **Status (planned stage-1 V003 1.3.0, DEV-22, decided 22 Nov 2026 in ADR-012; NOT released - withdrawn from v1.5.0 because of DEV-316; the released stage-1 1.2.0 flashes ~3 Hz):** in flash mode (at `0x7E`:
+> **Status (stage-1 V003 1.3.0, DEV-22, decided 22 Nov 2026 in ADR-012; released 4 Dec 2026 with v1.6.0, DEV-318; the older stage-1 1.2.0 flashes ~3 Hz):** in flash mode (at `0x7E`:
 > parked, no valid app, or after `0xB0`) stage-1 leaves PD1 alone for ~2 s, then disables SDI and shows
 > double blink (waiting), 1 Hz (transfer) or 5 Hz (error / parked). On a **valid-app boot stage-1 does not
 > touch SDI or PD1**: an app that drives the status LED turns SDI off itself after ~2 s of uptime

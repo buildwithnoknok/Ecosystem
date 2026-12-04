@@ -200,8 +200,9 @@ special case in the brain.
 > withdrawn (DEV-317), so the brain offers the PicoHub power manager no bootloader update. Stage-1 1.0.0,
 > already on every PicoHub, stays valid. The entry comes back, with `index_x035.json`, only when a fixed
 > 1.1.0 is republished. The brain skips any key that is not an object with an `index` (the `_CH32X035_withdrawn`
-> note), so older brains read the file unchanged. Likewise the V003 stage-1 **1.3.0** is not served yet
-> (`index.json` stays at 1.2.0) until the brain fix of DEV-316 is on every brain.
+> note), so older brains read the file unchanged. The V003 stage-1 **1.3.0** is served again since 4 Dec 2026
+> (DEV-318, system v1.6.0). A brain older than code 0.56 cannot update modules on I2C bus B (they stay on
+> 1.2.0, one field alert per day); flashing a released brain image >= 0.56 fixes it.
 
 > Registry 1.x had a single `bootloader.stage1: {repo, index}` (CH32V003 only).
 > Brains older than DEV-128 find no `index` field in the 2.0.0 shape, log that no
