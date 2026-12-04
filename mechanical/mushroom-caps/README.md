@@ -8,9 +8,12 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 Two small mushrooms in the style of the [mushroom lamp shade](../lamp-shades/README.md), for the Smart Lamp:
 one pushes onto the Knob shaft (cap d18), one replaces the keycap on the LED Button (cap d24).
 
-The LED Button mushroom works like a keycap: its stem ends in a square bowl that sits **around** the switch, the cross
-post hangs from the bowl ceiling, and 12 diamond windows in the bowl let the backlight out. Above the bowl the stem is
-solid, so in white or translucent filament it carries light up into the cap.
+The LED Button mushroom works like a keycap: its stem ends in a square bowl that sits **around** the switch, and 12
+diamond windows in the bowl let the backlight out sideways. Above the bowl the stem is a **hollow funnel** with two more
+rings of 12 diamond holes that throw light up under the cap. The cross post is a d6 column that hangs from the neck
+through the funnel. Print the stem in white or translucent filament.
+
+![funnel cut open, print pose](out/preview_stem_ledbutton_section_print.png)
 
 ![pair](out/preview_pair.png)
 ![section at rest](out/preview_section.png)

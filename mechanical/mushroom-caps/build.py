@@ -32,6 +32,8 @@ MX_TRAVEL = 4.0
 STEM_TOP_ABOVE_FACE = 15.2 - 5.7                                 # Cherry datasheet, used only for the press-check picture
 SKIRT = 3.6                                                      # ASSUMED cross length: post bottom this far below the stem top
 BOWL_IN, BOWL_IN_R, BOWL_OUT, BOWL_OUT_R = 16.4, 1.0, 18.8, 2.6   # inner clears the 15.9 x 15.7 switch body
+FUNNEL_TOP_R = 4.0                                               # funnel inside at the neck (outside 5.4)
+FUNNEL_RINGS = ((2.3, 2.0, 3.0, 12, 0.0), (5.3, 1.6, 2.4, 12, 0.5))   # z above the bowl top, width, height, count, offset
 
 
 def revolve(pts):
@@ -128,8 +130,9 @@ def rr_pts(size, r, n=192):
 
 def led_stem():
     """Keycap-style stem, built in USE pose (z = 0 at the skirt bottom, opening down). A square bowl swallows the top
-    of the switch, the cross post hangs from its ceiling, diamond windows in the bowl let the backlight out. Above the
-    bowl a solid 45 degree taper (white filament = light pipe) narrows to the neck and the spigot for the cap."""
+    of the switch, diamond windows in the bowl let the backlight out. Above the bowl a hollow funnel (wall about 1 mm,
+    within 45 degrees) narrows to the neck; two rings of diamond holes in it throw light up under the cap. The cross post
+    is a d6 column that hangs from the solid neck through the funnel. In print pose (flipped) every cavity opens up."""
     ceil = MX_CEIL                                                # like the keycap: post bottom = skirt bottom = z 0
     taper = 7.4
     neck = ceil + taper
@@ -144,8 +147,17 @@ def led_stem():
                     (SPIGOT_D / 2, tip - 0.4), (SPIGOT_D / 2 - 0.4, tip), (0, tip)])
     s = bowl.union(loft).union(head)
     s = s.cut(cq.Workplane("XY").workplane(offset=-0.1).polyline(rr_pts(BOWL_IN, BOWL_IN_R)).close().extrude(ceil + 0.1))
+    circ_in = [(FUNNEL_TOP_R * math.cos(2 * math.pi * i / n), FUNNEL_TOP_R * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    s = s.cut(cq.Workplane("XY").workplane(offset=ceil - 0.01).polyline(rr_pts(BOWL_IN, BOWL_IN_R)).close()
+              .workplane(offset=taper + 0.01).polyline(circ_in).close().loft(ruled=True))
     post_bot = 0.0
-    s = s.union(cyl(post_bot, ceil + 0.01, MX_POST_D)).cut(mx_socket().translate((0, 0, post_bot)))
+    s = s.union(cyl(post_bot, neck + 0.01, MX_POST_D)).cut(mx_socket().translate((0, 0, post_bot)))
+    for z, dw, h, n_h, off in FUNNEL_RINGS:                       # funnel holes, radial, start outside the d6 column
+        for k in range(n_h):
+            d = (cq.Workplane("YZ").workplane(offset=MX_POST_D / 2 + 0.6)
+                 .polyline([(0, ceil + z - h / 2), (dw / 2, ceil + z), (0, ceil + z + h / 2), (-dw / 2, ceil + z)]).close()
+                 .extrude(8))
+            s = s.cut(d.rotate((0, 0, 0), (0, 0, 1), 360.0 * (k + off) / n_h))
     for k in range(4):                                            # 3 backlight windows per side, pointed top and bottom
         for x in (-4.6, 0.0, 4.6):
             d = (cq.Workplane("YZ").workplane(offset=BOWL_IN / 2 - 0.5)
