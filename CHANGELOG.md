@@ -10,6 +10,7 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
+- Mini mushrooms for the Smart Lamp: `mechanical/mushroom-caps/`, two stems that push onto the noknok Knob shaft and the noknok LED Button switch, plus one shared cap design and a switch fit coupon. CadQuery source, STLs in print pose, STEP. Nothing printed yet. Breaking: no.
 - Bus Stop Board housing (DEV-329): a 150 mm bus stop in `mechanical/products/bus-stop-board/`, six parts (base with the PicoHub, ballast block underneath with cells open upward for weight, lid + pole in one part, Display sign + cover, LED Button cap on top), rounded edges that print without support, Qwiic cables inside the pole. CadQuery source, STLs in print pose. Nothing printed yet. Breaking: no.
 - Bus Stop Board housing version 2 "slim" (DEV-329): `mechanical/products/bus-stop-board-slim/`, 140 mm, base 86 x 52 x 30 mm, the pole in the middle, the Display sign on the right, the LED Button in a snap-in pod on the base, both cables on bus A. Version 1 is unchanged. Nothing printed yet. Breaking: no.
 - Lamp shades for the noknok LEDs 16x: ready-made STLs in `mechanical/lamp-shades/` (mushroom, flutes, facet globe, rocket, moon and stars, police car, hero lamp, red egg, with optional diffusers), made by the Housing Configurator's shade buttons on the existing ø44 bayonet. Nothing printed yet. Breaking: no.
