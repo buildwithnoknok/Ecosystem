@@ -449,6 +449,9 @@ generating products — by hand today, and for the app's AI Product Builder
 (Jira DEV-14). To build a product from a prompt you need exactly four inputs,
 all linked above: **(1)** this contract, **(2)** the manifest schema, **(3)** the
 module APIs in `noknok.py`, and **(4)** the constraints in Gotchas. Firmware is
-out of scope — products compose existing modules only. **Before you hand a product back,
+out of scope — products compose existing modules only. **An agent that has nothing but a URL
+loads [`agent-guide/llms-full.txt`](agent-guide/llms-full.txt)**: this guide, the manifest spec,
+the module API generated from `noknok.py`, four example products and the agent workflow in one
+file (DEV-174). **Before you hand a product back,
 run `python tools/validate_product.py --folder <dir>` (poc repo) and fix every ERROR**; it
 is the same check the pull request runs.

@@ -1,0 +1,3942 @@
+# noknok maker agent guide
+
+> noknok is modular, repairable electronics. Small modules (LED Button, Knob, Buzzer, Display,
+> LED rings, ...) plug into a "brain" (a Raspberry Pi Pico 2 W running CircuitPython) with
+> Qwiic / Stemma QT cables (JST SH 4-pin, I2C) or USB-C. A noknok PRODUCT is two files: a
+> JSON manifest and a Python script (product.py) that the brain runs. You build products by
+> composing existing modules. You never write module firmware.
+
+This guide is for AI agents (and their humans) who build a noknok product. Load ONE file
+and you have everything:
+
+- [llms-full.txt](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/llms-full.txt):
+  the whole guide in one file (workflow, product contract, manifest spec and schema, module
+  API reference, four complete example products).
+
+Or load the parts you need:
+
+- [recipes.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/recipes.md):
+  START HERE. The step-by-step workflow, the rules, the checklist, how to publish.
+- [authoring-products.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/authoring-products.md):
+  the product.py contract, lists vs roles, c.settings, the hard-won gotchas.
+- [product-manifest.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.md)
+  and [product-manifest.schema.json](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json):
+  every manifest field, and the schema the validator checks.
+- [modules.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/modules.md):
+  the Python API of every module, generated from the brain library.
+- [poc repo](https://github.com/buildwithnoknok/poc): 20+ real products (manifests/, scripts/),
+  the validator (tools/validate_product.py) and a PC simulator (tools/sim/).
+
+Licence: this guide CC BY-SA 4.0, code MIT. Written by the noknok team with the help of AI.
+Safety and licence notes: https://buildwithnoknok.github.io/safety-and-license/
+
+Built from: noknok.py 1.36, noknok_usb.py 1.7, noknok_feeds.py 0.1.1, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
+
+
+==============================================================================
+FILE: agent-guide/recipes.md
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/recipes.md
+==============================================================================
+
+<!--
+SPDX-FileCopyrightText: 2026 noknok (Christopher Houben)
+SPDX-License-Identifier: CC-BY-SA-4.0
+-->
+
+# Building a noknok product: the workflow for AI agents
+
+You are an AI agent and a maker asked you to build a noknok product. This page is your
+workflow. The facts it relies on are in the other parts of this guide: the product contract
+(authoring-products.md), the manifest spec (product-manifest.md + schema) and the module
+API (modules.md). In llms-full.txt they all follow this page.
+
+## What you deliver
+
+One folder:
+
+| File | What |
+|---|---|
+| `manifest.json` | The product manifest. Must pass the schema. |
+| `product.py` | The script the brain runs. MIT, SPDX header in the first lines. |
+| `README.md` | What the product does, how to wire it, and the licence line: "The script is MIT; the manifest and the picture are CC BY-SA 4.0." |
+| `image.webp` | Optional. A real photo, WebP, 640 x 640 px, transparent background, at most 60 KB. Do not invent one. |
+| `test_<id>.py` | Optional but recommended: a logic test against the PC simulator (step 5). |
+
+Firmware, the brain library and the app are NOT yours to change. If the product needs a
+module or a module function that does not exist, stop and tell the maker.
+
+## The workflow
+
+1. **Pin down the product with the maker.** Which modules, how many of each, what each
+   control does, what the customer can change in the app. Only modules listed in modules.md
+   exist. Write the controls down: they become the manifest's `controls[]`.
+2. **Pick the closest example and start from it.** The examples in llms-full.txt (and all
+   products in the poc repo) are real, tested products:
+   - one module, app settings: `button-light`
+   - many identical modules used as a list: `whack-a-mole`
+   - a USB LED module next to I2C modules: `breathing-guide`
+   - a Display and public data from the internet: `bus-stop-board`
+3. **Write `manifest.json`.** `id` kebab-case ending `-v1`, `"source": "community"`, and
+   `"maker": {"name": ..., "url": ...}` if the maker wants a credit. `setup_pattern` and the
+   module `type` values are controlled vocabulary (see the schema `enum`s). `module_firmware`
+   gives a `min` for every required noknok module type (copy the value from a current
+   example). Every `config_schema` entry has a `default` (except `info`). `files[]` has one
+   entry with `"dest": "product.py"` and as `url` the raw address the script will have once
+   published: `https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/<name>.py`
+   (the validator reads the local `product.py` next to the manifest).
+4. **Write `product.py`.** Follow the lifecycle in authoring-products.md: `Conductor()`,
+   `enumerate()` (or `enumerate_all()` when a USB module is used), check the modules you need
+   are there, signal ready, main loop. Use `c.settings` for everything the app may change.
+5. **Test the logic on the PC.** Clone `https://github.com/buildwithnoknok/poc`. In
+   `tools/sim/`, `fakebrain.py` runs a product.py against fake modules and a fake clock:
+   ```python
+   from fakebrain import Sim
+   sim = Sim(buttons=2, knob=True, display=True, buzzer=True)   # leds16=True for LEDs 16x
+   sim.tap(0, t=1.0)                 # press LED Button 0 at 1 s
+   sim.turn(2.0, 3)                  # turn the knob 3 steps at 2 s
+   sim.run("product.py", seconds=10)
+   print(sim.log)                    # (time, what, detail): what was shown, lit, played
+   ```
+   Copy a `test_*` function from `tools/sim/test_products.py` as a template. The simulator
+   checks logic, not I2C or real timing. It has no noknok LEDs 8x (use the bench for those).
+6. **Run the validator and fix every ERROR:**
+   `python tools/validate_product.py --folder <your folder>` (poc repo root; Python 3,
+   standard library only; add `--json` for machine-readable output). It checks the schema,
+   the script (parses, size, header, forbidden calls) and the README licence line. WARNINGs
+   are for the human reviewer; say in your answer which ones remain and why.
+7. **Hand the folder back to the maker** with: what it does, the wiring, the validator
+   result, the simulator result, and what still needs a test on a real brain.
+
+## The rules (the validator enforces most of them)
+
+- **No file writes** from product.py, ever (a power cut during a write can wipe the brain).
+  Keep state in RAM; app settings go through `c.settings`; small values that must survive a
+  power cut: `noknok.store()`. Details: authoring-products.md, Gotchas.
+- **No network code.** No `socketpool`, `ssl`, `adafruit_requests`, `wifi`. Public data comes
+  only through `noknok_feeds` (and then the manifest says `"needs": ["internet"]`).
+- **No secrets** in any file: no passwords, keys, tokens. Never read `settings.toml` or call
+  `os.getenv`.
+- **No `storage` or `microcontroller` imports.** The brain owns them.
+- **Small script:** under about 30 KB including comments (error above 45 KB). The brain keeps
+  the script text in RAM.
+- **Guard every read:** module reads can return `None`. Never treat `None` as 0.
+- **Factory reset is the brain's.** Do not build your own; describe it in `controls[]` like
+  the examples do.
+- **Power:** many lit LEDs draw real current. Products with more than a few LED Buttons at
+  full brightness, or a LED ring, need a proper USB-C power supply; say so in the README.
+
+## Recipe prompts
+
+A maker can give you one of these, or write their own in the same shape:
+
+- "Build a noknok product for 2 players: each has an LED Button; the Buzzer starts a round
+  after a random delay; the first to press wins and their button flashes. The Display shows
+  the score. First to 5 wins; the target score is an app setting."
+- "Build a noknok night light: the noknok LEDs 16x glow warm white, the Knob sets the
+  brightness, a press on the Knob switches it off. Colour, brightness and an auto-off timer
+  are app settings."
+- "Build a noknok desk timer: the Knob sets minutes, the LED Button starts and stops, the
+  Display counts down, the Buzzer rings at the end."
+
+## Checklist before you hand back
+
+- [ ] Only modules from modules.md; module `type` values from the schema.
+- [ ] `manifest.json`: `id` ends `-v1`, `source` is `community`, `controls[]` describes every
+      control including the factory reset, every setting has a default.
+- [ ] `product.py`: SPDX MIT header, follows the lifecycle, `c.settings` for app values,
+      no file writes, no network, no secrets, under 30 KB.
+- [ ] `README.md` with wiring and the licence line.
+- [ ] Simulator test run (or the reason it could not run).
+- [ ] `validate_product.py --folder` shows no ERROR.
+
+## Publishing (the maker does this, not you)
+
+Everything about noknok products is open. A product reaches the noknok app in one of two ways:
+
+- **Pull request:** fork `buildwithnoknok/poc`, put the files in `manifests/`, `scripts/`,
+  `images/` and add one line to `manifests/catalog.json` (see the poc README, "Contributing a
+  product"), open a pull request. The same validator runs on it.
+- **Without GitHub:** the noknok upload page, linked from the poc README.
+
+To try it on their own brain first, the maker runs
+`python tools/dev_install.py --manifest <manifest URL or file> --brain <brain address>`
+(poc repo). Nothing is published by that.
+
+After the automatic checks a person from the noknok team reads the script, because it will
+run on customers' devices. Merged to `main` = published.
+
+## About this guide
+
+The module API reference and llms-full.txt are generated from the brain library and the
+specs on every change, so they match the code. The version line at the top of llms-full.txt
+says which versions it was built from. Found something wrong or missing? Open an issue in
+`buildwithnoknok/Ecosystem`.
+
+
+==============================================================================
+FILE: authoring-products.md
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/authoring-products.md
+==============================================================================
+
+<!--
+SPDX-FileCopyrightText: 2026 noknok (Christopher Houben)
+SPDX-License-Identifier: CC-BY-SA-4.0
+-->
+
+# Authoring a noknok Product
+
+**Read this first if you (human or LLM) want to build a new noknok product.**
+
+A noknok "product" is not firmware and not an app build. It is **two files** the
+noknok app installs onto a Pico brain:
+
+1. a **manifest** (`poc/manifests/<product>.json`) — declares the modules, firmware and files the product needs, and
+2. a **product script** (`poc/scripts/<product>.py`) — the game/behaviour, installed on the brain as `product.py`.
+
+Everything else already exists: the modules, their firmware, the `noknok`
+CircuitPython library, and the enumeration that finds modules and gives each a
+unique address. **You almost never write firmware to make a new product** — you
+compose existing modules.
+
+This guide is intentionally thin. It is a **map plus the glue that isn't
+documented elsewhere**. For the deep detail it points you at the canonical docs
+rather than duplicating them (duplication drifts out of date).
+
+---
+
+## The 4 things you touch
+
+| # | File | What it is |
+|---|------|-----------|
+| 1 | `poc/scripts/<product>.py` | The product logic. Runs on the Pico as `product.py`. |
+| 2 | `poc/manifests/<product>.json` | The manifest. Validate it against [`product-manifest.schema.json`](product-manifest.schema.json). |
+| 3 | `poc/manifests/catalog.json` | Add one `{ id, manifest-url }` line so the app lists the product. Bump `catalog_version` + `updated`. |
+| 4 | *(optional)* housing files + `README` | 3D housing (Theo) and docs, added when the physical product is designed. |
+
+Both files live in the **public `poc` repo**. The manifest's `files[].url` are
+**raw GitHub URLs** the app fetches at provision time, so your script must be
+pushed to `main` for the product to install.
+
+---
+
+## The manifest
+
+Full field reference + validation: **[`product-manifest.schema.json`](product-manifest.schema.json)**.
+The parts that trip people up:
+
+- **`setup_pattern`** is a *controlled vocabulary*, not free text. I2C-only
+  products (buttons/knobs/buzzer/display) are `"Setup 1 (I2C only)"`. Anything
+  using a USB module is a Setup 2/2b/3 variant. See the schema `enum`.
+- **`modules_required[].type`** and the **`module_firmware`** keys are a
+  *controlled vocabulary* too (`buzzer`, `knob`, `led_button`, `usb_leds`, …) —
+  they must match what the Conductor exposes. See the schema `moduleType` enum.
+- **`module_firmware`** declares a **floor**, not a pin: `{ "buzzer": { "min":
+  "3.3.1" } }`. Module firmware is backwards compatible, so the brain installs
+  whatever each module repo currently publishes (see
+  [`firmware-index.md`](firmware-index.md)) and `min` only guards the case where
+  a module is too old to run your product. Set it to the version you actually
+  developed against and then leave it alone — you do **not** need to touch
+  manifests when a module's firmware is bumped.
+- **`roles`** — leave it **`[]`** unless the product needs to tell *identical*
+  modules apart by their physical position. See "Modules: lists vs roles" below.
+- **`config_schema`** — the settings the customer can change in the app. Since
+  Sep 2026 (`c.settings`, DEV-34) these values reach `product.py` for real; see
+  "Settings: `c.settings`" below and [`product-manifest.md`](product-manifest.md)
+  for the six types. Every entry needs a `default`.
+
+---
+
+## The product.py lifecycle contract
+
+Every product script follows the same shape. This isn't enforced by code — it's
+the convention all products share, learned from the existing scripts. Copy it.
+
+```python
+from noknok import Conductor
+import time
+
+c = Conductor()
+c.enumerate()          # discovers modules on the I2C bus, assigns addresses (~3 s)
+# c.enumerate_all()    # use this instead if the product also has USB modules
+c.load_roles()         # ONLY if the manifest declares roles; loads noknok_roles.json
+
+# 1. Grab the modules you need and VALIDATE they're present.
+#    By type-list (symmetric use):   c.buzzer[0], c.knob[0], c.ledbutton (whole list)
+#    By role (stable per-module):    c.role["power_button"]
+if not c.buzzer:
+    raise SystemExit("No buzzer found — check wiring.")
+
+# 2. Signal "ready" so the customer knows setup finished.
+c.buzzer[0].tune(c.buzzer[0].STARTUP)
+
+# 3. Main loop: poll modules, react, repeat.
+while True:
+    # ... product behaviour ...
+    time.sleep(0.03)
+```
+
+Key facts about this contract:
+
+- **The product runs entirely on the Pico**, in real time. There is no
+  round-trip to the app during play. Good for games and instruments.
+- **`enumerate()` populates per-type lists** in discovery order: `c.buzzer`,
+  `c.knob`, `c.ledbutton`, `c.display`, `c.leds` (USB LEDs, 8× RGB) and
+  `c.leds16` (USB LEDs 16x, 16× RGBW — same calls plus an optional `w=` white
+  value, `white(level)` and `status()` / `temperature()`). Empty list = none found.
+- **Factory reset is the brain's job, not yours.** Every product shares one
+  gesture: hold any LED Button or Knob button *while plugging in the power*,
+  keep holding until the LED Buttons flash / the buzzer confirms (~8 s), and
+  the brain wipes itself back to the setup AP. Your gestures are all yours —
+  a single button can do short-press *and* long-press without reserving a
+  hold for the reset. A product with nothing pressable is reset from the app.
+  (`c.check_factory_reset(knob_status)` still exists if you want a runtime
+  knob-hold as well.)
+- **Reads can return `None`** on an I2C hiccup — guard every `.read()`.
+
+Module APIs (methods, status objects) live as docstrings in
+**[`brain-Pico/software/noknok.py`](https://github.com/buildwithnoknok/brain-Pico/tree/main/software)**.
+That file is the API reference — read the class for the module you're using
+(`NoknokBuzzer`, `NoknokKnob`, `NoknokLedButton`, …).
+
+---
+
+## Modules: lists vs roles
+
+There are two ways to talk to modules, and picking the right one is the single
+most important design decision in a product:
+
+- **Type list — `c.ledbutton[i]`** — when modules of a type are
+  **interchangeable**. Whack-a-Mole lights a *random* button; it doesn't matter
+  which physical button is which. Use the list, set `roles: []`, and setup is
+  just "plug in and play." This is the simplest product to build.
+- **Roles — `c.role["ok_button"]`** — when a specific physical module must do a
+  specific job (an "OK" vs "Cancel" button, a "brightness" vs "colour" knob).
+  The manifest declares each role with a prompt; the app asks the customer to
+  press/turn/identify the right module; the binding is saved by UID so it's
+  stable across reboots. Full process: **[roles.md](roles.md)**.
+
+Rule of thumb: **default to lists.** Only add roles when the product genuinely
+needs to distinguish otherwise-identical modules.
+
+---
+
+## How "10 identical modules" works (no magic)
+
+You can require 10 identical LED Buttons — or any count up to ~20 total modules
+— and each one is still individually addressable. At power-on every module boots
+with I2C off and joins the bus one at a time using a UID-derived backoff timer;
+the Conductor assigns each a unique runtime address. You get `c.ledbutton` as a
+list of 10 working modules with **no manual addressing and no new firmware**.
+Full mechanism: **[enumeration.md](enumeration.md)**.
+
+---
+
+## Settings: `c.settings` (app-configurable values)
+
+If your manifest declares a `config_schema`, the customer can change those values
+from the app while the product runs, and a physical control can change the same
+values. The Conductor gives you one object for it — no files, no endpoints:
+
+```python
+c = Conductor()
+c.enumerate_all()
+
+s = c.settings
+s.defaults({"on": True, "brightness": 180, "color": "#FFAF5F"})   # same ids as config_schema
+
+def apply(changed=None):            # paint the hardware from the current values
+    lamp.set_brightness(s.get("brightness"))
+    ...
+s.on_change(apply)                  # the app changed something → called for you
+apply()
+
+while True:
+    k = knob.read()
+    if k.delta:                     # the knob changed something → tell the settings
+        s.set("brightness", clamp(s.get("brightness") + k.delta * 5))
+        apply()
+    c.sleep(0.03)
+```
+
+- `defaults({...})` — declare once at start; fills in anything the app has not set
+  yet. Use the **same ids** as your `config_schema`.
+- `get(id, default=None)` / `set(id, value)` / `all()` — plain values; `set` from
+  a knob is cheap, call it as often as you like.
+- `on_change(callback)` — `callback(changed: dict)` runs when the app changed
+  values. It is called **for you, between two of your module reads** (or inside
+  `c.sleep()`), never in the middle of one — so it is safe to talk to modules in it.
+- `c.sleep(seconds)` — use it instead of `time.sleep()` when your loop idles for
+  long stretches. It keeps the app answered meanwhile. A loop that polls modules
+  every few tens of ms needs nothing: every module read already services the app.
+- Persistence is handled for you: values are written to the brain's runtime Store
+  only when changed and only after 5 s without further changes (a knob turn is
+  dozens of changes per second — never a flash write each). They survive power
+  cycles and a reinstall of the same product; a different product starts from
+  its own defaults.
+- Clamp what you read. The app validates against the schema, the brain stores
+  verbatim; your product is the last line of defence.
+- **Read-only values for the app (`info`):** to show something the customer can
+  see but not change (a module temperature, a counter, a status line), declare a
+  `config_schema` entry with `"type": "info"` (no `default`) and hand the brain a
+  function that returns the current value:
+
+  ```python
+  leds = c.leds16[0]
+  s.info("temperature", leds.temperature)            # -> 42.6, shown as "42.6 °C"
+  s.info("light", lambda: "Dimmed (warm)" if leds.status()["limited"] else "Normal")
+  ```
+
+  The function runs each time the app asks (every ~3 s while the page is open),
+  never in your loop, and its result is never stored. Keep it to one quick module
+  read. If it raises, the app shows `—` instead of breaking. The app cannot change
+  an `info` value, and `s.set()` on it is refused.
+- The whole thing is optional: a product with no `config_schema` never touches
+  `c.settings` and pays nothing.
+
+## Gotchas (hard-won — read before you design)
+
+- **Settings come from `c.settings`, never from a file you manage yourself.**
+  See "Settings: `c.settings`" above. A product must still run sensibly with the
+  defaults it declares — the app is optional, the knob is not.
+- **Never write files from `product.py`. Ever.** The brain's filesystem is FAT on
+  raw flash; a power cut during *any* write can wipe the whole directory —
+  bench-proven (DEV-18, 15 Sep 2026: three pulls, three losses, one total). And
+  unplugging is how a product is switched off. The filesystem is **read-only to
+  the program** while a product runs: a plain `open(..., "w")` raises `OSError`,
+  and `noknok.write_atomic()` is for the brain's setup/OTA moments only, not
+  for products. Keep runtime state in RAM. If something genuinely must persist
+  across power cycles, use the brain's runtime Store — it never touches the
+  filesystem, but **it is not power-safe**: a cut during a Store write loses the
+  whole record, so design every value to be self-healing (a sensible default is
+  fine, a lost value must never break the product):
+  `noknok.store().set("my_product", {...})` / `.get("my_product")` — small
+  values only (< 1 KB), written **only when the value changed, never in a
+  loop**. App-visible settings will be `c.settings` (DEV-34), built on the same
+  Store. Details: brain-Pico README → *Filesystem policy*.
+- **Power budget is real.** Each lit RGB LED (SK6812) can pull ~50–60 mA. Ten
+  buttons at full brightness ≈ 0.5–0.6 A — more than the Pico's 3V3 regulator
+  should source. High-count-LED products must be powered from the 5 V rail via a
+  **PowerHub**, not bus-powered from a laptop. Flag power to Sam early.
+- **One I2C bus, many ports.** All I2C modules share a single bus; a PicoHub has
+  a limited number of physical ports, so high module counts need Qwiic
+  branches / a hub to fan out. Electrically fine (that's what enumeration is
+  for) — but it needs a wiring plan.
+- **Product code has little RAM: keep the script under ~30 KB.** The brain
+  reads the whole `product.py` into RAM to run it and keeps that text there, next
+  to everything the brain itself needs. A 45 KB product (comments included) stopped
+  with `MemoryError` on a Pico 2 W, and right after setup even a 37 KB one can
+  (DEV-236). Comments count, because the source text is what sits in RAM. For a
+  big product, keep the readable source in `poc/scripts/src/` and publish the
+  comment-free copy made by `poc/tools/compact_product.py` (see the poc README).
+  More room for makers is planned (roadmap RDM-21).
+- **Not every module has a library driver yet.** Check `noknok.py` for a
+  `Noknok<Module>` class before you rely on a module.
+- **File header.** Start scripts with the SPDX header
+  (`# SPDX-License-Identifier: MIT`) followed by a `# <filename> — <title>`
+  comment block. (Some older scripts predate this — match the newer ones.)
+
+---
+
+## A product that needs more power: the PicoHub (`c.picohub`)
+
+On a noknok PicoHub the board chooses its input voltage by demand (9 V up to 20 V) and protects
+itself; a product only steps in when it knows better. Example: a mezzanine that needs 20 V.
+
+```python
+c = Conductor()
+c.enumerate()
+hub = c.picohub                        # None when the brain is not on a PicoHub
+if hub:
+    if hub.set_min_input_voltage(20) == hub.NO_POWER:
+        print("this charger cannot give 20 V - use a stronger USB-C PD charger")
+    s = hub.status()
+    if "weak_charger" in s["warnings"]:
+        print("weak charger: %.1f V / %.1f A" % (s["contract_v"], s["contract_a"]))
+```
+
+The minimum survives a reboot of the brain; set it back with `hub.set_min_input_voltage(None)`.
+Full API: brain-Pico README → *noknok PicoHub power manager*. Catch `noknok.PicoHubError` if your
+product must keep running when the board does not answer.
+
+---
+
+## Third-party boards (Qwiic / Stemma QT)
+
+A product can also use ready-made Qwiic (SparkFun) / Stemma QT (Adafruit) boards next to noknok modules. The brain
+recognises the supported ones and a product reads them like a module. Everything about what a board *is* (addresses,
+how it is recognised, bus load, what it measures, how to remove its pull-up) lives in ONE file,
+[`thirdparty-boards.json`](thirdparty-boards.json); a manifest only names the type.
+
+**Declare it in the manifest:** add the board to `modules_required` with `"thirdparty": true`:
+
+```json
+"modules_required": [
+  { "type": "buzzer",  "count": 1 },
+  { "type": "veml7700", "count": 1, "thirdparty": true }
+]
+```
+
+`type` must be a key of `thirdparty-boards.json` when `thirdparty` is true, and a noknok module type otherwise (the
+schema checks both). Third-party boards have no firmware minimum: leave them out of `module_firmware`.
+
+**Supported boards (registry 1.0.0):**
+
+| `type` | Board | Addresses | Tested with |
+|---|---|---|---|
+| `veml7700` | Light sensor (VEML7700) | 0x10 | Adafruit 4162 |
+| `tmp102` | Temperature sensor (TMP102) | 0x48, 0x49 ... | SparkFun SEN-16304 |
+| `ads1115` | Analog input (ADS1115) | 0x48, 0x49 ... | generic copy of Adafruit 1085 |
+| `lsm6dsox` | Motion sensor (LSM6DSOX) | 0x6A, 0x6B | Adafruit 4438 |
+| `msa311` | Motion sensor (MSA311) | 0x62 | generic copy of Adafruit 5309 |
+| `ssd1306` | OLED display (SSD1306) | 0x3C, 0x3D | Adafruit 4440 (0.91in 128x32) |
+| `soldered_pir` | Motion detector (PIR) | 0x30, 0x31 ... | Soldered PIR with easyC V1.1.0 |
+
+**Rules for the customer's hands (put them in your assembly guide):**
+- Plug third-party boards in with the brain **unplugged**. There are no reserved addresses: the boot scan gives the noknok
+  modules their addresses around the boards that are already there.
+- Boards add pull-up resistors to the bus. Three or more boards on one bus can overload it; the app's bus check says which
+  board to move to the other bus or which pull-up jumper to cut (`pullups.removable` / `how` in the registry).
+- Two identical boards on one address cannot be told apart: use the board's address jumper.
+- Known edge case (ADR-011): a board plugged in onto a noknok module's address while the PicoHub keeps the bus powered
+  through a brain reset can hide that module until the next full power-off. Unplugging the brain fixes it.
+- The library is only imported by products that list a third-party board (`noknok_thirdparty`, brain-Pico). The brain code
+  that serves them (status rows, naming, bus check) follows DEV-248 / DEV-249; this chapter and the registry are the
+  contract the app and the brain both read.
+
+`python software/tools/check_thirdparty_registry.py` fails when the registry, the manifest schema and the brain
+library disagree (addresses, types, removable pull-ups), so the three cannot drift apart.
+
+**Use it in `product.py`:** enumerate the noknok modules first, then attach the boards. Each supported type gets a list
+on the Conductor, like `c.buzzer`:
+
+```python
+from noknok import Conductor
+import noknok_thirdparty as tp
+
+c = Conductor()
+c.enumerate()                 # noknok modules first
+tp.attach(c)                  # then the boards: c.veml7700, c.tmp102, ... (lists, maybe empty)
+
+if not c.veml7700 or not c.tmp102:
+    raise RuntimeError("This product needs a VEML7700 light sensor and a TMP102")
+light, temp = c.veml7700[0], c.tmp102[0]   # keep these objects
+
+while True:
+    lux = light.lux               # None = no reading this time: skip, like a module that did not answer
+    t = temp.temperature          # degrees C or None
+    ...
+```
+
+What to know:
+
+- **Readings can be `None`** (I2C hiccup, chip still settling, two chips answering on one address). Never treat `None`
+  as 0. After a bus power loss the driver sets its chip up again by itself; there is nothing to call.
+- **`c.thirdparty`** holds every attached board; `m.read()` gives a dict of its capabilities (keys as in the registry).
+- **Boards without an ID** (the Soldered PIR) are never probed. They show up in `c.unknown_devices` with their
+  `candidates`, and the user names them in the app. A product that knows what is plugged in can name one itself:
+  `tp.assign(c, "soldered_pir", "A", 0x30)`.
+- **Pull-ups:** `tp.attach()` logs a warning when a bus is overloaded; `tp.pullup_warnings(c)` returns the same text.
+- **RAM:** each driver is loaded only when its chip is present, and products without third-party boards pay nothing.
+  The measured figures are in the brain-Pico README (link below).
+- Full API per board (properties, options such as the OLED height): brain-Pico README,
+  [Third-party Qwiic / Stemma QT boards](https://github.com/buildwithnoknok/brain-Pico#third-party-qwiic--stemma-qt-boards-dev-248).
+
+## Data feeds (`noknok_feeds`): public data in a product
+
+A product that shows public data (the next buses at a stop, the weather, the electricity price) **never opens a socket
+itself**: `socketpool`, `ssl` and `adafruit_requests` are rejected by the validator. It imports the brain library
+`noknok_feeds` (brain-Pico `software/`, API and rules in the brain-Pico README, section "Data feeds"), which talks to a
+fixed, reviewed list of providers and hands the product plain Python data.
+
+```python
+import noknok_feeds as nf
+feeds = nf.attach(c)
+feeds.add("deps", nf.departures, every=30, station="Bern, Bahnhof", limit=15)
+while True:
+    if feeds.poll():                    # at most ONE due feed per call; it blocks while it fetches
+        draw(feeds.get("deps"))         # last good data, None before the first success
+    c.sleep(0.05)
+```
+
+Providers today: `departures(station, limit)`, `weather(place, hours)`, `power_price(zone)`. The result has `src`, the
+attribution line **the product must show** (the providers' terms require it).
+
+Manifest: write `"needs": ["internet"]` (the app then says "needs your home Wi-Fi"); the validator makes it mandatory
+for a script that imports `noknok_feeds`. Free text such as the stop or town is a `text` setting (see the manifest page).
+
+Rules learned on a real Pico 2 W (bench 20 + 23 Nov 2026, weak Wi-Fi, so these are pessimistic):
+
+- **One server per product, two at most.** Every HTTPS server costs 33-70 KB of heap; a third one hung the brain for 153 s.
+- **The first connect takes 4-13 s** and the app channel (phone) is dead meanwhile; later fetches take 0.2-0.9 s. A reconnect
+  stalls the app about 4 s every minute or two. Poll `every` >= 20 s and never close and reopen connections.
+- **Blocking time is app time.** `feeds.poll()` blocks while it fetches. Do nothing heavy in the same loop turn, and keep
+  your loop calling `c.sleep()` or a module read so the app is served between fetches.
+- **Show "loading..." before the first fetch** (`feeds.get()` is `None`), and keep showing the last good data when a fetch fails
+  (the library keeps it and retries with a backoff; `poll()` never raises).
+- **Time:** `nf.clock_ok()` tells whether the brain's clock is set; the library converts to local time with `nf.local_hm(epoch)`.
+  The clock is set once at boot (no periodic re-sync yet): a brain that has run for weeks drifts by seconds, fine for a bus board.
+- Test the logic on your PC first: `tools/sim/` in the `poc` repo runs a product against a fake brain and recorded provider answers.
+
+The product still works when the network is away: it shows what it has and says so. A data product that needs the network
+for its main function must say it on the product page (`needs`) and in its first screen.
+
+---
+
+## Worked example: Whack-a-Mole
+
+The cleanest reference for the **symmetric-modules** pattern:
+
+- Manifest: [`poc/manifests/whack-a-mole.json`](https://github.com/buildwithnoknok/poc/blob/main/manifests/whack-a-mole.json)
+  — 10× `led_button` + `buzzer` + `knob`, `roles: []`, `config_schema: []`.
+- Script: [`poc/scripts/whack_a_mole.py`](https://github.com/buildwithnoknok/poc/blob/main/scripts/whack_a_mole.py)
+  — uses the whole `c.ledbutton` list, picks moles at random, difficulty chosen
+  on the knob at runtime (not app config), screen-free score via buzzer + LEDs.
+
+For a **role-based** product instead, read
+[`poc/scripts/smart_lamp.py`](https://github.com/buildwithnoknok/poc/blob/main/scripts/smart_lamp.py)
+— two identical knobs told apart by role, plus a combined USB + I2C setup.
+
+---
+
+## Publish checklist
+
+1. Script in `poc/scripts/`, manifest in `poc/manifests/`, picture (optional) in
+   `poc/images/<product-id>.webp`: WebP, 640 x 640 px, transparent background, max 60 KB,
+   a real photo (CC BY-SA 4.0). Point the manifest's `image` at its raw `main` URL; without
+   one the app shows a placeholder. See `product-manifest.md`.
+   Maker products: `"source": "community"` and optionally `"maker": {"name", "url"}` for the
+   credit; open a pull request into `poc` (contributing notes in the poc README). Merged to
+   `main` = published.
+2. **Run the validator** (DEV-255) and fix every ERROR:
+   `python tools/validate_product.py <product-id>` from the poc repo root (`--all` for every
+   product; `--folder <dir>` for an upload folder with `manifest.json`, `product.py`,
+   `image.webp`, `README.md`). It checks the manifest against `product-manifest.schema.json`,
+   the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets)
+   and the picture. Python 3 standard library only, works offline after the first run. The
+   same check runs on every pull request; WARNINGs are for the human reviewer.
+3. Manifest `files[].url` point at raw `main` URLs; `module_firmware` declares a
+   `min` per module type.
+4. Added to `catalog.json` (new product line + bump `catalog_version` + `updated`).
+5. `git push` — the app fetches from `main`, so unpushed = uninstallable.
+6. Bench-test on real hardware: enumerate, run, verify behaviour.
+
+---
+
+## For LLMs / the AI Product Builder
+
+This guide + the manifest schema are designed to be the knowledge base for
+generating products — by hand today, and for the app's AI Product Builder
+(Jira DEV-14). To build a product from a prompt you need exactly four inputs,
+all linked above: **(1)** this contract, **(2)** the manifest schema, **(3)** the
+module APIs in `noknok.py`, and **(4)** the constraints in Gotchas. Firmware is
+out of scope — products compose existing modules only. **An agent that has nothing but a URL
+loads [`agent-guide/llms-full.txt`](agent-guide/llms-full.txt)**: this guide, the manifest spec,
+the module API generated from `noknok.py`, four example products and the agent workflow in one
+file (DEV-174). **Before you hand a product back,
+run `python tools/validate_product.py --folder <dir>` (poc repo) and fix every ERROR**; it
+is the same check the pull request runs.
+
+
+==============================================================================
+FILE: product-manifest.md
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.md
+==============================================================================
+
+# Product Manifest — Structure Reference
+
+A **product manifest** is one JSON file that tells the noknok app and the brain
+everything needed to turn a pile of modules into a working product: which
+modules it needs, which firmware they must be new enough to run, which script to
+install, and how to guide the customer through setup.
+
+It is an **open spec** — anyone can publish a product by publishing a manifest.
+
+- Machine-checkable version: [`product-manifest.schema.json`](product-manifest.schema.json)
+- How to build a product start to finish: [`authoring-products.md`](authoring-products.md)
+- This file: what every field means and why.
+
+Manifests live in the public [`poc`](https://github.com/buildwithnoknok/poc) repo
+under `manifests/`, and are listed in `catalog.json`, which the app fetches first.
+
+---
+
+## Full example
+
+```json
+{
+  "id": "smart-lamp-v1",
+  "name": "Smart Lamp",
+  "version": "1.0.0",
+  "author": "buildwithnoknok",
+  "requires": ["usb_host"],
+  "price": 0.0,
+  "setup_pattern": "Setup 3 (USB-C + I2C)",
+  "description": "A configurable lamp: a USB LEDs module for light, a button to switch it on/off, one knob for brightness and one for colour, and a buzzer for confirmation sounds.",
+
+  "modules_required": [
+    { "type": "usb_leds",   "count": 1 },
+    { "type": "led_button", "count": 1 },
+    { "type": "knob",       "count": 2 },
+    { "type": "buzzer",     "count": 1 }
+  ],
+
+  "module_firmware": {
+    "usb_leds":   { "min": "1.8.1" },
+    "led_button": { "min": "2.1.0" },
+    "knob":       { "min": "2.1.0" },
+    "buzzer":     { "min": "3.3.1" }
+  },
+
+  "files": [
+    {
+      "dest": "product.py",
+      "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/smart_lamp.py",
+      "version": "1.0.0",
+      "required": true
+    }
+  ],
+
+  "3d_files": [],
+  "assembly_guide": [
+    "Connect the USB LEDs module to the DataHub, and the DataHub to the PicoHub.",
+    "Connect the LED Button, both Knobs and the Buzzer to the PicoHub I2C ports.",
+    "Plug the Pico into power.",
+    "Run setup in the noknok app — you'll be asked which button and which knob does what."
+  ],
+
+  "roles": [
+    { "id": "power_button",    "module_type": "led_button", "prompt": "Press the button you want to use to switch the lamp on and off" },
+    { "id": "brightness_knob", "module_type": "knob",       "prompt": "Turn the knob you want to use for brightness" },
+    { "id": "color_knob",      "module_type": "knob",       "prompt": "Turn the knob you want to use for colour" }
+  ],
+
+  "config_schema": []
+}
+```
+
+---
+
+## Identity
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Kebab-case, ending `-v<major>`, e.g. `smart-lamp-v1`. Must match the `id` in `catalog.json`. Bump the `-v<n>` suffix only for a breaking redesign — it is a different product, not a new version. |
+| `name` | yes | Human-facing name shown in the app. |
+| `version` | yes | Semver of the **product** (manifest + script together). Bump on any change to either. |
+| `author` | yes | `buildwithnoknok` for first-party; a maker handle for community products. |
+| `price` | no | In the app's currency. `0.0` for free. |
+| `description` | yes | One-paragraph plain-language pitch for the app's listing. |
+
+## Hardware shape
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `requires` | no | Brain capabilities the product needs beyond I2C (DEV-268): `usb_host` (a USB host port, for USB modules), `i2c_b` (a second I2C bus), `ble`. Leave it out and it is derived: `usb_host` when `modules_required` has a `usb_*` module, else nothing. The brain reports what it has in `hello.capabilities` (code.py 0.49+); the app does not send the WiFi details to a brain that lacks a need, and the brain refuses `provision` with reason `brain_lacks`. A written list that leaves out `usb_host` while a USB module is required is a validator error. |
+| `needs` | no | What the customer's home must provide that is not a module (DEV-281): `["internet"]` = the product reads public data over the home Wi-Fi (bus departures, weather, power price). The app shows "needs your home Wi-Fi" on the product page. Unlike `requires` the brain never refuses a product because of `needs`: it is information, and a product must keep working (show "no data") when the network is away. `validate_product.py` makes `needs: ["internet"]` mandatory when the script imports `noknok_feeds`. |
+| `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
+| `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
+| `modules_required` | yes | `[{ type, count }]` — what the customer must own. The app checks these against what enumerates on the brain. Identical modules are fine; enumeration gives each a unique address. An entry may carry `"thirdparty": true` for a Qwiic / Stemma QT board from `thirdparty-boards.json` (see authoring-products.md, "Third-party boards"). |
+
+`type` comes from a controlled vocabulary shared with `module_firmware` and
+`roles`: `buzzer`, `knob`, `led_button`, `usb_leds`, `usb_leds_16x`,
+`usb_datahub`, `usb_powerhub`, `usb_picohub`, `display`. It must match what the
+Conductor exposes (`c.buzzer`, `c.knob`, `c.ledbutton`, `c.leds`, `c.leds16`,
+`c.display`). `usb_leds` (8× RGB) and `usb_leds_16x` (16× RGBW) are different
+modules: a product written for one does not get the other.
+
+## `module_firmware` — a floor, not a pin
+
+```json
+"module_firmware": { "buzzer": { "min": "3.3.1" } }
+```
+
+**This is the field people get wrong, so it is worth being precise.** A manifest
+does **not** say which firmware version to install, and does **not** carry a
+`.bin` URL. It states the *oldest* firmware the product works against. What
+actually gets installed is whatever that module's repo currently publishes.
+
+| Key | Required | Notes |
+| --- | --- | --- |
+| `min` | yes | Oldest firmware version this product works against, semver. |
+
+Why it works this way:
+
+- **Module firmware is backwards compatible**, so a product written against
+  buzzer 3.3.1 runs fine on 3.5.0. Pinning an exact version would mean editing
+  every manifest each time any firmware is fixed, and would hold the fleet back
+  on old firmware for no reason.
+- **The old design was actively unsafe.** It pinned a version *and* a URL — the
+  version in the `poc` repo, the bytes in the module repo, with the URL pointing
+  at `main`. So the URL always served the newest binary while the manifest still
+  named an old version, and the two drifted apart silently.
+
+`min` should therefore change **rarely** — only when the product starts relying
+on a firmware feature that did not exist before. Provisioning refuses to install
+if the module's published firmware is somehow *older* than `min`, which means
+someone published a product against firmware that never shipped.
+
+Where "current" comes from: the brain reads
+[`modules.json`](modules.json) to find the module's repo, then that repo's
+`firmware/index.json`. Full mechanism, including the flash-`layout` safety
+gate, is in [`firmware-index.md`](firmware-index.md).
+
+## `files` — what gets installed on the brain
+
+**Today exactly one entry is used:** the one whose `dest` is `product.py`. The app takes its
+`url` and sends it to the brain as `script_url`; the brain downloads that single file,
+compile-checks it and stores it as `/data/product.py` (never on the CIRCUITPY root). The
+brain never reads the manifest itself, so any other entry, and the `version` and `required`
+keys, are ignored for now. Keep them in the manifest anyway: they describe intent and keep
+the format open for multi-file products later.
+
+| Key | Required | Notes |
+| --- | --- | --- |
+| `dest` | yes | Target file name. Must include one entry with `product.py` (the only one installed today, as `/data/product.py`). |
+| `url` | yes | Raw GitHub URL to the source (usually `poc/scripts/`). Must be pushed to `main` — unpushed means uninstallable. |
+| `version` | yes | Version of this file. Informational; not checked by app or brain today. |
+| `required` | yes | Intended: if `true`, provisioning fails when the file can't be fetched. Not evaluated today: a failed `product.py` download always keeps the brain in setup / the old product. |
+
+## `roles` — telling identical modules apart
+
+```json
+"roles": [
+  { "id": "brightness_knob", "module_type": "knob", "prompt": "Turn the knob you want to use for brightness" }
+]
+```
+
+| Key | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Used in `product.py` as `c.role["<id>"]`. |
+| `module_type` | yes | From the module-type vocabulary. |
+| `prompt` | yes | Shown to the customer. Input modules ask for an interaction (press / turn); output modules use cue-and-confirm. |
+
+**Leave `roles` as `[]`** unless the product needs to tell *identical* modules
+apart by physical position. Whack-a-Mole has ten LED Buttons and no roles — every
+button is interchangeable, so it iterates `c.ledbutton` instead. Smart Lamp has
+two knobs that do different jobs, so it needs roles. See [`roles.md`](roles.md).
+
+## Presentation and extras
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `assembly_guide` | no | Ordered plain-language steps shown in the app. |
+| `source` | no | `"noknok"` (default) or `"community"` for maker products (ADR-010). Community products get a small "Community" label in the app. |
+| `maker` | no | Maker credit: `{ "name": "Ada", "url": "https://ada.example" }`; `url` optional and https only (other links are ignored). Shown on the product page as "Made by Ada", tappable when a link is given. Leave it out for no credit. |
+| `image` | no | Product picture for the app's catalog, product page and setup screens: raw URL of `images/<product-id>.webp` in the public `poc` repo. WebP, 640 x 640 px, transparent background, subject centred (~8% margin), max 60 KB, a real photo, CC BY-SA 4.0. Missing, unreachable or broken = a neutral placeholder; the app keeps a copy for offline starts. Replacing a picture: new file name (`<id>-v2.webp`) + update the field (the raw host caches ~5 min). |
+| `3d_files` | no | Printable housing, one entry per part (DEV-280): `{ "part": "Base", "file": "https://raw.githubusercontent.com/.../focus-timer-base.stl", "qty": 1, "orientation": "face down", "notes": "PLA, 0.2 mm, no supports" }`. `part` and `file` are required; `qty` defaults to 1 (4 pucks = `qty: 4`); `orientation` and `notes` are short plain text for the print dialog. The file is STL or 3MF; STEP sources are not listed here (they are release assets of the repo that owns the housing). Add the list when the housing is designed and printed; a part that was not printed yet stays out. |
+| `config_schema` | no | Customer-configurable settings (v2, DEV-34) — rendered by the app, read by `product.py` via `c.settings`. See below. |
+
+### `config_schema` v2 — the manifest carries the schema, the device carries the values
+
+Since brain-Pico `code.py` 0.17 / `noknok.py` 1.8 (Sep 2026) this is real: the app
+renders a settings page from the list, reads and writes the values over the device
+protocol (`settings.get` / `settings.set`, see `brain-Pico/docs/provisioning-http-api.md`),
+and `product.py` reads them with `c.settings.get(id)`. A knob turn and the app change
+the same value; the device is the source of truth, last write wins.
+
+```json
+"config_schema": [
+  { "id": "on",          "type": "toggle", "label": "Lamp on",     "default": true },
+  { "id": "brightness",  "type": "slider", "label": "Brightness",  "min": 0, "max": 255, "step": 1, "default": 180 },
+  { "id": "color",       "type": "color",  "label": "Lamp colour", "default": "#FFAF5F" },
+  { "id": "mode",        "type": "select", "label": "Mode",        "options": [{"value": "solid", "label": "Solid"}, {"value": "breathe", "label": "Breathe"}], "default": "solid" },
+  { "id": "name",        "type": "text",   "label": "Name",        "max_length": 24, "default": "" },
+  { "id": "sundown_at",  "type": "time",   "label": "Sundown at",  "default": "21:00" },
+  { "id": "temperature", "type": "info",   "label": "Temperature", "unit": "°C", "decimals": 1,
+    "help": "Chip temperature of the LED module" }
+]
+```
+
+| type | value | extra keys |
+| --- | --- | --- |
+| `toggle` | `true` / `false` | — |
+| `slider` | number in `[min, max]` | `min`, `max` (required), `step`, `unit` |
+| `color` | `"#RRGGBB"` | — |
+| `select` | one of `options[].value` | `options: [{value, label}]` (required) |
+| `text` | string | `max_length`, optional `help` (shown under the field) |
+| `time` | `"HH:MM"` local time | — |
+| `info` | **read-only**: number, string, boolean or `null`, supplied live by `product.py` | `unit`, `decimals`; **no** `default` |
+
+**`text` settings carry free text from the customer** (a bus stop, a town, a line filter). Rules: always set `max_length`
+(the brain stores the value verbatim) and a `default` that works (the Bus Stop Board defaults to `Bern, Bahnhof`); in the
+script treat the value as untrusted: `str(...).strip()`, fall back to the default when empty, never use it as a file name or
+in `eval`. A data product passes it to a `noknok_feeds` provider, which URL-encodes it. The app asks for the text once, the
+brain keeps it in the settings Store (see `authoring-products.md`, "Settings").
+
+**`info` — a live value the customer can see but not change** (noknok.py 1.11+, DEV-46),
+e.g. a module's temperature, a counter, "Brightness limited (warm)". `product.py`
+provides it with `c.settings.info(id, fn)`; the brain calls `fn` every time the app asks
+(about every 3 s while the settings page is open) and returns the results in
+`settings.get` as `info{}`. Never stored, never written to flash, never in
+`config_defaults`, and `settings.set` rejects it as `read-only`. The app shows `—` while
+the value is `null` (no provider registered yet, or the provider failed).
+
+Rules: `default` is **required** for every entry except `info` (the app sends all defaults to the
+brain at install as `config_defaults`, so device and app agree from first boot);
+`id` is lowercase snake_case; optional `group` sections the page, `help` adds a hint.
+The **app validates** input fully against the schema (ranges, options, lengths). The
+**brain** never sees the schema, so it checks only what it can derive from the
+defaults: the value's type must match its default (boolean / number / string), a
+default shaped `#RRGGBB` or `HH:MM` forces that format, and size limits apply (32 keys,
+key ≤ 32 chars, string ≤ 256 chars, scalars only). Mismatches come back in `rejected`.
+Ranges and `select` options are **not** checked by the brain, so `product.py` clamps
+(never trust a value blindly). The app finds the product through `hello`: it returns
+`product.id` (the manifest id saved with the WiFi credentials at setup) and the script
+file name; the app takes the catalog manifest with that id, or, for older setups without
+an id, the one whose `product.py` URL ends in that file name.
+
+Lifetimes: same product reinstalled → values **kept** (new entries get defaults,
+removed ones are dropped); different product → **replaced** by its defaults;
+`settings.reset` → defaults; factory reset → everything wiped. Values live in the
+brain's runtime Store (nvm) — never in a file (DEV-18) — written only when
+changed and only after 5 s without further changes.
+
+`time` caveat: the brain has no battery clock. Online products get the time via NTP;
+offline products only while the app is connected (`clock.set`, DEV-36). The app shows
+that hint automatically for any product that declares a `time` setting.
+**Not shipped yet:** `type: "time"` is accepted by the schema, but the clock behind it
+(NTP timezone + `clock.set`) is still open work (DEV-36). Until that lands, do not build
+a product whose behaviour depends on knowing the wall-clock time after a power cut.
+
+## `controls` — the user manual (optional)
+
+```json
+"controls": [
+  { "control": "Button short press",   "action": "Next brightness: off → 1 → 2 → 3 → 4 → 5 → off" },
+  { "control": "Button hold (1 s)",    "action": "Next colour — one step per hold" },
+  { "control": "Hold button while plugging in", "action": "Factory reset (keep holding until the LED flashes)" }
+]
+```
+
+One row per gesture, in the order a customer should learn them, `control` = the
+gesture, `action` = what happens. The app renders the list on the device page as
+**How to use**. Keep rows to one line each — it is a table on a phone, not a manual.
+Always end with the factory-reset row (the boot-hold gesture, see
+authoring-products.md) or, for a product with nothing pressable, a row that says
+to reset from the app. The brain never reads this field.
+
+---
+
+## `power` — what supply the product needs (planned, not in the schema yet)
+
+> **Status: design decided 8 Nov 2026, not built.** The schema does not accept `power` yet
+> (`additionalProperties: false`): do not add it to a manifest until the schema change is released
+> (noknok ticket DEV-214). This section is the single home for the field's definition and the module
+> numbers it is computed from.
+
+A product declares the power supply it needs, so the app can tell the customer which charger to use
+("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: a small
+generator adds up the module values for the product's `modules_required`. The brain does not read this
+block; it reports what it measures, and the app compares the two.
+
+```json
+"power": {
+  "min_v": 4.75,
+  "typ_a": 0.51,
+  "peak_a": 1.19,
+  "supply": { "v": 5, "a": 2, "pd": "recommended" },
+  "estimate": true,
+  "computed_from": "modules.json power, registry <version>"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `min_v` | lowest 5 V rail voltage at which every module of the product works: the highest module `min_v`, never below the USB floor of 4.75 V |
+| `typ_a` / `peak_a` | current at the 5 V input: sum of the modules' typical / peak current plus the brain base. Adding the peaks is deliberately conservative |
+| `supply` | the recommendation the app shows: `a` = `peak_a` x 1.25, rounded up to 1 / 1.5 / 2 / 3 A; `pd` = `required` / `recommended` / `no`. The app writes the words; no free text here |
+| `estimate` | `true` while any module value used is not measured yet. Estimated numbers only choose the recommended supply; the app never raises a warning from them |
+| `computed_from` | where the numbers came from |
+
+**Module values** will live in `modules.json` as an optional `power` entry per module
+(`{"min_v", "typ_ma", "peak_ma", "measured"}`, `measured` naming the evidence or `null`). Until that
+lands, these are the values to use:
+
+| Module | min_v | typ | peak | Measured? |
+|---|---|---|---|---|
+| Brain base (Pico 2 W + PicoHub, WiFi on) | 3.5 V | ~50 mA | 250 mA | typ yes; peak estimated |
+| noknok Display | 3.8 V | ~70 mA | 150 mA | min_v and typ yes; peak estimated |
+| noknok LEDs 16x | - | ~350 mA (standard USB budget) | ~630 mA (full white, 3 A source) | yes |
+| noknok LED Button | - | 20 mA | 50 mA | estimated |
+| noknok Knob | - | 10 mA | 10 mA | estimated |
+| noknok Buzzer | - | 5 mA | 100 mA (beep) | estimated |
+
+**Worked example, Smart Lamp Maxi** (LEDs 16x, LED Button, Knob, Buzzer, Display): typical 0.05 + 0.35
++ 0.07 + 0.02 + 0.01 + 0.005 = **0.51 A**; peak 0.25 + 0.63 + 0.15 + 0.05 + 0.01 + 0.10 = **1.19 A**;
+1.19 x 1.25 = 1.49 A, so the recommendation is **5 V / 2 A**, USB-PD recommended, `estimate: true`.
+Note for products with a USB module on the PicoHub: on a charger without USB-PD, the hub powers its
+USB port only if the charger advertises at least 1.5 A, so such a product cannot run on a 0.5 A
+supply at all.
+
+**What a charger can tell us:** a plain 5 V adapter does not announce how much current it can give.
+Over USB-C it shows only a coarse class (0.5 / 1.5 / 3 A), and a USB-A-to-C cable always shows
+0.5 A. So the check on the device is based on what it measures (the 5 V rail sagging under load), not
+on the adapter's rating.
+
+## Validating a manifest
+
+```bash
+python3 -c "import json,jsonschema; jsonschema.validate(json.load(open('manifests/smart-lamp.json')), json.load(open('product-manifest.schema.json'))); print('PASS')"
+```
+
+## Publish checklist
+
+1. Script in `poc/scripts/`, manifest in `poc/manifests/`.
+2. Manifest validates against the schema.
+3. `files[].url` point at raw `main` URLs; `module_firmware` declares a `min` per module type.
+4. Added to `catalog.json` (+ bump `catalog_version` and `updated`).
+5. `git push` — the app fetches from `main`, so unpushed means uninstallable.
+6. Bench-test on real hardware: enumerate, run, verify behaviour.
+
+## Related
+
+- [`authoring-products.md`](authoring-products.md) — the full how-to
+- [`product-manifest.schema.json`](product-manifest.schema.json) — machine-checkable spec
+- [`firmware-index.md`](firmware-index.md) — how firmware is resolved and installed
+- [`roles.md`](roles.md) — role assignment in depth
+
+
+==============================================================================
+FILE: agent-guide/modules.md
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/modules.md
+==============================================================================
+
+<!--
+SPDX-FileCopyrightText: 2026 noknok (Christopher Houben)
+SPDX-License-Identifier: CC-BY-SA-4.0
+-->
+
+# noknok module API reference (generated)
+
+GENERATED by `software/tools/build_agent_guide.py` from the docstrings in the brain library (brain-Pico `software/`). Do not edit by hand: fix the docstring and rebuild.
+
+Built from: noknok.py 1.36, noknok_usb.py 1.7, noknok_feeds.py 0.1.1, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
+
+A product never creates module objects itself. `Conductor.enumerate()` (I2C only) or `enumerate_all()` (I2C + USB) fills one list per module type on the Conductor; an empty list means none was found. Every `read()` can return `None` on a bus hiccup: guard it.
+
+| Module | List on the Conductor | Manifest `type` |
+|---|---|---|
+| noknok Buzzer | `c.buzzer` | `buzzer` |
+| noknok Knob | `c.knob` | `knob` |
+| noknok LED Button | `c.ledbutton` | `led_button` |
+| noknok Display | `c.display` | `display` |
+| noknok LEDs (8x, USB) | `c.leds` | `usb_leds` |
+| noknok LEDs 16x (USB) | `c.leds16` | `usb_leds_16x` |
+| noknok PicoHub (the board the brain sits on) | `c.picohub` | none (not a module in the manifest) |
+
+`c.picohub` is one object or `None`, not a list.
+
+## Conductor (`from noknok import Conductor`)
+
+### class `Conductor`
+
+I2C master for the noknok ecosystem.
+Discovers all connected modules and assigns each a unique address.
+
+Typical usage:
+    c = Conductor()
+    c.enumerate()           # ~3 s, discovers all modules
+    c.load_roles()          # load noknok_roles.json if it exists
+
+    # Access by role (stable — same physical module every boot):
+    c.role["volume_knob"].value
+    c.role["alert_buzzer"].play(880, 200)
+    c.role["ok_button"].set_color(0, 255, 0)
+
+    # Access by type + index (order = discovery order):
+    c.buzzer[0].play(440, 500)
+    c.ledbutton[0].set_color(255, 0, 0)
+
+Constants: `ENUM_ADDR = 127`, `ASSIGN_REG = 29`, `TYPE_BUZZER = 1`, `TYPE_KNOB = 2`, `TYPE_LEDBUTTON = 3`, `TYPE_DISPLAY = 5`, `TYPE_PICOHUB = 7`, `CMD_GET_VERSION = 177`, `PROTOCOL_VERSION = 1`, `CMD_GET_ID = 180`, `USB_UPDATE_VIA_RESET = True`, `USB_MAX_FLASHES = 2`, `USB_MAX_ASKS = 2`, `USB_STORE_KEY = 'usb'`, `USB_MAX_S1_TRIES = 2`, `USB_MAX_BL_READS = 2`
+
+#### `enumerate(total_timeout_sec=10)`
+
+Discover all modules on every I2C bus that is up (A, and B when
+configured - DEV-74). Each bus has its own 0x7F hand-out address; both
+are polled in turn every 20 ms, and the sweep stops once EVERY bus has
+been quiet for 3000 ms, so two buses cost no extra boot time. Addresses
+are unique across both buses (one shared address space), so a module
+moved from one bus to the other keeps its address.
+Returns total number of modules found.
+
+#### `enumerate_all(dp=None, dm=None)`
+
+Enumerate BOTH buses for a mixed product: I2C modules first, then USB.
+USB modules join the SAME registry, so by_uid()/roles span both buses.
+Call this (instead of enumerate()) for products that mix I2C + USB.
+Returns the total module count.
+
+#### `enumerate_usb(dp=None, dm=None)`
+
+Discover noknok USB modules (the LED ring, future USB modules) on the USB
+host port and fold them into this Conductor's registry, keyed by each
+module's serial — its chip-UID, the USB counterpart of the I2C UID — so
+by_uid() and the role system work the same across both buses.
+
+`noknok_usb` is imported HERE (not at module top) so I2C-only products
+never load the USB stack. Pins come from settings.toml
+(NOKNOK_USB_DP / NOKNOK_USB_DM; no default, DEV-74). Returns the number
+of USB modules found.
+
+#### `load_roles(filename=None)`
+
+Load role assignments (Store, or the /data copy). `filename` is kept
+for backwards compatibility and ignored.
+Returns True if all roles were found, False if any are missing.
+
+#### `by_uid(uid_hex)`
+
+Return a module by its UID hex string (hyphens and spaces ignored).
+
+#### `sleep(seconds)`
+
+Sleep like time.sleep(), but keep answering the app meanwhile.
+A product that polls modules is serviced implicitly (every read/write
+pumps the channel); one that idles in a long time.sleep() polls nothing,
+so use c.sleep(s) there instead. Optional — forgetting it only delays
+replies until the next module read.
+
+#### `check_factory_reset(knob_status, hold_seconds=5.0)`
+
+Non-blocking factory-reset watchdog. Call ONCE per main-loop iteration,
+passing the KnobStatus you already read this loop:
+
+    ks = knb.read()
+    c.check_factory_reset(ks)
+
+Pass the status in (rather than reading the knob here) so there is only
+ONE knob read per loop. A second read would consume the rotation delta
+(it auto-clears on read) and the product would never see the knob turn.
+
+Hold the knob button continuously for `hold_seconds` (default 5 s) to
+wipe credentials/state and reboot into the noknok-setup-xxxx AP. Releasing
+the button at any point resets the timer.
+
+Escalating, best-effort feedback (a missing buzzer/LED never breaks it):
+  ~3 s held  → short warning beep + LED flash (once)
+  5 s held   → confirmation beep + LED flash, then wipe & reboot
+
+## Settings (`c.settings`)
+
+The values the customer changes in the app (manifest `config_schema`). See authoring-products.md, "Settings".
+
+### class `Settings`
+
+#### `defaults(defs)`
+
+Declare defaults; fills in any key that has no value yet. Values of
+the wrong type (a stale record, an old app) are replaced by the default.
+
+#### `get(key, default=None)`
+
+#### `set(key, value)`
+
+Device-side change (a knob, the product). Persisted later — see
+_tick(). Returns True if the value changed, False if equal or rejected.
+
+#### `update(values)`
+
+#### `all()`
+
+#### `info(key, provider)`
+
+Show a live, read-only value on the app's settings page, e.g.
+
+    c.settings.info("temperature", lambda: c.leds16[0].temperature())
+
+`key` = the id of a config_schema entry with "type": "info".
+`provider` = a function returning a number, string, bool or None, or
+a plain constant. It is called fresh every time the app asks (about
+every 3 s while the page is open) — never stored, never written to
+flash, never passed to on_change. Keep it quick (one module read).
+If it raises, the app shows the value as empty.
+
+#### `on_change(callback)`
+
+callback(changed: dict) for changes made by the app, delivered from
+the servicing hook (top of a module read / c.sleep), never mid-transaction.
+
+#### `reset()`
+
+Back to defaults (app 'Reset to defaults'). Everything that actually
+changes is handed to on_change like an app-side change, so the product
+repaints.
+
+## noknok Buzzer - `c.buzzer`
+
+### class `NoknokBuzzer`
+
+Driver for the noknok Buzzer Module (noknokbuzzer, CH32V003, firmware v3+).
+
+Normally obtained via Conductor.enumerate():
+    c = Conductor()
+    c.enumerate()
+    b = c.buzzer[0]            # by discovery index
+    b = c.role["alert_buzzer"] # by role name (after load_roles)
+
+Constants: `NOKIA = 1`, `HAPPY_BIRTHDAY = 2`, `BEEP_OK = 3`, `BEEP_ERROR = 4`, `STARTUP = 5`, `ROLE_SELECT = 'output'`
+
+#### `play(freq_hz, duration_ms, volume=100)`
+
+Play a single note. Fire and forget — returns immediately.
+
+#### `note(freq_hz, duration_ms, volume=100, gap_ms=50)`
+
+Play a note and wait until it finishes. Use in melodies.
+
+#### `tune(tune_id)`
+
+Play a preloaded tune. Fire and forget.
+
+#### `stop()`
+
+Stop playback immediately.
+
+#### `is_playing()`
+
+Returns True if currently playing. Returns False on I2C error.
+
+#### `wait(timeout_sec=30)`
+
+Block until idle or timeout. Returns True if idle.
+
+## noknok Knob - `c.knob`
+
+### class `NoknokKnob`
+
+Driver for the noknok Knob Module (noknokknob, CH32V003J4M6, firmware v1+).
+
+Normally obtained via Conductor.enumerate():
+    c = Conductor()
+    c.enumerate()
+    k = c.knob[0]              # by discovery index
+    k = c.role["volume_knob"]  # by role name (after load_roles)
+
+Reading:
+    s = k.read()
+    s.position   # signed int, cumulative turns (each detent = ±1)
+    s.delta      # signed int, change since last read (auto-clears)
+    s.pressed    # True if button currently pressed
+
+Commands:
+    k.reset()            # set position to 0
+    k.set_position(42)   # set position to any signed value
+
+Simple polling example:
+    while True:
+        s = k.read()
+        if s is not None and s.delta != 0:
+            print("Position:", s.position)
+        if s is not None and s.pressed:
+            print("Button held")
+        time.sleep(0.05)
+
+Constants: `ROLE_SELECT = 'input'`
+
+#### `read()`
+
+Read position, delta, and button state from the module.
+Returns a KnobStatus object, or None on I2C error.
+
+delta auto-clears on the module after each read — you won't miss
+increments as long as you poll before the int8 overflows (±127 steps).
+
+#### `reset()`
+
+Set position to 0.
+
+#### `set_position(value)`
+
+Set position to any signed 16-bit value (-32768 to 32767).
+
+#### `position  (property)`
+
+Current cumulative position as a signed integer. Returns None on error.
+
+#### `is_pressed  (property)`
+
+True if the button is currently held down. Returns False on error.
+
+### class `KnobStatus`
+
+Result of NoknokKnob.read().
+
+Attributes:
+    position  (int)  — signed 16-bit cumulative position
+    delta     (int)  — signed 8-bit change since last read (cleared on read)
+    pressed   (bool) — True if button is currently held down
+
+## noknok LED Button - `c.ledbutton`
+
+### class `NoknokLedButton`
+
+Driver for the noknok LED Button Module (noknokledbutton, CH32V003F4U6, firmware v1+).
+
+Normally obtained via Conductor.enumerate():
+    c = Conductor()
+    c.enumerate()
+    k = c.ledbutton[0]          # by discovery index
+    k = c.role["ok_button"]     # by role name (after load_roles)
+
+LED control:
+    k.set_color(255, 0, 0)      # red  (R, G, B — 0-255 each)
+    k.set_color(0, 255, 0)      # green
+    k.set_color(255, 255, 255)  # white
+    k.led_off()                  # off
+
+Button reading:
+    status = k.read()
+    status.pressed       # True if button is held down right now
+    status.press_event   # True if pressed since last read (edge, clears on read)
+    status.release_event # True if released since last read (edge, clears on read)
+    status.count         # cumulative press count (0-255, wraps)
+
+    k.reset_count()      # reset cumulative counter to 0
+
+Simple polling example:
+    while True:
+        s = k.read()
+        if s is not None and s.press_event:
+            print("Button pressed!")
+        time.sleep(0.05)
+
+Constants: `ROLE_SELECT = 'input'`
+
+#### `set_color(r, g, b)`
+
+Set LED colour. R, G, B each 0-255. (SK6812MINI-E is RGB only.)
+
+#### `led_off()`
+
+Turn LED off.
+
+#### `read()`
+
+Read button state and press count from the module.
+Returns a LedButtonStatus object, or None on I2C error.
+
+Edge flags (press_event, release_event) are cleared on the module
+after each read — you won't miss events as long as you poll faster
+than the user can press and release (~50 ms is plenty).
+
+#### `reset_count()`
+
+Reset the cumulative press counter to 0.
+
+#### `is_pressed  (property)`
+
+True if the button is currently held down. Returns False on error.
+
+### class `LedButtonStatus`
+
+Result of NoknokLedButton.read().
+
+Attributes:
+    pressed       (bool) — button is currently held down
+    press_event   (bool) — button was pressed since last read
+    release_event (bool) — button was released since last read
+    count         (int)  — cumulative press count (0-255)
+
+## noknok Display - `c.display`
+
+### class `NoknokDisplay`
+
+Driver for the noknok Display Module (noknokdisplay, MODULE_TYPE 0x05).
+
+The module is a little GPU: the Pico sends drawing COMMANDS over I2C and the
+module's CH32V003 paints the panel. There is no frame buffer anywhere — the
+module draws straight into the panel — so anything you draw stays until you
+draw over it.
+
+Normally obtained via Conductor.enumerate():
+    c = Conductor()
+    c.enumerate()
+    d = c.display[0]              # by discovery index
+    d = c.role["screen"]          # by role name (after load_roles)
+
+The simplest thing that works — it behaves like Python's print():
+    d.print("Hello World")                # next line each call, wraps,
+    d.print("Temp:", 22.5, "C")           # scrolls when the screen is full
+
+Everyday use:
+    d.clear(BLACK)                        # wipe the screen
+    d.text("Hello", size=16)              # text, any pixel size you like
+    d.text("22.5", size=16, x=8, y=40, color=YELLOW)   # 4 chars x 16 px = 64 px of 80
+    d.icon("wifi", x=60, y=2)             # built-in icon (see icon_names())
+    d.image("/pics/logo.bmp", x=8, y=40)  # a 1-bit .bmp from your paint app
+    d.fill_rect(0, 0, 80, 10, RED)        # a bar
+    d.backlight(0.8)                      # 80 % brightness
+    d.off() / d.on() / d.sleep()
+    print(d.info())                       # 80x160, RGB565, ...
+
+Named regions — define a box once, update it by name (only that box is
+redrawn, so a live value never flickers):
+    d.region("temp", 0, 40, 80, 16, size=16, color=YELLOW, align="right")
+    d.region("net", 60, 0, 20, 16)
+    d.set("temp", text="22.5")            # later, as often as you like
+    d.set("net", icon="wifi")
+
+About `size`
+------------
+`size` is the PIXEL HEIGHT of the text and it is ALWAYS exact — ask for 27
+and you get 27 pixels tall. Behind the scenes the library picks the fastest
+of three routes automatically; you never have to think about it:
+  1. multiples of 8 up to 64 -> the module scales its own 8x8 font: one
+     small command, ~2 ms. Blocky at big sizes, but fast.
+  2. any other size -> the Pico scales its BUILT-IN 8x16 font and sends the
+     finished pixels as a 1-bit-per-pixel blit. No font file needed.
+  3. font="/fonts/mine.bdf" -> the Pico uses YOUR font, same blit path.
+Prefer looks over speed? `d.native_text = False` sends every size through
+route 2 (the 8x16 font is smoother than the module's doubled 8x8).
+
+About backgrounds
+-----------------
+By default text is drawn on an OPAQUE box in the last colour you cleared to.
+That is what lets a clock tick over cleanly on a panel with no frame buffer:
+the old digits are covered as the new ones are drawn, so there is no flicker.
+Pass bg=None for transparent text, or bg=<colour> to pick the box colour.
+
+Colours
+-------
+Anywhere a colour is wanted, pass 0xRRGGBB, an (r, g, b) tuple or a name:
+    d.text("Hi", color=0xFF8800)
+    d.text("Hi", color=(255, 136, 0))
+    d.text("Hi", color="orange")
+
+Constants: `ROLE_SELECT = 'output'`
+
+#### `status()`
+
+Return (busy, last_error) from the module, or (False, None) on error.
+
+#### `wait_ready(timeout=1.0)`
+
+Block until the module has finished drawing. Returns True if it is
+idle, False on timeout or I2C error. Best-effort — never raises.
+
+#### `info(refresh=False)`
+
+Ask the module what it is: size, colour depth, how many built-in fonts
+and icons it has. Returns a DisplayInfo (cached after the first call),
+or None if the module didn't answer.
+
+This is why one driver can serve every noknok display — geometry is
+asked for, never hard-coded.
+
+#### `width  (property)`
+
+Panel width in pixels (from the module; falls back to 160, landscape).
+
+#### `height  (property)`
+
+Panel height in pixels (from the module; falls back to 80, landscape).
+
+#### `backlight(level)`
+
+Set backlight brightness.
+    d.backlight(0.8)    # 80 %  (0.0 - 1.0 — the normal way)
+    d.backlight(200)    # raw 0-255, if you prefer
+
+#### `display(mode)`
+
+Low-level power state: 0 = off, 1 = on, 2 = sleep. Prefer on/off/sleep.
+
+#### `on()`
+
+Turn the panel on.
+
+#### `off()`
+
+Turn the panel off (backlight and panel dark).
+
+#### `sleep()`
+
+Put the panel into its low-power sleep state.
+
+#### `rotation(rot)`
+
+Turn the picture. Takes a constant or a name:
+
+    PORTRAIT (0)   LANDSCAPE (1)   PORTRAIT_FLIPPED (2)
+    LANDSCAPE_FLIPPED (3)
+    or "portrait" / "landscape" / "portrait_flipped" / ...
+
+The module BOOTS IN LANDSCAPE (160x80) on display firmware v0.4.0+, so
+you only need this if you want something else. Needs v0.3.0+ (before v0.6.0
+the module booted in PORTRAIT and all four values were unverified). The screen is cleared, width/height
+are re-read from the module, print() starts again at the top and
+regions are re-clipped (ones that fall off the panel are dropped —
+the dropped names are returned).
+
+#### `orient(madctl, xoff, yoff, w, h)`
+
+BENCH CALIBRATION ONLY — raw panel MADCTL byte plus GRAM offsets and the
+visible size, for finding the right values on a new panel or a reworked
+board (the firmware's own guesses for rotations 1-3 are unverified).
+Production code uses rotation(). Same clean-up as rotation().
+
+#### `clear(color=BLACK)`
+
+Fill the whole screen with one colour and remember it as the default
+text background (so text() can cover its own footprint cleanly).
+Also puts print() back at the top. Regions keep their definitions.
+
+#### `fill_rect(x, y, w, h, color)`
+
+Fill a rectangle. Coordinates and sizes are pixels, clipped to the panel.
+
+#### `icon(name, x=0, y=0, scale=1, size=None, color=WHITE, bg='auto')`
+
+Draw an icon. `name` is one of the built-in names (icon_names() lists
+them: wifi, battery, battery_low, check, cross, warning, play, pause,
+gear, arrow_up/down/left/right, heart, bell) or your own Bitmap.
+
+    d.icon("wifi", x=60, y=2)                    # 16x16
+    d.icon("battery_low", x=0, y=0, scale=2, color=RED)   # 32x32
+    d.icon("check", size=40, color=GREEN)        # any pixel height
+    d.icon(Bitmap.from_rows([...]), x=10, y=10)  # your own
+
+`scale` is an integer multiplier of the icon's own size; `size` is an
+exact pixel height and wins if both are given. Width follows the
+icon's aspect ratio. `bg="auto"` = the last clear() colour (opaque, so
+a changing icon replaces the old one cleanly); None = transparent.
+Returns the y just below the icon, like text().
+
+#### `image(source, x=0, y=0, w=None, h=None, color=WHITE, bg='auto', invert=False)`
+
+Draw a picture: a path to a 1-bit .bmp file, or a Bitmap.
+
+    d.image("/pics/logo.bmp")                 # at its own size, top-left
+    d.image("/pics/logo.bmp", x=8, y=40, w=64) # resized, keeps aspect
+    d.image(bm, color=NOKNOK, bg=None)        # tinted, transparent
+
+Lit pixels are drawn in `color`, dark ones in `bg` ("auto" = the last
+clear() colour; None = transparent). Give `w` and/or `h` to resize —
+one of them keeps the aspect ratio. Bigger than the panel is clipped.
+Returns the y just below the picture, like text().
+
+#### `text(s, size=16, color=WHITE, bg='auto', x=0, y=0, font=None, wrap=True, line_gap=None, max_w=None, max_h=None, native=None)`
+
+Draw text. `size` is the exact PIXEL HEIGHT — any size works.
+
+    d.text("Hello World")                        # 16 px, white, from 0,0
+    d.text("22.5", size=16, x=8, y=40, color=YELLOW)
+    d.text("tiny", size=11)                      # non-native -> blitted
+    d.text("mine", size=28, font="/fonts/a.bdf") # your own font
+    d.text("ghost", bg=None)                     # transparent background
+
+Arguments:
+    s        — the text. "\n" starts a new line.
+    size     — pixel height (default 16). Always exact.
+    color    — text colour: 0xRRGGBB, (r,g,b) or a name.
+    bg       — "auto" (default) = an opaque box in the last clear()
+               colour; None = transparent; or any colour.
+    x, y     — top-left corner in pixels.
+    font     — None = built-in font; or a BdfFont, or a path to a .bdf.
+    wrap     — True (default) wraps to the panel width; False clips.
+    line_gap — extra pixels between wrapped lines (default size // 8).
+    max_w,   — keep the text inside a box this wide / tall (pixels)
+    max_h      instead of the whole panel; lines that don't fit are
+               not drawn. Regions use this.
+    native   — None = follow d.native_text; True/False = allow / forbid
+               the module's own 8x8 font for this call. Note its
+               cells are SQUARE (16 px text = 16 px wide = 5 columns
+               on an 80 px panel); the Pico's 8x16 font is half as
+               wide (10 columns) but slower to send.
+
+Returns the y coordinate just BELOW the last line drawn, so you can
+stack text:
+    y = d.text("Title", size=24)
+    d.text("subtitle", size=12, y=y)
+
+#### `print(*args, sep=' ', end='\n', size=None, color=None)`
+
+Write to the display the way print() writes to the REPL.
+
+    d.print("Hello World")
+    d.print("Temp:", 22.5, "C")          # several values, joined by sep
+    d.print("Big", size=24, color=YELLOW)
+    d.print("loading", end="")           # stay on this line...
+    d.print(" done")                     # ...and continue it
+
+Each call starts below the previous one; long lines wrap; when the
+screen is full everything moves up one line (redrawn in place, no
+blank-out flash). d.clear() starts again from the top. Defaults come
+from d.print_size (16), d.print_color (white) and d.print_x (0).
+At 16 px that is 10 columns x 8 lines on the 80x160 panel. Set
+d.print_native = True for the module's own (square, faster) font.
+Returns the y just below the last line.
+
+For a value that changes often (a clock, a sensor) use a region —
+d.set() redraws only that box instead of the whole terminal. But keep
+the two apart: when print() scrolls it repaints full-width bands from
+the top down, so a region inside the terminal's area gets wiped.
+Put regions where the terminal never reaches, or use one or the other.
+
+#### `region(name, x, y, w, h, size=16, color=WHITE, bg='auto', align='left')`
+
+Define (or redefine) a named rectangle on the screen. Nothing is drawn
+until d.set(name, ...) — which then wipes exactly this box and draws
+the new content into it, so a live value updates without flicker and
+without you tracking coordinates.
+
+    d.region("clock", 0, 0, 80, 16, size=16, align="center")
+    d.region("net", 62, 140, 18, 18)
+    d.set("clock", text="12:34")
+    d.set("net", icon="wifi")
+
+size / color / align are the defaults d.set() uses for this box; bg is
+the colour the box is wiped to ("auto" = the last clear() colour).
+align is "left", "center" or "right".
+
+The panel is 80 px wide: with the module's own font a character is
+`size` px wide, so 5 characters fit at size 16 (like "12:34" above) and
+only 2 at size 32.
+
+#### `regions()`
+
+Names of the regions defined so far.
+
+#### `set(name, text=None, icon=None, image=None, size=None, color=None, align=None, bg=None)`
+
+Replace what a region shows. Give ONE of text / icon / image, or none
+to just wipe the box. size / color / align override the region's
+defaults for this update only.
+
+    d.set("temp", text="22.5")
+    d.set("temp", text="--", color=GREY)
+    d.set("net", icon="wifi")            # scaled to the box's `size`
+    d.set("art", image="/pics/cat.bmp")  # clipped to the box
+    d.set("temp")                        # wipe
+
+### class `DisplayInfo`
+
+Result of NoknokDisplay.info() — what the module says about itself.
+
+Attributes:
+    width, height (int)  — panel size in pixels
+    depth_code    (int)  — colour format code (0x10 = RGB565)
+    depth         (str)  — human-readable colour format
+    n_fonts       (int)  — built-in fonts the module can render itself
+    n_icons       (int)  — built-in icons
+
+### class `Bitmap`
+
+A 1-bit-per-pixel image: `width` x `height` pixels, rows packed MSB-first
+and padded to whole bytes (exactly the layout the display module streams).
+
+    bm = Bitmap.from_rows(["#..#", ".##.", ".##.", "#..#"])
+    bm.get(1, 1)          -> True
+    bm.scaled(8, 8)       -> a new 8x8 Bitmap (nearest-neighbour)
+    bm.flipped()          -> upside down;  bm.rotated() -> 90° clockwise
+
+Constants: `MAX_BMP_BYTES = 65536`
+
+#### `from_rows(rows, on='#')`
+
+Build from a list of strings, one per row; every `on` character is a
+lit pixel, anything else is dark. Short rows are padded with dark.
+
+#### `from_bmp(source, invert=False)`
+
+Load a 1-bit (monochrome) Windows .bmp. Save one from any paint
+program with "Monochrome bitmap" / "1-bit" as the colour mode.
+`source` is a path, or an already-open binary file / io.BytesIO (so a
+picture can also be embedded in your script as bytes).
+
+The BRIGHTER of the file's two colours becomes the lit pixels — so draw
+the picture in white on black (or black on white, it's detected) and
+it shows up in whatever `color` you draw it with. `invert=True` swaps.
+Only uncompressed 1-bit files up to MAX_BMP_BYTES of pixels are
+accepted; anything else raises ValueError telling you why.
+
+#### `get(x, y)`
+
+True if pixel (x, y) is lit. Off-image = False.
+
+#### `set(x, y, on=True)`
+
+Light (or clear) pixel (x, y). Off-image is ignored.
+
+#### `scaled(width, height)`
+
+A new Bitmap resized to width x height (nearest-neighbour, so pixel
+art stays crisp). Same size -> returns self.
+
+#### `cropped(width, height)`
+
+The top-left width x height corner as a new Bitmap.
+
+#### `flipped()`
+
+A new Bitmap mirrored top-to-bottom.
+
+#### `rotated()`
+
+A new Bitmap turned 90° clockwise (width and height swap).
+
+#### `rows(on='#', off='.')`
+
+The image as a list of strings — handy for printing to the REPL.
+
+## noknok LEDs (8x, USB) - `c.leds`
+
+### class `NoknokLEDs`
+
+Driver for the noknok LEDs module (8x WS2812b RGB) over USB.
+
+The module is a USB CDC device; the Pico drives it as a USB host via
+CircuitPython's usb.core (raw bulk writes to the data endpoint). The API
+mirrors the I2C module drivers so it feels the same to use.
+
+    leds.set_all(255, 0, 0)            # all red
+    leds.set_pixel(3, 0, 255, 0)       # LED 3 green
+    leds.set_brightness(128)           # half brightness
+    leds.set_led(0xFF, 255, 0, 0, brightness=128, duration_ms=1000)  # all red 1 s
+    leds.play_preset(leds.PRESET_RAINBOW, speed=40)                  # rainbow
+    leds.off()
+
+Normally you don't construct these directly - the Conductor's enumerate_usb()
+discovers them. For a quick one-off, NoknokLEDs.find() grabs the first one.
+
+Constants: `LED_COUNT = 8`, `MODULE_TYPE = 4`, `PID = 20046`, `ROLE_SELECT = 'output'`, `PRESET_RAINBOW = 1`, `PRESET_BREATHE = 2`, `PRESET_CHASE = 3`, `PRESET_WIPE = 4`, `PRESET_TWINKLE = 5`, `PRESET_SUNDOWN = 6`
+
+#### `off()`
+
+Turn all LEDs off.
+
+#### `set_all(r, g, b)`
+
+Set all 8 LEDs to one colour. R, G, B each 0-255.
+
+#### `set_pixel(index, r, g, b)`
+
+Set a single LED (0-7) to a colour.
+
+#### `set_brightness(brightness)`
+
+Global brightness 0-255, applied on top of the per-LED colours.
+
+#### `fill(hex_color)`
+
+Set all LEDs to a 24-bit hex colour, e.g. fill(0xFF8800).
+
+#### `set_all_pixels(pixels)`
+
+Set all 8 LEDs at once. `pixels` is an iterable of up to 8 (r, g, b)
+tuples; any missing LEDs are turned off.
+
+#### `show()`
+
+Explicit show (setters already auto-show; here for completeness).
+
+#### `set_led(index, r, g, b, brightness=255, duration_ms=0)`
+
+Full control of one LED (or all) in a single command (firmware v1.6+):
+colour, brightness and an optional auto-off duration.
+
+    index       : 0-7 for one LED, or 0xFF / "all" for all 8
+    r, g, b     : colour 0-255
+    brightness  : global brightness 0-255
+    duration_ms : 0 = hold indefinitely; otherwise the LED(s) turn off
+                  automatically after this many milliseconds (max 65535)
+
+The module runs the timing itself (non-blocking), so this is fire-and-forget.
+
+#### `play_preset(preset, speed=0, r=0, g=0, b=0)`
+
+Run one of the built-in animations on the module, fire-and-forget: the
+module animates on its own until the next command.
+
+    preset : 1-6 (PRESET_RAINBOW/BREATHE/CHASE/WIPE/TWINKLE/SUNDOWN)
+    speed  : ms per animation step (0 = module default ~40 ms)
+             ** EXCEPT for PRESET_SUNDOWN (6, firmware v1.8.1+), where
+             `speed` instead means MINUTES for the total fade duration
+             (0 = default 30 min) - a single ms/step byte can't encode
+             a useful multi-minute duration, so this preset repurposes
+             the field. See module-usb-led/firmware/readme.md. **
+    r,g,b  : base colour (ignored by the rainbow preset)
+
+PRESET_SUNDOWN is also the only ONE-SHOT preset: it fades from full
+brightness to off (quadratic ease-out - fast dim at the start, slow
+crawl to zero at the end) over `speed` minutes and then stops itself
+with the LEDs off, instead of looping forever like the other presets.
+Typical use: leds.play_preset(leds.PRESET_SUNDOWN, speed=30, b=255)
+for a 30-minute blue wind-down light.
+
+Any other LED command (set_all, set_led, off, ...) stops the animation.
+
+#### `present  (property)`
+
+False while the module is unplugged (between 'gone' and 'back').
+
+## noknok LEDs 16x (USB) - `c.leds16`
+
+### class `NoknokLEDs16`
+
+Driver for the noknok LEDs 16x module (16x SK6812 RGBW) over USB.
+
+Same API as NoknokLEDs (8x), so code written for the 8x ring runs here too,
+plus a white channel and a status read:
+
+    leds.set_all(255, 120, 0)              # all amber (white off)
+    leds.set_all(0, 0, 0, w=255)           # neutral white from the white die
+    leds.set_pixel(12, 0, 0, 255, w=40)    # inner LED 12: blue + a bit of white
+    leds.set_all_pixels([(255, 0, 0, 0)] * 12 + [(0, 0, 0, 255)] * 4)
+    leds.play_preset(leds.PRESET_SUNDOWN, speed=30, w=255)   # 30-min white fade
+    leds.temperature()                     # -> 42.6  (chip temperature, deg C)
+    leds.status()                          # -> dict, see status()
+
+LED layout: 0-11 = outer ring clockwise, 12-15 = the 4 inner LEDs
+anti-clockwise (looking at the LED side). Every colour call takes an
+optional w= (white die, 0-255); leave it out and the call behaves exactly
+like the 8x (white off). Needs firmware 2.2.0+ (the 0x06 type byte).
+Protocol: module-usb-led-16x/firmware/readme.md.
+
+Constants: `LED_COUNT = 16`, `MODULE_TYPE = 6`
+
+#### `set_all(r, g, b, w=0)`
+
+Set all 16 LEDs to one colour. R, G, B, W each 0-255.
+
+#### `set_pixel(index, r, g, b, w=0)`
+
+Set a single LED (0-15) to a colour.
+
+#### `fill(hex_color, w=0)`
+
+Set all LEDs to a 24-bit hex colour (+ optional white), e.g. fill(0xFF8800).
+
+#### `white(level=255)`
+
+All LEDs pure white from the white die only (0-255). Cooler and more
+efficient than mixing R+G+B.
+
+#### `set_all_pixels(pixels)`
+
+Set all 16 LEDs at once. `pixels` is an iterable of up to 16 tuples,
+either (r, g, b) or (r, g, b, w); missing LEDs are turned off.
+
+#### `set_led(index, r, g, b, brightness=255, duration_ms=0, w=0)`
+
+Like NoknokLEDs.set_led() (index 0-15 or 0xFF/"all"), plus white.
+
+#### `play_preset(preset, speed=0, r=0, g=0, b=0, w=0)`
+
+Like NoknokLEDs.play_preset() (same presets, same SUNDOWN minutes
+rule), plus a white base colour - e.g. sundown in warm white.
+
+#### `status()`
+
+Read the module's power/temperature status (GET_STATUS 0x30). Returns a
+dict, or None if the module didn't answer:
+
+    temp_c        chip (die) temperature, deg C (NOT housing/air)
+    vbus_mv       USB supply voltage, mV
+    cc1_mv/cc2_mv USB-C CC pin voltages (tell the source's current limit)
+    budget_ma     LED current budget (0 = LED power cut)
+    led_ma        estimated LED current of what is shown now
+    led_power     LED rail on
+    thermal_cut   LED power cut because the chip is too hot
+    vbus_cut      LED power cut because VBUS sagged too low
+    factory_cal   temperature uses the factory calibration word
+    thermal_pct   thermal dimming factor (100 = not dimmed)
+    vbus_pct      VBUS dimming factor (100 = not dimmed)
+    limited       True when heat is limiting the LEDs (cut or < 100 %)
+    layout        reply layout version (1)
+
+Cheap (one USB round trip): fine every few seconds, not every frame.
+
+#### `temperature()`
+
+Chip temperature in deg C (one decimal), or None if no answer.
+
+## noknok PicoHub (the board the brain sits on) - `c.picohub`
+
+### class `NoknokPicoHub`
+
+Driver for the noknok PicoHub's power manager (CH32X035, module type 0x07).
+The protocol (command map) is specified in module-I2C-picohub-MOD-0011
+firmware/readme.md, "I2C interface"; design: ADR-004. The board decides
+everything inside itself (charger contract, input voltage, protection); the
+brain reads telemetry and steers, and the board refuses what a safety rule
+forbids.
+
+Normally obtained via the Conductor (None on a brain without a PicoHub):
+    c = Conductor(); c.enumerate()
+    hub = c.picohub
+    if hub:
+        s = hub.status()
+        print(s["contract_v"], "V", s["vin"], "V in", s["temp_c"], "C")
+
+Reading (CRC-checked, one retry, then PicoHubError):
+    hub.status()          -> dict, see status()
+    hub.source_caps()     -> [(volts, amps), ...] the charger offers
+    hub.firmware_version  -> "0.2.0" (read at enumeration)
+
+Steering (each returns the board's result code, see RESULT_TEXT):
+    hub.set_rail("bus_b" | "usb" | "mezz", True | False | "auto")
+    hub.cycle_rail("bus_a" | "bus_b" | "usb" | "mezz", ms=250)
+    hub.set_min_input_voltage(12 | 15 | 20 | None)  # for a mezzanine that needs it (12: fw 0.4.0+)
+    hub.set_fixed_input_voltage(9 | 12 | 15 | 20 | None)  # hold exactly that level (fw 0.4.0+)
+    hub.reset_pico(ms=100)                      # reboots THIS brain
+    hub.clear_faults()
+
+It never polls by itself: every call is one I2C exchange on demand.
+
+Constants: `MODULE_TYPE = 7`
+
+#### `status()`
+
+One GET_STATUS. Returns a dict:
+  pd_state   "none" (Type-C current only) | "negotiating" | "contract" | "failed"
+  contract_v, contract_a   the charger contract (capped at 3 A)
+  vin, iin, v5v            input V / A, 5 V rail V
+  temp_c                   board temperature next to the buck
+  rails    {bus_a, bus_b, usb, mezz, buck: on?}
+  inputs   {usb_device, mezz_present, mezz_fault, min_set, min_suspended,
+           fixed_set (fw 0.4.0+: a fixed input level is held)}
+  faults   [names] latched until clear_faults(): input_overcurrent, heat_shed,
+           heat_critical, mezz_fault, rail_5v_low, pd_failed, temp_sensor
+  warnings [names] live notices: limited_power (5 V-only charger, not an
+           error), weak_charger, hot, usb_held_by_mezz, usb_held_for_power,
+           min_not_met, fixed_not_offered (fw 0.4.0+)
+  reset_cause  why the power manager last restarted
+Raises PicoHubError (no answer / bad CRC twice).
+
+#### `source_caps()`
+
+What the charger offers (fixed PDOs): [(volts, amps), ...]. Empty
+for a charger without USB-PD. Raises PicoHubError.
+
+#### `set_rail(rail, want)`
+
+Switch a rail: rail "bus_b", "usb" (host port J2 VBUS) or "mezz"
+(MEZZ_EN); want True/"on", False/"off" or "auto". The wish survives a
+Pico reboot; the board still applies its interlocks (e.g. "usb" on with
+no device plugged in answers INTERLOCK). Bus A cannot be switched off,
+only cycled. Returns the result code.
+
+#### `cycle_rail(rail, ms=250)`
+
+Power-cycle a rail for `ms` (bus_a 50-2000 ms, others 50-5000 ms),
+then back to its wish. Starts 20 ms after the call. Modules on a cycled
+bus lose power and enumerate again (call c.enumerate() ~3 s later); the
+PicoHub itself keeps its address. Returns the result code.
+
+#### `reset_pico(ms=100)`
+
+Hold the Pico in reset for `ms` (10-1000), 50 ms after the call: this
+brain reboots. Modules keep power and their addresses. Returns the
+result code (if the reboot did not happen first).
+
+#### `set_min_input_voltage(volts=None)`
+
+Ask for at least 12, 15 or 20 V input (a mezzanine that needs it; 12 needs
+power-manager firmware 0.4.0+), or None/0 for no minimum. The board otherwise
+picks the voltage by demand. Survives a Pico reboot. NO_POWER = the charger does
+not offer exactly that level (the board takes the highest level below it).
+INVALID = a value the board does not know (older firmware: 12). Returns the result code.
+
+#### `set_fixed_input_voltage(volts=None)`
+
+Hold the charger contract at EXACTLY 9, 12, 15 or 20 V (None/0 = off, demand
+control again). Demand and the minimum are ignored while it is set. Power-manager
+firmware 0.4.0+; an older one answers UNKNOWN (0xFF) and nothing changes - this
+call never raises for that. NO_POWER = the charger does not offer that level: the
+board stays on its demand level (never a substitute voltage) and status()["warnings"]
+has "fixed_not_offered". status()["inputs"]["fixed_set"] says a level is held.
+Returns the result code.
+
+#### `clear_faults()`
+
+Clear the latched faults (and a 3-sheds suspension). Returns the result code.
+
+### class `PicoHubError`
+
+The PicoHub's power manager did not answer, or its reply failed the CRC
+twice. A product that uses c.picohub catches this (the board itself keeps
+running safely without the brain: it decides everything inside the board).
+
+## Public data feeds (`import noknok_feeds`)
+
+noknok_feeds - public data for products (departures, weather, power price). Exploration draft, 20 Nov 2026.
+
+WHY A LIBRARY: a product must not do network I/O itself (poc validator: socketpool / ssl /
+adafruit_requests are errors), and a reviewed library is the safe place for it: the providers below
+are a fixed, reviewed list, they fetch only what is needed (the APIs' own field filters keep the
+answers small: stationboard 25 KB -> 2.5 KB), cap the size, never raise into the product, and
+keep the last good data when the network is down.
+
+    from noknok import Conductor
+    import noknok_feeds as nf
+
+    c = Conductor()
+    c.enumerate()
+    feeds = nf.attach(c)                                   # nothing is fetched yet
+    feeds.add("deps", nf.departures, every=30, station="Zuerich, Bellevue")
+    while True:
+        if feeds.poll():                                   # fetches AT MOST ONE due feed (blocks <= ~8 s)
+            redraw(feeds.get("deps"))                      # last good data, None until the first success
+        c.sleep(0.05)
+
+Rules kept: no file writes (ADR-003), no secrets (all sources are keyless), one HTTPS request at a time,
+response size capped (MAX_BYTES), a failed fetch keeps the old data and backs off, `poll()` never raises.
+The blocking fetch means the app channel waits: the first connect to a server took 4-13 s on a real Pico 2 W; a request is
+refused with FeedError("low memory") below MIN_FREE heap. Every HTTPS server costs 33-70 KB of heap and stays open: use at most TWO
+servers per product and keep `every` >= 20 s (details: exploration repo data-sources/FEEDS-DESIGN.md).
+
+Sources and terms (check before launch): see exploration repo data-sources/README.md. Every provider result
+carries `src`, the attribution line the product must show (app info row or display).
+
+### `attach(c=None)`
+
+The feed manager for this product. `c` is the Conductor (unused today, kept for symmetry with tp.attach).
+
+### `departures(station, limit=15)`
+
+Next departures of a stop (Swiss public transport). Returns
+{"stop": resolved name, "rows": [{"cat", "line", "to", "ts", "delay", "pl"}], "src"}; `ts` is the
+scheduled departure (UTC epoch), `delay` minutes. Sorted by scheduled time.
+
+### `weather(place, hours=12)`
+
+Current weather and the next `hours` hours for a place name. Returns
+{"place", "temp", "code", "wind", "rain", "off", "h": [{"t", "p", "c"}], "src"}
+(temp C, wind km/h, rain mm, `off` = local UTC offset seconds, hourly t = temp, p = rain probability %,
+c = WMO weather code).
+
+### `power_price(zone='CH', std_hours=1)`
+
+Day-ahead wholesale electricity price (Energy-Charts) as hourly averages. Returns
+{"zone", "h0": UTC epoch of the first hour, "p": [ct/kWh per hour], "cur": ct/kWh now, "src"}.
+This is the exchange price (EUR/MWh / 10), NOT a consumer tariff.
+
+### `clock_ok()`
+
+True once the RTC has been set (NTP at boot). Before that time.time() is near 2000.
+
+### `local_hm(epoch, std_hours=1)`
+
+(hour, minute) of a UTC epoch in local time.
+
+### class `Feeds`
+
+#### `add(name, provider, every=60, **params)`
+
+#### `update(name, **params)`
+
+Change the parameters (e.g. the stop the user typed): fetch again at the next poll().
+
+#### `refresh(name)`
+
+#### `get(name)`
+
+#### `error(name)`
+
+#### `age(name)`
+
+#### `poll()`
+
+Fetch ONE due feed (round robin). Returns its name if it got new data, else None. Never raises.
+
+### class `FeedError`
+
+## Third-party Qwiic / Stemma QT boards (`import noknok_thirdparty`)
+
+noknok_thirdparty - third-party Qwiic / Stemma QT boards on a noknok brain (core).
+DEV-248 (from the RDM-13 exploration). Needs noknok.py 1.30+ (DEV-245: the Conductor clears a
+stuck bus before it opens it). Plug boards in with the brain off: hot-plug is not supported.
+
+    from noknok import Conductor
+    import noknok_thirdparty as tp
+
+    c = Conductor()
+    c.enumerate()            # 1. noknok modules (DEV-119 skips occupied addresses)
+    tp.attach(c)             # 2. identify the leftover fixed-address boards
+
+    c.veml7700[0].lux        # per-type lists, like c.buzzer
+    for m in c.thirdparty:   # or all of them, with a generic read()
+        print(m.TYPE, m.read())
+
+Since 0.2.0 the library is SPLIT: this core holds the registry, attach() and the pull-up
+budget; every driver lives in its own file noknok_tp_<type>.(m)py and is imported
+only when a chip answers at one of its addresses. A driver that matches nothing is
+unloaded again, so a product pays for the core plus the drivers of the boards it has.
+
+Boards without any ID (e.g. the Soldered PIR) are never probed; attach() lists them as
+unknown with `candidates`, and the app / product names them:
+    tp.assign(c, "soldered_pir", "A", 0x30)            # or attach(c, assign={("A", 0x30): "soldered_pir"})
+
+Identification confidence: "id" (ID register matched), "fingerprint" (read-only or
+power-on register values matched), "family" (chip family only, e.g. SSD1306 size unknown),
+"user" (named by the user, not probed).
+
+Rules kept: no bit-banging (uses the Conductor's busio buses), no FS writes,
+reads return None on an I2C hiccup or a bus that is gone (same contract as noknok modules),
+and nothing here raises into the product loop.
+
+### `attach(c, log=print, assign_map=None)`
+
+Identify fixed-address boards on every bus the Conductor has up. Call after
+c.enumerate() / c.enumerate_all(). Safe to call again (rebuilds the lists).
+Boards must be present at boot (plug them in with the brain off); hot-plug is not supported.
+assign_map: {(bus, address): type} for boards without an ID. Default: what the user saved
+through the app (Store key "thirdparty", see remember()).
+Also sets c.thirdparty_rows: compact rows for the app's status reply (cached here so a
+status poll never imports a helper).
+Adds c.thirdparty, c.unknown_devices and c.<type> lists (maybe empty).
+
+### `assign(c, type_name, bus_name, address, log=print)`
+
+Attach a board the brain cannot identify by itself (the app / user names it).
+Returns the driver object, or None if nothing answers there.
+
+### `pullup_warnings(c)`
+
+Human-readable pull-up warnings for the app / log. Empty list = fine.
+
+### class `ThirdPartyModule`
+
+One third-party I2C chip at a fixed address. Subclass per chip.
+
+Constants: `TYPE = 'thirdparty'`, `NAME = '?'`, `VENDOR = '?'`, `CONFIDENCE = 'address'`, `AUTO = True`, `PULLUP_REMOVABLE = False`, `PULLUP_HOWTO = ''`, `VERIFY_S = 1.0`
+
+#### `read()`
+
+Generic read: {capability: value} or None on an I2C error.
+
+### class `UnknownDevice`
+
+Something answers at a fixed address but no driver claims it. Tolerated: it
+answered at boot, so the Conductor never gives its address to a module (DEV-119); the app shows it, and `candidates` lists the registered
+types the user could assign (boards without an ID, like the Soldered PIR).
+
+Constants: `TYPE = 'unknown'`
+
+#### `read()`
+
+### `ADS1115` (noknok_tp_ads1115.py)
+
+#### class `ADS1115`
+
+4-channel 16-bit ADC (TI ADS1115; Adafruit 1085 and generic copies). No ID register.
+Fingerprint = power-on defaults of the threshold registers (Lo 0x8000, Hi 0x7FFF) plus
+comparator disabled (config low bits 11); this driver never changes them. TMP102 at the
+same addresses reads Lo 0x4B00 / Hi 0x5000, so the two never cross-match.
+Single-shot, ±4.096 V range (125 uV/LSB), 860 SPS. Non-blocking: every read() collects
+the finished conversion and starts the next channel, so all 4 refresh every 4 reads.
+
+Constants: `CONFIDENCE = 'fingerprint'`, `PULLUP_OHMS = 10000`, `CONF_LO = 227`
+
+##### `read()`
+
+##### `voltage(ch)`
+
+### `LSM6DSOX` (noknok_tp_lsm6dsox.py)
+
+#### class `LSM6DSOX`
+
+Accelerometer + gyroscope. WHO_AM_I 0x0F = 0x6C (shared by LSM6DSO / DSO32,
+which use the same registers). Setup: 104 Hz, ±2 g, 250 dps, BDU on.
+
+Constants: `CONFIDENCE = 'id'`, `PULLUP_OHMS = 5000`, `GYRO_LSB = 0.00875`, `SETTLE_S = 0.1`
+
+##### `read()`
+
+##### `acceleration  (property)`
+
+##### `gyro  (property)`
+
+### `MSA311` (noknok_tp_msa311.py)
+
+#### class `MSA311`
+
+Accelerometer, 12-bit, ±2 g (1024 counts/g), 125 Hz. PART_ID 0x01 = 0x13
+(bench 17 Nov 2026, generic board). The chip starts in SUSPEND (0x11 = 0xDE) and
+goes back there after a power loss: verify() catches it, setup() wakes it.
+
+Constants: `CONFIDENCE = 'id'`, `PULLUP_OHMS = 5000`, `ODR = 7`, `SETTLE_S = 0.05`
+
+##### `read()`
+
+##### `acceleration  (property)`
+
+### `SolderedPIR` (noknok_tp_soldered_pir.py)
+
+#### class `SolderedPIR`
+
+Protocol (Soldered MicroPython library, checked 17 Nov 2026): a plain 1-byte read
+= motion state (0/1); a 4-byte little-endian write = hold time in seconds (how long
+the output stays on after motion; default 2 s). No pull-ups on the board (its only
+resistor drives the LED, schematic V1.1.0). Address 0x30, switchable to 0x30-0x37.
+
+Constants: `CONFIDENCE = 'user'`, `AUTO = False`
+
+##### `set_hold(seconds)`
+
+How long `motion` stays True after movement (whole seconds).
+
+##### `motion  (property)`
+
+##### `read()`
+
+### `SSD1306` (noknok_tp_ssd1306.py)
+
+#### class `SSD1306`
+
+Identification is weak: SSD1306 has no ID register, only a status byte (read
+0x42 = display off on the bench). identify() accepts a 0x3C/0x3D chip whose status
+byte has bit 7 (busy) clear. CONFIDENCE 'family': SSD1306-type, size unknown.
+
+Constants: `CONFIDENCE = 'family'`, `PULLUP_OHMS = 5000`
+
+##### `set_size(height)`
+
+32 or 64 rows. Re-initialises the panel and clears the buffer.
+
+##### `power(on)`
+
+##### `fill(on=0)`
+
+##### `pixel(x, y, on=1)`
+
+##### `text(s, x=0, y=0, on=1)`
+
+8x16 text at pixel (x, y); y a multiple of 8 is fastest (whole bytes).
+
+##### `show(max_pages=None)`
+
+Send changed pages. Returns the number of pages still waiting (0 = done),
+or None if the display is not reachable.
+
+##### `read()`
+
+Generic read for the app status: the display is an output, so just 'on'.
+
+### `TMP102` (noknok_tp_tmp102.py)
+
+#### class `TMP102`
+
+Temperature, 0.0625 °C/LSB, ±0.5 °C. No ID register: identify() checks the
+read-only bits R1:R0 = 11 in the config register (and the 4 always-zero bits),
+which rejects ADS1115 / TMP117 / most other 0x48 chips. Confidence 'fingerprint'.
+
+Constants: `CONFIDENCE = 'fingerprint'`, `PULLUP_OHMS = 2200`, `PULLUP_REMOVABLE = True`, `PULLUP_HOWTO = "cut the I2C pull-up jumper (marked 'I2C') on the back of the board"`
+
+##### `temperature  (property)`
+
+##### `read()`
+
+### `VEML7700` (noknok_tp_veml7700.py)
+
+#### class `VEML7700`
+
+Ambient light, 0.0042 lx resolution at best. Registers are 16-bit little endian.
+ID register 0x07: low byte 0x81 (verified on the bench 16 Nov 2026: 0x81 0xC4).
+
+Constants: `CONFIDENCE = 'id'`, `PULLUP_OHMS = 2350`
+
+##### `lux  (property)`
+
+Lux, or None (no reading yet / I2C error). While a new range settles it may
+repeat the last real value for up to 2 x the integration time.
+
+##### `white  (property)`
+
+##### `read()`
+
+
+==============================================================================
+FILE: product-manifest.schema.json
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json
+==============================================================================
+
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
+  "title": "noknok Product Manifest",
+  "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "name", "version", "author", "setup_pattern",
+    "description", "modules_required", "module_firmware", "files"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-v[0-9]+$",
+      "description": "Unique product id, kebab-case, ending in -v<major>. Must match the id used in catalog.json. Example: 'whack-a-mole-v1'."
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-facing product name shown in the app. Example: 'Whack-a-Mole'."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version of the product (manifest + script together)."
+    },
+    "author": {
+      "type": "string",
+      "description": "Publisher. 'buildwithnoknok' for first-party products; a maker handle for community products."
+    },
+    "brain_type": {
+      "type": "string",
+      "enum": ["pico_w", "pico"],
+      "description": "DEPRECATED (DEV-268), optional, ignored by the app and the brain. A product runs on any brain that has its `requires` capabilities; old manifests may keep this field."
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["usb_host", "i2c_b", "ble"] },
+      "description": "Brain capabilities the product needs beyond I2C (DEV-268): 'usb_host' = a USB host port for USB modules, 'i2c_b' = a second I2C bus, 'ble' = Bluetooth. Absent = derived: 'usb_host' when modules_required has a usb_* module type, else nothing. The brain reports what it has in `hello.capabilities`; the app and the brain refuse a product whose requirements the brain lacks. validate_product.py rejects a list that omits 'usb_host' while a usb_* module is required."
+    },
+    "needs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["internet"] },
+      "description": "What the customer's home must provide that is not a module (DEV-281). 'internet' = the product reads public data over the home Wi-Fi (it imports noknok_feeds): the app tells the customer 'needs your home Wi-Fi' and the brain works offline-safe without it. Unlike `requires` this is information for people and the app, the brain never refuses a product because of it. validate_product.py requires 'internet' when the script imports noknok_feeds."
+    },
+    "price": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Price in the app's currency. 0.0 for free products."
+    },
+    "setup_pattern": {
+      "type": "string",
+      "enum": [
+        "Setup 1 (I2C only)",
+        "Setup 2 (USB-C only)",
+        "Setup 2b (USB-C + I2C)",
+        "Setup 3 (USB-C + I2C)"
+      ],
+      "description": "Controlled vocabulary describing the bus topology. Pick by which buses the product's modules use. I2C-only products use 'Setup 1'."
+    },
+    "description": {
+      "type": "string",
+      "description": "One-paragraph plain-language pitch shown in the app store listing."
+    },
+    "modules_required": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The modules a customer must own to run this product. The app checks these against what enumerates on the brain.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "count"],
+        "properties": {
+          "type": { "type": "string", "description": "A noknok module type (definitions.moduleType) or, with \"thirdparty\": true, a third-party board type from thirdparty-boards.json (definitions.thirdPartyType)." },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many of this module type are needed. Identical modules are fine — enumeration gives each a unique address (scales to ~20 total)."
+          },
+          "thirdparty": {
+            "type": "boolean",
+            "description": "true = a third-party Qwiic / Stemma QT board, not a noknok module: `type` is then one of thirdparty-boards.json (DEV-251) and the brain needs the noknok_thirdparty library. Omit for noknok modules."
+          }
+        },
+        "if": { "required": ["thirdparty"], "properties": { "thirdparty": { "const": true } } },
+        "then": { "properties": { "type": { "$ref": "#/definitions/thirdPartyType" } } },
+        "else": { "properties": { "type": { "$ref": "#/definitions/moduleType" } } }
+      }
+    },
+    "module_firmware": {
+      "type": "object",
+      "description": "For each module type used, the MINIMUM firmware version this product needs. Keys must be module type strings that also appear in modules_required. A manifest does NOT name a version to install or a .bin URL: firmware is backwards compatible, so the brain installs whatever the module's own firmware index declares as current (see firmware-index.md) and this floor only guards against a module too old to run the product. Keeping the version and the binary in the same repo is what stops the two drifting apart.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["min"],
+        "properties": {
+          "min": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+            "description": "Oldest firmware version this product works against, e.g. '2.1.0'. Provisioning refuses to install if the module's current published firmware is older than this. Raise it only when the product starts relying on a newer firmware feature."
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Files the app installs onto the brain's CIRCUITPY drive. At minimum a product.py.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dest", "url", "version", "required"],
+        "properties": {
+          "dest": { "type": "string", "description": "Destination filename on CIRCUITPY, e.g. 'product.py'." },
+          "url": { "type": "string", "format": "uri", "description": "Raw URL to the source file (usually in poc/scripts/)." },
+          "version": { "type": "string", "description": "Version of this file." },
+          "required": { "type": "boolean", "description": "If true, provisioning fails when the file can't be fetched." }
+        }
+      }
+    },
+    "3d_files": {
+      "type": "array",
+      "description": "Optional 3D-printable housing files (STL/3MF) shipped with the product, one entry per printed PART (DEV-280). Empty if the product has no housing yet.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["part", "file"],
+        "properties": {
+          "part": { "type": "string", "minLength": 1, "maxLength": 60, "description": "What the part is, in plain words: 'Shell', 'Base', 'Puck body'." },
+          "file": { "type": "string", "minLength": 1, "description": "Raw https URL of the STL / 3MF file (usually in Ecosystem mechanical/products/), or a path relative to the repo root." },
+          "qty": { "type": "integer", "minimum": 1, "default": 1, "description": "How many to print (4 pucks = qty 4). Missing = 1." },
+          "orientation": { "type": "string", "maxLength": 120, "description": "How to place it on the bed, e.g. 'face down', 'on its back, no supports'." },
+          "notes": { "type": "string", "maxLength": 300, "description": "Print hints: material, layer height, supports, post-processing." }
+        }
+      }
+    },
+    "assembly_guide": {
+      "type": "array",
+      "description": "Ordered plain-language assembly steps shown in the app.",
+      "items": { "type": "string" }
+    },
+    "source": {
+      "type": "string",
+      "enum": ["noknok", "community"],
+      "default": "noknok",
+      "description": "Who publishes the product (ADR-010). 'community' = a maker product; the app shows a small 'Community' label. Missing = 'noknok'."
+    },
+    "maker": {
+      "type": "object",
+      "description": "Optional maker credit, shown on the product page as 'Made by <name>'. Leave out for no credit.",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Name as the maker wants it shown." },
+        "url": { "type": "string", "format": "uri", "pattern": "^https://", "description": "Optional https link (maker's site or profile); the app opens it in the browser. Non-https links are ignored." }
+      }
+    },
+    "image": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://raw\\.githubusercontent\\.com/buildwithnoknok/poc/main/images/[a-z0-9-]+\\.webp$",
+      "description": "Optional product picture shown in the app (catalog, product page, setup). Raw URL of images/<product-id>.webp in the public poc repo: WebP, 640 x 640 px, transparent background, subject centred with ~8% margin, at most 60 KB, a real photo, CC BY-SA 4.0. Missing = the app shows a placeholder. To replace a picture use a new file name (<id>-v2.webp) and update this field (the raw host caches ~5 min)."
+    },
+    "controls": {
+      "type": "array",
+      "description": "Optional user manual: what each physical control does, one row per gesture, in the order the customer should learn them. The app shows it on the device page ('How to use'). Keep rows short — a table, not prose.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["control", "action"],
+        "properties": {
+          "control": { "type": "string", "description": "The gesture, e.g. 'Button short press', 'Knob turn', 'Hold button while plugging in'." },
+          "action":  { "type": "string", "description": "What happens, e.g. 'Next brightness level (off -> 1 -> ... -> 5 -> off)'." }
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "description": "Role assignments the app should collect during setup, binding a stable name to a specific physical module by UID. LEAVE EMPTY for products that treat modules of a type symmetrically (access them via the c.<type> list instead). See roles.md.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "module_type", "prompt"],
+        "properties": {
+          "id": { "type": "string", "description": "Role name used in product.py as c.role[\"<id>\"]." },
+          "module_type": { "$ref": "#/definitions/moduleType" },
+          "prompt": { "type": "string", "description": "Instruction shown to the customer to select this module (press it / turn it — input modules; a cue-and-confirm beep — output modules)." }
+        }
+      }
+    },
+    "config_schema": {
+      "type": "array",
+      "description": "Customer-configurable settings, v2 (DEV-34). The manifest carries the SCHEMA, the device carries the VALUES: the app renders a settings page from this list and reads/writes values over the device protocol (settings.get/set), product.py reads them through c.settings.get(id). Every entry except type info needs a default; the app sends all defaults as config_defaults at provisioning. Type info is a read-only live value supplied by product.py (c.settings.info).",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Key used by c.settings.get(id) (or c.settings.info(id, fn) for type info). Lowercase snake_case." },
+          "type": { "type": "string", "enum": ["toggle", "slider", "color", "select", "text", "time", "info"], "description": "info = read-only live value shown on the page (e.g. a module temperature); product.py supplies it with c.settings.info(id, fn). No default, never stored, the app cannot change it." },
+          "label": { "type": "string" },
+          "default": { "description": "Required for every type except info. Value type must match `type`: toggle=boolean, slider=number, color='#RRGGBB', select=one of options[].value, text=string, time='HH:MM'." },
+          "group": { "type": "string", "description": "Optional section heading for the app page." },
+          "help": { "type": "string", "description": "Optional one-line hint under the control." },
+          "min": { "type": "number", "description": "slider" },
+          "max": { "type": "number", "description": "slider" },
+          "step": { "type": "number", "description": "slider, default 1" },
+          "unit": { "type": "string", "description": "slider / info, e.g. 'min', '%', '°C'" },
+          "decimals": { "type": "integer", "minimum": 0, "maximum": 6, "description": "info: digits after the decimal point for a number (default: as sent)" },
+          "options": {
+            "type": "array",
+            "description": "select",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["value", "label"],
+              "properties": { "value": {}, "label": { "type": "string" } }
+            }
+          },
+          "max_length": { "type": "integer", "minimum": 1, "description": "text" }
+        },
+        "allOf": [
+          { "if": { "properties": { "type": { "const": "info" } } }, "then": { "not": { "required": ["default"] } }, "else": { "required": ["default"] } },
+          { "if": { "properties": { "type": { "const": "toggle" } } }, "then": { "properties": { "default": { "type": "boolean" } } } },
+          { "if": { "properties": { "type": { "const": "slider" } } }, "then": { "required": ["min", "max"], "properties": { "default": { "type": "number" } } } },
+          { "if": { "properties": { "type": { "const": "color" } } }, "then": { "properties": { "default": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } } } },
+          { "if": { "properties": { "type": { "const": "select" } } }, "then": { "required": ["options"] } },
+          { "if": { "properties": { "type": { "const": "text" } } }, "then": { "properties": { "default": { "type": "string" } } } },
+          { "if": { "properties": { "type": { "const": "time" } } }, "then": { "properties": { "default": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" } } } }
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "thirdPartyType": {
+      "type": "string",
+      "enum": [
+        "ads1115",
+        "lsm6dsox",
+        "msa311",
+        "soldered_pir",
+        "ssd1306",
+        "tmp102",
+        "veml7700"
+      ],
+      "description": "Third-party board types (DEV-251). Must equal the keys of thirdparty-boards.json; software/tools/check_thirdparty_registry.py fails on drift."
+    },
+    "moduleType": {
+      "type": "string",
+      "enum": [
+        "buzzer",
+        "knob",
+        "led_button",
+        "usb_leds",
+        "usb_leds_16x",
+        "usb_datahub",
+        "usb_powerhub",
+        "usb_picohub",
+        "display"
+      ],
+      "description": "Controlled vocabulary of module type strings. Must match the names the Conductor exposes (c.buzzer, c.knob, c.ledbutton, c.leds, c.display ...)."
+    }
+  }
+}
+```
+
+
+==============================================================================
+FILE: roles.md
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/roles.md
+==============================================================================
+
+# Role Assignment
+
+How human-readable names are mapped to specific physical modules, so a product code
+always talks to the right one, regardless of discovery order.
+
+## Why roles exist
+
+Module discovery order varies between boots (the enumeration backoff is randomized by
+UID, see [enumeration.md](enumeration.md)). Without roles, `c.buzzer[0]` might be a
+different physical buzzer each boot. A role binds a stable name to a module's permanent
+**identity** — its 64-bit UID (I2C modules) or USB serial number (USB modules) — so
+`c.role["alert_buzzer"]` is always the same physical module, regardless of bus.
+
+## The mapping
+
+Roles are stored on the brain in the runtime **Store** (CircuitPython `nvm`) with a setup-time copy in `/data/noknok_roles.json` — whichever survives a power cut wins (DEV-18). The map itself is simple, name → UID:
+
+```json
+{
+  "volume_knob":  "e290abcd4ac1bc74",
+  "alert_buzzer": "fc69abcd65eebdb8",
+  "ok_button":    "..."
+}
+```
+
+This is a Conductor-level file shared by every product; it is not module-specific.
+
+## Assigning roles
+
+### Guided (in a product / the app)
+
+A product manifest declares the roles it needs, each with a prompt and the module type
+it applies to. **How a module is selected during assignment depends on whether it is an
+_input_ or an _output_ module** — an intrinsic property of the module type:
+
+| Module | Type | Assignment method |
+|--------|------|-------------------|
+| knob | **input** | customer **interacts** — rotates or presses it |
+| led_button | **input** | customer **interacts** — presses it |
+| buzzer | **output** | Conductor **cues** each (beep) → customer **confirms** |
+| leds (USB) | **output** | Conductor **cues** each (light) → customer **confirms** |
+
+Input vs output is independent of the bus (I2C or USB). Output-only modules can't be
+"touched", so they're identified the other way round: the Conductor makes each candidate
+signal itself and the customer confirms which physical one.
+
+**Input modules — interact-to-select:**
+1. The app shows a prompt, e.g. "Press the button you want for OK".
+2. The Conductor watches modules of that type and waits for an interaction
+   (a button press, a knob turn).
+3. The module the customer touched identifies itself; its identity is saved.
+
+**Output modules — cue-and-confirm:**
+1. The app gets the candidate list for that type.
+2. For each candidate the Conductor cues it (the buzzer beeps / the LED ring lights
+   white); the app asks "Assign the active one? **Yes** / **Next**".
+3. On **Yes** the candidate's identity is saved under the role; on **Next** the cue is
+   cleared and the next candidate is cued.
+
+Already-assigned modules are excluded from both flows, so each role maps to a distinct
+physical module. This is the role-assignment step of first-time setup (see the system
+architecture "Customer Journey" / Flow C).
+
+### Conductor API (used by the app)
+
+The Conductor exposes transport- and type-agnostic primitives; the app orchestrates the
+flow based on the module's `role_select_mode`:
+
+```python
+mode = c.role_select_mode("buzzer")        # -> "input" or "output"
+
+# INPUT modules — one blocking call returns the touched module's identity:
+ident = c.detect_interaction("knob", timeout=20, exclude=already)
+
+# OUTPUT modules — app loops cue -> confirm over the candidates:
+for ident in c.role_candidates("buzzer", exclude=already):
+    c.role_cue(ident, True)      # beep / light up this one
+    # ... app asks the customer: Yes (assign) or Next ...
+    c.role_cue(ident, False)     # clear the cue
+
+c.append_role("alert_buzzer", ident)       # persist role -> identity (both flows)
+```
+
+`ident` is the module's UID (I2C) or USB serial (USB) — a unique hex string; both
+`c.role[name]` and `c.by_uid(ident)` resolve it the same way for either bus. New module
+types slot in automatically by declaring `ROLE_SELECT = "input"` / `"output"` on their
+driver class (and, for output modules, a `role_cue(on)` method).
+
+### Manual (bench / development)
+
+Run the wizard once from the Thonny REPL:
+
+```python
+from noknok import Conductor
+c = Conductor()
+c.enumerate()
+c.setup_roles()     # each module identifies itself; you type a name (saved to the Store + /data copy)
+```
+
+## Using roles in product code
+
+```python
+from noknok import Conductor
+c = Conductor()
+c.enumerate()
+c.load_roles()                       # loads the role map (Store, or the /data copy)
+
+c.role["volume_knob"].read()
+c.role["alert_buzzer"].play(880, 200)
+c.role["ok_button"].set_color(0, 255, 0)
+```
+
+Roles survive reboots and re-enumeration because they are keyed on the UID, not the
+runtime address.
+
+## Related documentation
+
+- [Enumeration Protocol](enumeration.md): discovery, UIDs, runtime addresses
+- [Software Guidelines](readme.md)
+
+
+==============================================================================
+FILE: thirdparty-boards.json
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/thirdparty-boards.json
+==============================================================================
+
+```json
+{
+  "format": 1,
+  "registry_version": "1.0.0",
+  "updated": "2026-11-18",
+  "_comment": "Third-party Qwiic / Stemma QT board registry (DEV-251), next to modules.json. One home per fact: what a supported third-party board IS (addresses, how the brain recognises it, bus load, what it measures). Product manifests only name the type (modules_required with \"thirdparty\": true). The brain library noknok_thirdparty (brain-Pico, DEV-248) carries the same facts in code; a CI check keeps both in sync. Boards are plugged in with the brain off; there are no reserved addresses (the boot-time scan allocates noknok modules around them). load_ohms = load on the bus when the line is LOW (boards with a level shifter count both resistor pairs). See authoring-products.md, \"Third-party boards\".",
+  "library": {
+    "name": "noknok_thirdparty",
+    "repo": "brain-Pico",
+    "min_version": "0.3.0"
+  },
+  "boards": {
+    "veml7700": {
+      "name": "Light sensor (VEML7700)",
+      "chip": "Vishay VEML7700",
+      "boards_tested": [
+        "Adafruit 4162"
+      ],
+      "addresses": [
+        "0x10"
+      ],
+      "auto_detect": true,
+      "identification": {
+        "method": "id_register",
+        "register": "0x07",
+        "expect": "low byte 0x81",
+        "confidence": "id"
+      },
+      "pullups": {
+        "load_ohms": 2350,
+        "detail": "4.7 k bus side + 4.7 k behind BSS138 shifter",
+        "removable": false
+      },
+      "capabilities": {
+        "lux": "lx",
+        "white": "counts"
+      },
+      "status": "bench-tested 16-17 Nov 2026: identify, auto-range, power-loss recovery, stuck-SDA finding",
+      "driver": {
+        "file": "noknok_tp_veml7700.mpy",
+        "since": "0.3.0"
+      }
+    },
+    "tmp102": {
+      "name": "Temperature sensor (TMP102)",
+      "chip": "TI TMP102",
+      "boards_tested": [
+        "SparkFun SEN-16304"
+      ],
+      "addresses": [
+        "0x48",
+        "0x49",
+        "0x4A",
+        "0x4B"
+      ],
+      "auto_detect": true,
+      "identification": {
+        "method": "fingerprint",
+        "register": "0x01",
+        "expect": "R1:R0 = 11, low nibble 0",
+        "confidence": "fingerprint"
+      },
+      "pullups": {
+        "load_ohms": 2200,
+        "removable": true,
+        "howto": "cut the I2C pull-up jumper on the back of the board"
+      },
+      "capabilities": {
+        "temperature": "°C"
+      },
+      "status": "bench-tested 16-17 Nov 2026: identify, reads, identity check catches a second chip on its address",
+      "driver": {
+        "file": "noknok_tp_tmp102.mpy",
+        "since": "0.3.0"
+      }
+    },
+    "ads1115": {
+      "name": "Analog input (ADS1115)",
+      "chip": "TI ADS1115",
+      "boards_tested": [
+        "generic copy of Adafruit 1085"
+      ],
+      "addresses": [
+        "0x48",
+        "0x49",
+        "0x4A",
+        "0x4B"
+      ],
+      "auto_detect": true,
+      "identification": {
+        "method": "fingerprint",
+        "register": "0x02/0x03/0x01",
+        "expect": "Lo 0x8000, Hi 0x7FFF, comparator off",
+        "confidence": "fingerprint"
+      },
+      "pullups": {
+        "load_ohms": 10000,
+        "removable": false,
+        "detail": "Adafruit 1085: 10 k, no shifter; generic copies: check"
+      },
+      "capabilities": {
+        "a0": "V",
+        "a1": "V",
+        "a2": "V",
+        "a3": "V"
+      },
+      "status": "bench-tested 17 Nov 2026: identify, 16-bit, non-blocking, power-loss recovery; accuracy not checked",
+      "driver": {
+        "file": "noknok_tp_ads1115.mpy",
+        "since": "0.3.0"
+      }
+    },
+    "lsm6dsox": {
+      "name": "Motion sensor (LSM6DSOX)",
+      "chip": "ST LSM6DSOX",
+      "boards_tested": [
+        "Adafruit 4438"
+      ],
+      "addresses": [
+        "0x6A",
+        "0x6B"
+      ],
+      "auto_detect": true,
+      "identification": {
+        "method": "id_register",
+        "register": "0x0F",
+        "expect": "0x6C",
+        "confidence": "id"
+      },
+      "pullups": {
+        "load_ohms": 5000,
+        "detail": "10 k + 10 k behind BSS138 shifter",
+        "removable": false
+      },
+      "capabilities": {
+        "acceleration": "m/s²",
+        "gyro": "dps",
+        "temperature": "°C"
+      },
+      "status": "bench-tested 17 Nov 2026: self-test, power-loss recovery, 100 ms settle after setup",
+      "driver": {
+        "file": "noknok_tp_lsm6dsox.mpy",
+        "since": "0.3.0"
+      }
+    },
+    "msa311": {
+      "name": "Motion sensor (MSA311)",
+      "chip": "MEMSensing MSA311",
+      "boards_tested": [
+        "generic copy of Adafruit 5309"
+      ],
+      "addresses": [
+        "0x62"
+      ],
+      "auto_detect": true,
+      "identification": {
+        "method": "id_register",
+        "register": "0x01",
+        "expect": "0x13",
+        "confidence": "id"
+      },
+      "pullups": {
+        "load_ohms": 5000,
+        "detail": "assumed Adafruit-style; generic copies: check",
+        "removable": false
+      },
+      "capabilities": {
+        "acceleration": "m/s²"
+      },
+      "status": "bench-tested 17 Nov 2026: identify, wake from suspend, recovery; not calibrated",
+      "driver": {
+        "file": "noknok_tp_msa311.mpy",
+        "since": "0.3.0"
+      }
+    },
+    "ssd1306": {
+      "name": "OLED display (SSD1306)",
+      "chip": "Solomon SSD1306",
+      "boards_tested": [
+        "Adafruit 4440 (0.91in 128x32)"
+      ],
+      "addresses": [
+        "0x3C",
+        "0x3D"
+      ],
+      "auto_detect": true,
+      "identification": {
+        "method": "status_byte",
+        "expect": "bit 7 clear (0x02 on / 0x42 off)",
+        "confidence": "family",
+        "note": "panel size not readable: 128x32 default, set_size(64)"
+      },
+      "pullups": {
+        "load_ohms": 5000,
+        "detail": "10 k + 10 k behind BSS138 shifter (rev B schematic)",
+        "removable": false
+      },
+      "capabilities": {
+        "display": "128x32 mono"
+      },
+      "status": "bench-tested 17 Nov 2026: text with the noknok 8x16 font, dirty-page show(), redraw after power loss",
+      "driver": {
+        "file": "noknok_tp_ssd1306.mpy",
+        "since": "0.3.0"
+      }
+    },
+    "soldered_pir": {
+      "name": "Motion detector (PIR)",
+      "chip": "AM312 + ATtiny404 (Soldered easyC)",
+      "boards_tested": [
+        "Soldered PIR with easyC V1.1.0"
+      ],
+      "addresses": [
+        "0x30",
+        "0x31",
+        "0x32",
+        "0x33",
+        "0x34",
+        "0x35",
+        "0x36",
+        "0x37"
+      ],
+      "auto_detect": false,
+      "identification": {
+        "method": "none",
+        "confidence": "user",
+        "note": "no ID; any read returns the motion byte, any 4-byte write sets the hold time - never probe, the user names it"
+      },
+      "pullups": {
+        "load_ohms": null,
+        "detail": "no pull-ups (schematic)"
+      },
+      "capabilities": {
+        "motion": "bool"
+      },
+      "status": "bench-tested 17 Nov 2026 via assign(): motion read; True right after power-up (AM312 warm-up)",
+      "driver": {
+        "file": "noknok_tp_soldered_pir.mpy",
+        "since": "0.3.0"
+      }
+    }
+  }
+}
+```
+
+
+==============================================================================
+FILE: example button-light: manifest (smallest product: one LED Button, app settings)
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/button-light.json
+==============================================================================
+
+```json
+{
+  "id": "button-light-v1",
+  "name": "Button Light",
+  "version": "1.0.1",
+  "author": "buildwithnoknok",
+  "price": 0.0,
+  "setup_pattern": "Setup 1 (I2C only)",
+  "description": "The smallest noknok product: one LED Button as a little light. Press it to switch on and off; pick its colour and brightness in the app. Also the demo product for app settings.",
+
+  "modules_required": [
+    { "type": "led_button", "count": 1 }
+  ],
+
+  "module_firmware": {
+    "led_button": { "min": "2.1.0" }
+  },
+
+  "files": [
+    {
+      "dest": "product.py",
+      "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/button_light.py",
+      "version": "1.0.0",
+      "required": true
+    }
+  ],
+
+  "3d_files": [],
+  "assembly_guide": [
+    "Connect the LED Button to the PicoHub with a JST SH cable.",
+    "Plug the Pico into power.",
+    "Run setup in the noknok app."
+  ],
+
+  "controls": [
+    { "control": "Button press",                  "action": "Light on / off" },
+    { "control": "Button LED",                    "action": "The light itself — pick its colour and brightness in the app" },
+    { "control": "Hold button while plugging in", "action": "Factory reset — keep holding until the LED flashes and goes dark (about 8 s)" }
+  ],
+
+  "roles": [],
+
+  "config_schema": [
+    { "id": "on",         "type": "toggle", "label": "Light on",   "default": true },
+    { "id": "color",      "type": "color",  "label": "Colour",     "default": "#00FF40" },
+    { "id": "brightness", "type": "slider", "label": "Brightness", "min": 0, "max": 255, "step": 5, "default": 40 }
+  ]
+}
+```
+
+
+==============================================================================
+FILE: example button-light: product.py
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/button_light.py
+==============================================================================
+
+```python
+# SPDX-FileCopyrightText: 2026 noknok (Christopher Houben)
+# SPDX-License-Identifier: MIT
+#
+# button_light.py - Button Light: one noknok LED Button as a lamp you set up in the app.
+#   - settings: on (toggle), color (#RRGGBB), brightness (0-255)
+#   - pressing the button toggles `on` (saved by the brain after 5 s without changes)
+#   - colour / brightness changed in the app repaint the LED at the next module read
+# The product has no idea the app channel exists: the Conductor's drivers serve the app
+# between reads and deliver the changes. Beeps once at start.
+# (Started as the DEV-34 bench product bench_rpc_product.py in brain-Pico.)
+from noknok import Conductor
+import time
+
+c = Conductor()
+c.enumerate_all()
+c.load_roles()
+btn = c.ledbutton[0] if c.ledbutton else None
+if c.buzzer:
+    c.buzzer[0].play(660, 80, 40)
+
+s = c.settings
+s.defaults({"on": True, "color": "#00FF40", "brightness": 40})
+
+def apply(changed=None):
+    """Paint the LED from the current settings."""
+    if btn is None:
+        return
+    if not s.get("on"):
+        btn.led_off()
+        return
+    hexc = str(s.get("color", "#00FF40")).lstrip("#")
+    try:
+        r, g, b = int(hexc[0:2], 16), int(hexc[2:4], 16), int(hexc[4:6], 16)
+    except Exception:
+        r, g, b = 0, 255, 64
+    k = max(0, min(255, int(s.get("brightness", 40)))) / 255
+    btn.set_color(int(r * k), int(g * k), int(b * k))
+    print("bench product: applied", s.all(), "changed:", changed)
+
+s.on_change(apply)          # app-side changes land here
+apply()
+print("bench product up: button=%s settings=%s" % (btn is not None, s.all()))
+
+was = False
+while True:
+    st = btn.read() if btn else None
+    pressed = bool(st and st.pressed)
+    if pressed and not was:                 # press edge → toggle on/off
+        s.set("on", not s.get("on"))
+        apply()
+    was = pressed
+    c.sleep(0.03)          # cooperative sleep: also pumps the app channel
+```
+
+
+==============================================================================
+FILE: example whack-a-mole: manifest (a list of 10 identical LED Buttons, knob, buzzer)
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/whack-a-mole.json
+==============================================================================
+
+```json
+{
+  "id": "whack-a-mole-v1",
+  "name": "Whack-a-Mole",
+  "version": "1.0.0",
+  "author": "buildwithnoknok",
+  "price": 0.0,
+  "setup_pattern": "Setup 1 (I2C only)",
+  "description": "A screen-free arcade game: ten LED Buttons are mole holes, and one lights up at random for you to whack before it disappears. A Knob sets the difficulty and starts the round, and a Buzzer keeps score with beeps and tunes. The moles get faster the better you do. No app screen needed once it's running.",
+  "image": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/images/whack-a-mole-v1.webp",
+
+  "modules_required": [
+    { "type": "led_button", "count": 10 },
+    { "type": "buzzer",     "count": 1 },
+    { "type": "knob",       "count": 1 }
+  ],
+
+  "module_firmware": {
+    "led_button": { "min": "2.2.0" },
+    "buzzer":     { "min": "3.3.1" },
+    "knob":       { "min": "2.1.0" }
+  },
+
+  "files": [
+    {
+      "dest": "product.py",
+      "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/whack_a_mole.py",
+      "version": "1.0.0",
+      "required": true
+    }
+  ],
+
+  "3d_files": [],
+  "assembly_guide": [
+    "Connect all 10 LED Buttons, the Buzzer and the Knob to the PicoHub I2C ports (use Qwiic branches / a hub to fan out — they all share one I2C bus).",
+    "The game lights only one LED at a time, so it runs on standard USB power — no PowerHub needed.",
+    "Plug the Pico into power.",
+    "Run setup in the noknok app — no role assignment needed; every button is a mole hole.",
+    "Turn the Knob to pick a difficulty, then press it to start."
+  ],
+
+  "roles": [],
+
+  "config_schema": []
+}
+```
+
+
+==============================================================================
+FILE: example whack-a-mole: product.py
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/whack_a_mole.py
+==============================================================================
+
+```python
+# SPDX-FileCopyrightText: 2026 noknok (Christopher Houben)
+# SPDX-License-Identifier: MIT
+#
+# whack_a_mole.py — noknok Whack-a-Mole (Setup: I2C only)
+#
+# A screen-free arcade game built from many identical LED Buttons plus a Knob
+# and a Buzzer. Every LED Button is a "mole hole": one lights up at random and
+# you have to whack it (press it) before it disappears. The game speeds up as
+# your score climbs.
+#
+#   Menu:  turn the Knob → pick a difficulty (1-5, shown as one colour-coded LED)
+#          tap the Knob → start a 30-second round
+#          hold the Knob ~5 s → factory reset (standard noknok reset: an LED
+#          button warns amber at 3 s, turns red at 5 s, then wipes & reboots
+#          into noknok-setup so the product can be re-flashed to something else)
+#   Play:  a random button lights amber → press it before it goes dark
+#          hit  → green flash + OK beep, +1 point, moles get faster
+#          miss → red flash (the mole got away)
+#   End:   the buzzer counts up your score with a rising tune + light chase
+#
+# The buttons are treated *symmetrically* — the game just uses c.ledbutton (the
+# whole list), so there is NO per-button role assignment. Plug in any number of
+# LED Buttons (2 minimum, 10 is the flagship layout) and the game adapts.
+#
+# Run from Thonny. Ctrl-C to stop.
+
+from noknok import Conductor
+import time
+import random
+
+# ── Setup ─────────────────────────────────────────────────────────────────────
+c = Conductor()
+c.enumerate()
+
+moles = c.ledbutton                       # every LED Button = one mole hole
+buz   = c.buzzer[0] if c.buzzer else None  # optional, but makes the game sing
+knob  = c.knob[0]   if c.knob   else None  # optional controller (menu + start)
+
+if len(moles) < 2:
+    raise SystemExit("Whack-a-Mole needs at least 2 LED Buttons — check wiring.")
+
+print("\n noknok Whack-a-Mole")
+print(" ────────────────────")
+print(f"  {len(moles)} mole hole(s) found"
+      + ("  |  knob: yes" if knob else "  |  knob: NO (press any button to start)")
+      + ("  |  buzzer: yes" if buz else "  |  buzzer: NO"))
+
+# ── Tunable game feel ─────────────────────────────────────────────────────────
+GAME_SECONDS = 30                # length of one round
+UP_MS = {1: 1500, 2: 1150, 3: 850, 4: 650, 5: 500}   # mole "up" time per level
+GAP_MS      = 220                # pause between moles
+RAMP_MS     = 25                 # each point shaves this much off the up-time…
+RAMP_FLOOR  = 0.45               # …but never below 45% of the level's base time
+
+# Colours (R, G, B — 0-255 each). To keep power draw low we NEVER light more than
+# ONE LED at a time (no idle glow, no lit bar), so a single lit LED is the worst
+# case — the game runs fine on plain USB power without a PowerHub.
+MOLE  = (255, 90, 0)     # amber — a mole is up, whack it!
+HIT   = (0, 255, 0)      # green flash — you got it
+MISS  = (120, 0, 0)      # red flash — it got away
+
+# Difficulty 1-5 shown as the colour of ONE indicator LED in the menu (green→red).
+LEVEL_COLORS = {
+    1: (0, 90, 0),     # green  — easy
+    2: (0, 70, 70),    # cyan
+    3: (0, 0, 110),    # blue
+    4: (110, 60, 0),   # amber
+    5: (150, 0, 0),    # red    — hard
+}
+
+
+# ── Small helpers ─────────────────────────────────────────────────────────────
+def all_off():
+    for m in moles:
+        m.led_off()
+
+def all_color(rgb):
+    for m in moles:
+        m.set_color(*rgb)
+
+def drain_events():
+    """Read every button once to clear stale press_event flags before a round."""
+    for m in moles:
+        m.read()
+
+def beep(tune_id):
+    if buz:
+        buz.tune(tune_id)
+
+
+# ── Menu: pick difficulty, then start ─────────────────────────────────────────
+# Power note: the menu lights only ONE LED — a single indicator hole (moles[0])
+# whose COLOUR encodes the difficulty. No lit bar, no idle glow.
+def choose_level():
+    """Return a difficulty 1-5. Knob turns to choose, knob press starts.
+    With no knob, start on any button press at the default level."""
+    level = 2
+    indicator = moles[0]
+    all_off()
+    indicator.set_color(*LEVEL_COLORS[level])
+    if buz:
+        buz.tune(buz.STARTUP)   # "ready" chime
+
+    while True:
+        if knob:
+            ks = knob.read()
+            if ks is not None:
+                # Not pressed → this call keeps the reset hold-timer cleared.
+                c.check_factory_reset(ks)
+                if ks.delta:
+                    level = max(1, min(5, level + ks.delta))
+                    indicator.set_color(*LEVEL_COLORS[level])
+                    beep(buz.BEEP_OK) if buz else None
+                if ks.pressed:
+                    # A knob press is EITHER a start-tap OR the beginning of a 5 s
+                    # factory-reset hold. Keep feeding check_factory_reset() the
+                    # whole time it's held so the standard reset runs (amber warning
+                    # at 3 s, red + wipe/reboot at 5 s). Released before the 3 s
+                    # warning → start the round; released after (having seen amber)
+                    # → back out and stay in the menu.
+                    press_start = time.monotonic()
+                    held = ks
+                    while held is not None and held.pressed:
+                        c.check_factory_reset(held)   # reboots at 5 s (never returns)
+                        time.sleep(0.03)
+                        held = knob.read()
+                    if time.monotonic() - press_start < 3.0:
+                        indicator.led_off()
+                        return level                  # short press → start
+                    indicator.set_color(*LEVEL_COLORS[level])  # aborted reset → restore
+        else:
+            # No knob → any button press starts at the default level.
+            for m in moles:
+                s = m.read()
+                if s is not None and s.press_event:
+                    indicator.led_off()
+                    return level
+        time.sleep(0.03)
+
+
+# ── One round ─────────────────────────────────────────────────────────────────
+def play_round(level):
+    base_ms = UP_MS[level]
+    floor_ms = base_ms * RAMP_FLOOR
+    score = 0
+    misses = 0
+
+    all_off()
+    drain_events()
+    if buz:
+        buz.tune(buz.STARTUP)
+    time.sleep(0.4)
+
+    round_end = time.monotonic() + GAME_SECONDS
+
+    while time.monotonic() < round_end:
+        active = random.choice(moles)
+        active.set_color(*MOLE)
+        drain_events()   # ignore any presses that happened before the mole rose
+
+        # Mole stays up for a window that shrinks as the score grows.
+        up_ms = max(floor_ms, base_ms - score * RAMP_MS)
+        up_deadline = min(round_end, time.monotonic() + up_ms / 1000)
+
+        whacked = False
+        while time.monotonic() < up_deadline:
+            s = active.read()
+            if s is not None and s.press_event:
+                whacked = True
+                break
+            time.sleep(0.008)   # ~8 ms poll → snappy response
+
+        if whacked:
+            score += 1
+            active.set_color(*HIT)
+            beep(buz.BEEP_OK) if buz else None
+        else:
+            misses += 1
+            active.set_color(*MISS)
+        time.sleep(0.09)
+        active.led_off()
+        time.sleep(GAP_MS / 1000)
+
+    return score, misses
+
+
+# ── Score reveal (screen-free) ────────────────────────────────────────────────
+def reveal(score):
+    """Count the score up around the ring of holes with a rising blip per point."""
+    all_off()
+    time.sleep(0.3)
+    for i in range(score):
+        m = moles[i % len(moles)]
+        m.set_color(*HIT)
+        if buz:
+            buz.play(400 + min(i, 30) * 40, 80)   # pitch rises, then plateaus
+        time.sleep(0.09)
+        m.led_off()
+    if buz:
+        buz.tune(buz.STARTUP)
+    time.sleep(0.6)
+    all_off()
+
+
+# ── Main loop ─────────────────────────────────────────────────────────────────
+while True:
+    level = choose_level()
+    print(f"\n  Round start — level {level}")
+    score, misses = play_round(level)
+    print(f"  Time! Score: {score}   Missed: {misses}")
+    reveal(score)
+```
+
+
+==============================================================================
+FILE: example breathing-guide: manifest (USB module (LEDs 16x) + I2C modules, settings)
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/breathing-guide.json
+==============================================================================
+
+```json
+{
+  "id": "breathing-guide-v1",
+  "name": "Breathing Guide",
+  "version": "1.0.0",
+  "author": "buildwithnoknok",
+  "price": 0.0,
+  "setup_pattern": "Setup 3 (USB-C + I2C)",
+  "description": "A calm light you breathe with. The LEDs 16x ring fills from the middle while you breathe in, holds, and fades while you breathe out. Three patterns, a session timer, no screen. Turn the knob to pick a pattern, press it to start.",
+  "modules_required": [
+    {
+      "type": "usb_leds_16x",
+      "count": 1
+    },
+    {
+      "type": "knob",
+      "count": 1
+    },
+    {
+      "type": "buzzer",
+      "count": 1
+    }
+  ],
+  "module_firmware": {
+    "usb_leds_16x": {
+      "min": "2.2.0"
+    },
+    "knob": {
+      "min": "2.1.0"
+    },
+    "buzzer": {
+      "min": "3.3.1"
+    }
+  },
+  "files": [
+    {
+      "dest": "product.py",
+      "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/breathing_guide.py",
+      "version": "1.0.0",
+      "required": true
+    }
+  ],
+  "3d_files": [],
+  "assembly_guide": [
+    "Connect the LEDs 16x module to the DataHub, and the DataHub to the PicoHub.",
+    "Connect the Knob and the Buzzer to the PicoHub with JST SH cables.",
+    "Plug the Pico into power and run setup in the noknok app."
+  ],
+  "controls": [
+    {
+      "control": "Knob turn",
+      "action": "Choose a pattern: 1 LED = Box 4-4-4-4, 2 LEDs = Relax 4-7-8, 3 LEDs = Calm 5-5"
+    },
+    {
+      "control": "Knob press",
+      "action": "Start / stop a session"
+    },
+    {
+      "control": "Ring",
+      "action": "Fills from the middle on the in-breath, fades on the out-breath"
+    },
+    {
+      "control": "Factory reset",
+      "action": "From the app (this product has no button)"
+    }
+  ],
+  "roles": [],
+  "config_schema": [
+    {
+      "id": "pattern",
+      "type": "select",
+      "label": "Pattern",
+      "options": [
+        {
+          "value": "box",
+          "label": "Box 4-4-4-4"
+        },
+        {
+          "value": "relax",
+          "label": "Relax 4-7-8"
+        },
+        {
+          "value": "calm",
+          "label": "Calm 5-5"
+        }
+      ],
+      "default": "box"
+    },
+    {
+      "id": "session_min",
+      "type": "slider",
+      "label": "Session (min)",
+      "min": 1,
+      "max": 60,
+      "step": 1,
+      "default": 5,
+      "unit": "min"
+    },
+    {
+      "id": "color",
+      "type": "color",
+      "label": "Light colour",
+      "default": "#5090FF"
+    },
+    {
+      "id": "brightness",
+      "type": "slider",
+      "label": "Brightness",
+      "min": 5,
+      "max": 255,
+      "step": 5,
+      "default": 120
+    },
+    {
+      "id": "sound",
+      "type": "toggle",
+      "label": "Soft chime at start and end",
+      "default": false
+    }
+  ]
+}
+```
+
+
+==============================================================================
+FILE: example breathing-guide: product.py
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/breathing_guide.py
+==============================================================================
+
+```python
+# SPDX-License-Identifier: MIT
+# breathing_guide.py - noknok Breathing Guide  v1.0.0
+#
+# A calm light you breathe with. The LEDs 16x ring fills from the middle outwards while you
+# breathe in, holds, and fades back while you breathe out. No screen, no numbers.
+#
+#   Knob turn    choose a pattern (the ring shows 1, 2 or 3 lit LEDs for a moment):
+#                  1 = Box 4-4-4-4     2 = Relax 4-7-8     3 = Calm 5-5
+#   Knob press   start / stop a session
+#   Session      runs `session_min` minutes and ends with a soft fade; a quiet chime if
+#                `sound` is on (it is off by default: the light does the work).
+#
+# Needs a noknok LEDs 16x (firmware 2.2.0+, USB), a Knob and a Buzzer. The same settings are in
+# the app: pattern, minutes, colour, brightness, sound.
+# LED order on the 16x: 0-11 outer ring clockwise, 12-15 inner. Factory reset = the app.
+
+from noknok import Conductor
+import time
+
+# (name, inhale s, hold s, exhale s, hold s)
+PATTERNS = {"box": (4, 4, 4, 4), "relax": (4, 7, 8, 0), "calm": (5, 0, 5, 0)}
+ORDER = ("box", "relax", "calm")
+FILL_ORDER = (12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)   # middle first, then ring
+FRAME_S = 0.1
+
+c = Conductor()
+c.enumerate_all()
+
+if not c.leds16:
+    raise SystemExit("Breathing Guide needs a noknok LEDs 16x - check wiring.")
+if not c.knob:
+    raise SystemExit("Breathing Guide needs a Knob - check wiring.")
+ring, knob = c.leds16[0], c.knob[0]
+buzzer = c.buzzer[0] if c.buzzer else None
+
+s = c.settings
+s.defaults({"pattern": "box", "session_min": 5, "color": "#5090FF", "brightness": 120, "sound": False})
+
+
+def clamp(v, lo, hi, fallback):
+    try:
+        return max(lo, min(hi, int(v)))
+    except Exception:
+        return fallback
+
+
+def rgb():
+    try:
+        h = str(s.get("color")).lstrip("#")
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    except Exception:
+        return (80, 144, 255)
+
+
+def pattern_name():
+    p = s.get("pattern")
+    return p if p in PATTERNS else "box"
+
+
+def paint(level, floor=0.03):
+    """level 0..1 = how much of the ring is lit (middle first, the last LED fades in)."""
+    level = max(0.0, min(1.0, level))
+    r, g, b = rgb()
+    k = clamp(s.get("brightness"), 5, 255, 120) / 255
+    lit = level * 16
+    px = [(0, 0, 0)] * 16
+    for rank, led in enumerate(FILL_ORDER):
+        f = max(floor, min(1.0, lit - rank))
+        px[led] = (int(r * k * f), int(g * k * f), int(b * k * f))
+    ring.set_all_pixels(px)
+
+
+def ease(x):
+    """smooth start and end (smoothstep)"""
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def chime(freqs):
+    if buzzer and s.get("sound"):
+        for f in freqs:
+            buzzer.note(f, 150, 20)
+
+
+def knob_wait_release():
+    while True:
+        k = knob.read()
+        if k is None or not k.pressed:
+            return
+        c.sleep(0.03)
+
+
+def show_pattern():
+    idx = ORDER.index(pattern_name())
+    r, g, b = rgb()
+    px = [(0, 0, 0)] * 16
+    for i in range(idx + 1):
+        px[12 + i] = (r, g, b)
+    ring.set_all_pixels(px)
+    c.sleep(1.2)               # turns during this time add up in the knob; the main loop applies them
+
+
+def phase(seconds, start, end):
+    """Move the ring level from start to end in `seconds`. Returns False if stopped."""
+    t0 = time.monotonic()
+    while True:
+        x = (time.monotonic() - t0) / seconds if seconds else 1.0
+        paint(start + (end - start) * ease(x))
+        if x >= 1.0:
+            return True
+        k = knob.read()
+        if k is not None and k.pressed:
+            return False
+        c.sleep(FRAME_S)
+
+
+def session():
+    end = time.monotonic() + clamp(s.get("session_min"), 1, 60, 5) * 60
+    pat = PATTERNS[pattern_name()]
+    chime((659, 784))
+    while time.monotonic() < end:
+        inh, h1, exh, h2 = pat
+        if not phase(inh, 0.0, 1.0):
+            break
+        if h1 and not phase(h1, 1.0, 1.0):
+            break
+        if not phase(exh, 1.0, 0.0):
+            break
+        if h2 and not phase(h2, 0.0, 0.0):
+            break
+    chime((784, 659, 523))
+    knob_wait_release()
+
+
+print("[breath] up, settings=%s" % s.all())
+if buzzer:
+    buzzer.tune(buzzer.STARTUP)
+paint(0.0)
+while True:
+    k = knob.read()
+    if k is not None and k.delta:
+        idx = (ORDER.index(pattern_name()) + (1 if k.delta > 0 else -1)) % 3
+        s.set("pattern", ORDER[idx])
+        show_pattern()
+        paint(0.0)
+    elif k is not None and k.pressed:
+        knob_wait_release()
+        session()
+        paint(0.0)
+    c.sleep(0.05)
+```
+
+
+==============================================================================
+FILE: example bus-stop-board: manifest (Display + public data feed (needs internet))
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus-stop-board.json
+==============================================================================
+
+```json
+{
+  "id": "bus-stop-board-v1",
+  "name": "Bus Stop Board",
+  "version": "1.0.0",
+  "author": "buildwithnoknok",
+  "needs": ["internet"],
+  "price": 0.0,
+  "setup_pattern": "Setup 1 (I2C only)",
+  "description": "The next departures of a Swiss bus, tram or train stop on a noknok Display: line, destination and minutes until the real departure. Type your stop in the app, optionally pick lines and your walking time: green = you can make it, yellow = hurry, grey = too late; the button LED shows it too. Data: transport.opendata.ch. Needs your home Wi-Fi with internet, and the brain library noknok_feeds (not in a brain release yet).",
+  "modules_required": [
+    {
+      "type": "display",
+      "count": 1
+    },
+    {
+      "type": "led_button",
+      "count": 1
+    }
+  ],
+  "module_firmware": {
+    "display": {
+      "min": "0.7.0"
+    },
+    "led_button": {
+      "min": "2.1.0"
+    }
+  },
+  "files": [
+    {
+      "dest": "product.py",
+      "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/bus_stop_board.py",
+      "version": "1.0.0",
+      "required": true
+    }
+  ],
+  "3d_files": [],
+  "assembly_guide": [
+    "Connect the Display and the LED Button to the PicoHub.",
+    "Plug the Pico into power and run setup in the noknok app (home Wi-Fi with internet).",
+    "Type your stop name in the app (for example Bern, Bahnhof) and your walking time."
+  ],
+  "controls": [
+    {
+      "control": "LED Button press",
+      "action": "Switch to the second stop (if you set one), otherwise refresh now"
+    },
+    {
+      "control": "Button LED",
+      "action": "Green = the first reachable departure has time to spare, yellow = hurry, red = none reachable soon"
+    },
+    {
+      "control": "Rows",
+      "action": "Green: you can make it; yellow: hurry; grey: too late, or the data is old"
+    },
+    {
+      "control": "Hold a button or the knob while plugging in",
+      "action": "Factory reset - keep holding until the LEDs flash / the buzzer confirms (about 8 s)"
+    }
+  ],
+  "roles": [],
+  "config_schema": [
+    {
+      "id": "stop",
+      "type": "text",
+      "label": "Stop",
+      "max_length": 40,
+      "default": "Bern, Bahnhof",
+      "help": "As in the timetable, e.g. Zuerich, Bellevue"
+    },
+    {
+      "id": "stop2",
+      "type": "text",
+      "label": "Second stop (optional)",
+      "max_length": 40,
+      "default": ""
+    },
+    {
+      "id": "line",
+      "type": "text",
+      "label": "Only these lines (optional)",
+      "max_length": 20,
+      "default": "",
+      "help": "Comma separated, e.g. 9,11"
+    },
+    {
+      "id": "walk_min",
+      "type": "slider",
+      "label": "Walking time to the stop",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "default": 3,
+      "unit": "min"
+    },
+    {
+      "id": "rows",
+      "type": "slider",
+      "label": "Departures shown",
+      "min": 2,
+      "max": 4,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "id": "refresh_s",
+      "type": "slider",
+      "label": "Refresh every",
+      "min": 20,
+      "max": 300,
+      "step": 10,
+      "default": 30,
+      "unit": "s"
+    },
+    {
+      "id": "timezone",
+      "type": "select",
+      "label": "Time zone (summer time is automatic)",
+      "options": [
+        {
+          "value": "cet",
+          "label": "Central Europe (UTC+1)"
+        },
+        {
+          "value": "gmt",
+          "label": "UK / Portugal (UTC+0)"
+        },
+        {
+          "value": "eet",
+          "label": "Eastern Europe (UTC+2)"
+        }
+      ],
+      "default": "cet"
+    },
+    {
+      "id": "brightness",
+      "type": "slider",
+      "label": "Button brightness",
+      "min": 5,
+      "max": 255,
+      "step": 5,
+      "default": 80
+    },
+    {
+      "id": "stop_found",
+      "type": "info",
+      "label": "Stop found"
+    },
+    {
+      "id": "next_min",
+      "type": "info",
+      "label": "Next reachable departure",
+      "unit": "min"
+    },
+    {
+      "id": "status",
+      "type": "info",
+      "label": "Data status"
+    },
+    {
+      "id": "source",
+      "type": "info",
+      "label": "Data source"
+    }
+  ]
+}
+```
+
+
+==============================================================================
+FILE: example bus-stop-board: product.py
+SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/bus_stop_board.py
+==============================================================================
+
+```python
+# SPDX-License-Identifier: MIT
+# bus_stop_board.py - noknok Bus Stop Board  v1.0.0
+#
+# The next departures of a Swiss bus / tram / train stop on a noknok Display.
+# Data: transport.opendata.ch (built on opentransportdata.swiss) through the brain library
+# noknok_feeds (the product itself does no network I/O). Needs the home WiFi and internet.
+#
+#   Stop        type the stop name in the app (any spelling the timetable knows, e.g. "Zuerich, Bellevue").
+#   Line        optional filter, e.g. "9,11" = only lines 9 and 11 (empty = all).
+#   Walk time   minutes you need to reach the stop. Green = you can make it with time to spare,
+#               yellow = hurry, grey = too late. The button LED shows the same for the first
+#               departure you can still reach (green / yellow / red = none soon).
+#   LED Button  short press = switch to the second stop (if set) or refresh now.
+#
+# Times are minutes until the real departure (scheduled time + delay). If the data cannot be fetched
+# the last board stays on screen, greyed, with its age. Nothing is written to files.
+# Needs the brain library noknok_feeds (brain-Pico, DEV-281). Factory reset = the brain's own gesture.
+
+from noknok import Conductor
+import noknok_feeds as nf
+import time
+
+GREEN, YELLOW, GREY, RED, WHITE = 0x30FF60, 0xFFD000, 0x707070, 0xFF3030, 0xFFFFFF     # display colours
+
+c = Conductor()
+c.enumerate()
+if not (c.display and c.ledbutton):
+    raise SystemExit("Bus Stop Board needs a Display and an LED Button - check wiring.")
+d, btn = c.display[0], c.ledbutton[0]
+
+s = c.settings
+s.defaults({"stop": "Bern, Bahnhof", "stop2": "", "line": "", "walk_min": 3, "rows": 4,
+            "refresh_s": 30, "timezone": "cet", "brightness": 80})
+STD = {"cet": 1, "gmt": 0, "eet": 2}
+
+
+def clamp(v, lo, hi, fallback):
+    try:
+        return max(lo, min(hi, int(v)))
+    except Exception:
+        return fallback
+
+
+def lamp(rgb, f=1.0):
+    k = clamp(s.get("brightness"), 5, 255, 80) * f / 255
+    btn.set_color(int(rgb[0] * k), int(rgb[1] * k), int(rgb[2] * k))
+
+
+def stop_name(i):
+    return (str(s.get("stop2") if i else s.get("stop")) or "").strip()
+
+
+which = [0]
+feeds = nf.attach(c)
+feeds.add("deps", nf.departures, every=clamp(s.get("refresh_s"), 20, 300, 30), station=stop_name(0) or "Bern, Bahnhof", limit=15)
+
+
+def settings_changed(changed=None):
+    i = which[0] if stop_name(which[0]) else 0
+    which[0] = i
+    feeds.update("deps", station=stop_name(i) or "Bern, Bahnhof")
+    feeds.feeds["deps"].every = clamp(s.get("refresh_s"), 20, 300, 30)
+    shown.clear()
+
+
+s.on_change(settings_changed)
+status = ["starting"]
+nxt = [None]
+s.info("stop_found", lambda: (feeds.get("deps") or {}).get("stop", stop_name(which[0])))
+s.info("next_min", lambda: nxt[0])
+s.info("status", lambda: status[0])
+s.info("source", lambda: nf.SRC_DEPARTURES)
+
+d.clear(0)
+d.region("head", 0, 0, 112, 14, size=12, align="left")
+d.region("clock", 112, 0, 48, 14, size=12, align="right")
+for i in range(4):
+    d.region("r%d" % i, 0, 16 + i * 16, 160, 14, size=12, align="left")
+shown = {}
+
+
+def put(name, text, color=WHITE):
+    """Redraw a region only when its text or colour changed (every draw is an I2C command)."""
+    if shown.get(name) != (text, color):
+        shown[name] = (text, color)
+        d.set(name, text=text, color=color)
+
+
+def line_filter():
+    raw = str(s.get("line") or "")
+    return {x.strip().lower() for x in raw.split(",") if x.strip()}
+
+
+def render():
+    data = feeds.get("deps")
+    err = feeds.error("deps")
+    age = feeds.age("deps")
+    have_clock = nf.clock_ok()
+    now = time.time()
+    std = STD.get(str(s.get("timezone")), 1)
+    stale = data is not None and (err is not None or (age is not None and age > 150))
+    if data is None:
+        put("head", (stop_name(which[0]) or "?")[:18], GREY)
+        put("clock", "", GREY)
+        put("r0", "loading..." if err is None else "no data: " + str(err)[:15], GREY if err is None else RED)
+        for i in range(1, 4):
+            put("r%d" % i, "")
+        status[0] = "no data yet" if err is None else "error: %s" % err
+        lamp((255, 0, 0), 0.3)
+        nxt[0] = None
+        return
+    if have_clock:
+        h, m = nf.local_hm(now, std)
+        put("clock", "%02d:%02d" % (h, m), GREY if stale else WHITE)
+    else:
+        put("clock", "--:--", GREY)
+    put("head", data["stop"][:18], GREY if stale else WHITE)
+    walk = clamp(s.get("walk_min"), 0, 30, 3)
+    flt = line_filter()
+    nrows = clamp(s.get("rows"), 2, 4, 4)
+    lines = []
+    first_ok = None
+    for r in data["rows"]:
+        if flt and r["line"].lower() not in flt:
+            continue
+        mins = int((r["ts"] + r["delay"] * 60 - now + 30) // 60) if have_clock else None
+        if mins is not None and mins < 0:
+            continue
+        lines.append((r, mins))
+        if first_ok is None and mins is not None and mins >= walk:
+            first_ok = mins
+        if len(lines) >= nrows:
+            break
+    for i in range(4):
+        if i >= nrows:
+            put("r%d" % i, "")
+        elif i < len(lines):
+            r, mins = lines[i]
+            if mins is None:
+                t, col = "--", GREY
+            else:
+                t = "now" if mins <= 0 else "%d'" % mins if mins < 60 else "%02d:%02d" % nf.local_hm(r["ts"] + r["delay"] * 60, std)
+                col = GREY if (stale or mins < walk) else YELLOW if mins < walk + 2 else GREEN
+            put("r%d" % i, "%-3s %-16.16s %4s" % (r["line"][:3], r["to"], t), col)
+        elif i == 0:
+            put("r0", "no matching departures", GREY)
+        else:
+            put("r%d" % i, "")
+    nxt[0] = first_ok
+    if stale:
+        status[0] = "stale: %s (%ds old)" % (err or "slow", age or 0)
+        lamp((255, 0, 0), 0.3)
+    else:
+        status[0] = "ok, %ds old" % (age or 0)
+        if first_ok is None:
+            lamp((255, 0, 0), 0.6)
+        elif first_ok < walk + 2:
+            lamp((255, 180, 0))
+        else:
+            lamp((0, 255, 60))
+
+
+print("[bus] up, settings=%s" % s.all())
+lamp((60, 60, 60))
+render()                                  # "loading..." at once: the FIRST fetch blocks 9-13 s on a real Pico (TLS handshake, bench 20 Nov 2026)
+last_render = 0.0
+while True:
+    b = btn.read()
+    if b is not None and b.press_event:
+        if stop_name(1):
+            which[0] = 1 - which[0]
+            settings_changed()
+        else:
+            feeds.refresh("deps")
+    if feeds.poll() is not None:
+        last_render = 0.0
+    t = time.monotonic()
+    if t - last_render >= 1.0:
+        last_render = t
+        render()
+    c.sleep(0.05)
+```

@@ -1,0 +1,29 @@
+# DEV-174: the maker agent guide (software/agent-guide/) is generated from the brain library
+# (brain-Pico), the manifest spec (here) and the example products (poc). This fails when the
+# committed guide no longer matches those sources, or when an example product fails the
+# validator. Nightly, because brain-Pico and poc change in their own repos.
+name: agent-guide
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: Ecosystem }
+      - uses: actions/checkout@v4
+        with: { repository: buildwithnoknok/brain-Pico, path: brain-Pico }
+      - uses: actions/checkout@v4
+        with: { repository: buildwithnoknok/poc, path: poc }
+      - name: guide matches its sources
+        run: python3 -I Ecosystem/software/tools/build_agent_guide.py --check
+      - name: example products pass the validator
+        working-directory: poc
+        run: >-
+          python3 -I tools/validate_product.py
+          --schema ../Ecosystem/software/product-manifest.schema.json
+          button-light-v1 whack-a-mole-v1 breathing-guide-v1 bus-stop-board-v1

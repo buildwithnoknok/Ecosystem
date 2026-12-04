@@ -1,0 +1,31 @@
+# noknok maker agent guide
+
+> noknok is modular, repairable electronics. Small modules (LED Button, Knob, Buzzer, Display,
+> LED rings, ...) plug into a "brain" (a Raspberry Pi Pico 2 W running CircuitPython) with
+> Qwiic / Stemma QT cables (JST SH 4-pin, I2C) or USB-C. A noknok PRODUCT is two files: a
+> JSON manifest and a Python script (product.py) that the brain runs. You build products by
+> composing existing modules. You never write module firmware.
+
+This guide is for AI agents (and their humans) who build a noknok product. Load ONE file
+and you have everything:
+
+- [llms-full.txt](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/llms-full.txt):
+  the whole guide in one file (workflow, product contract, manifest spec and schema, module
+  API reference, four complete example products).
+
+Or load the parts you need:
+
+- [recipes.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/recipes.md):
+  START HERE. The step-by-step workflow, the rules, the checklist, how to publish.
+- [authoring-products.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/authoring-products.md):
+  the product.py contract, lists vs roles, c.settings, the hard-won gotchas.
+- [product-manifest.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.md)
+  and [product-manifest.schema.json](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json):
+  every manifest field, and the schema the validator checks.
+- [modules.md](https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/agent-guide/modules.md):
+  the Python API of every module, generated from the brain library.
+- [poc repo](https://github.com/buildwithnoknok/poc): 20+ real products (manifests/, scripts/),
+  the validator (tools/validate_product.py) and a PC simulator (tools/sim/).
+
+Licence: this guide CC BY-SA 4.0, code MIT. Written by the noknok team with the help of AI.
+Safety and licence notes: https://buildwithnoknok.github.io/safety-and-license/
