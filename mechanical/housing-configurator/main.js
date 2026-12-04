@@ -991,7 +991,17 @@ function rocketNose() {
   const R = ROCKET, a = R.noseA, b = R.noseB, t = Math.atan(b/a), rc = a*Math.cos(t), zc = b*Math.sin(t), outer = [[a, 0]];
   for (let i=1; i<=16; i++) { const u = t*i/16; outer.push([a*Math.cos(u), b*Math.sin(u)]); }
   outer.push([3, zc + (rc - 3)]);
-  return extrudeRotate({ segments:96 }, ccwPoly([...outer, [0, outer[outer.length-1][1]], [0, outer[outer.length-1][1] - R.wall], ...offsetPoly(outer, -R.wall).reverse()]));
+  // INNER skin (2026-12-04, Bambu Studio: "floating regions"): the plain offset ended in a ceiling that hung DOWN to
+  // the axis (a small inverted cone), so printed opening-down its lowest point was an island with nothing below.
+  // Now the inner 45 deg cone stops where it meets a FLAT ceiling R.wall under the tip: a short bridge, attached to
+  // the wall. The base ring is forced flat at z 0 (the offset left it 0.05 mm below the bed).
+  const ztop = outer[outer.length-1][1], zceil = ztop - R.wall;
+  const inner = offsetPoly(outer, -R.wall);
+  inner[0][1] = 0;
+  const [p1, p0] = [inner[inner.length-1], inner[inner.length-2]];          // inner cone line, continued up to the ceiling
+  const rCeil = p0[0] + (p1[0] - p0[0]) * (zceil - p0[1]) / (p1[1] - p0[1]);
+  inner[inner.length-1] = [rCeil, zceil];
+  return extrudeRotate({ segments:96 }, ccwPoly([...outer, [0, ztop], [0, zceil], ...inner.reverse()]));
 }
 
 // ---- 2. MOON AND STARS lantern: wide tube (ø76) after a 45° flare out of the bayonet, OPEN at the top, 1.6 mm wall,
