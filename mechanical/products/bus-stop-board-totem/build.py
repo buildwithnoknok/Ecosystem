@@ -14,7 +14,8 @@ World frame: X right, Y away from the viewer, Z up (you look from -Y). Parts:
              (2 screws from below in head recesses), the button pedestal, the outlet grille, a cable notch and channel.
   totem    - the panel: 56 wide, 15 deep, 110 tall, standing on the lid, Y 31-46 (r2: moved 6 mm forward for
              stability; r1 stood flush with the back of the base). Hollow shell open at the back and at the bottom; the noknok Display sits behind a
-             window in its upper face, so there is no separate sign and no frame to see. Prints FACE DOWN.
+             window in its upper face, so there is no separate sign and no frame to see. "noknok / Bus Stop" is
+             engraved below the screen (45 deg V, no bridges; print the first layer in another colour). Prints FACE DOWN.
   cover    - back cover of the totem, flat, with chimney slots at the top.
   pedestal - LED Button housing, centred on the base and on the totem, right in front of the totem. It stands 5.7 mm
              proud of the lid because at X = 0 the button is over the Pico 2 W: the raise keeps the LED Button's
@@ -28,7 +29,7 @@ import os, sys, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import cadquery as cq
-from nk_cad import box, cyl, union, to_mesh, volume, MODULES, PICOHUB, PCB_T, M25_PILOT, M25_CLEAR
+from nk_cad import box, cyl, union, to_mesh, volume, engrave, MODULES, PICOHUB, PCB_T, M25_PILOT, M25_CLEAR
 
 _spec = importlib.util.spec_from_file_location("bsb_v2", os.path.join(HERE, "..", "bus-stop-board-slim", "build.py"))
 v2 = importlib.util.module_from_spec(_spec)
@@ -55,6 +56,10 @@ TY0 = 31.0                    # totem front face (r1: 37, back flush with the ba
 TR = 5.0                      # top corner radius (bottom corners stay square: they stand on the lid)
 DU = TW / 2 - DISP["feature"][1]   # Display PCB origin in totem coords: window centred (u 8.2, 6.2 mm for the W plug)
 DV = TH - 14.0 - DISP["h"]         # 14 mm "header" above the Display PCB, like the tpg sign
+# engraved text below the screen (r3): (text, font size, centre v). The free face runs from the pedestal top (v 5.7)
+# to the window bottom (v 71.8); the two lines sit centred in it. Lilita One = the noknok wordmark font.
+TEXT = (("noknok", 14.0, 47.0), ("Bus Stop", 10.0, 31.0))
+TEXT_D = 1.2                  # engraving depth (45 deg V, 6 layers); the front plate is 2.0
 BLK_V = 16.0                  # bottom corner blocks: lid screws from below (pilot along v) + cover screws (along z)
 SCREW_U = WALL + 2.9          # 4.9: cover screws and lid screws share this column on both sides
 COVER_V = (12.0, TH - WALL - 2.9)
@@ -82,7 +87,8 @@ def led_xy(lx, ly):
 
 def totem_to_world(w):
     """Totem local (u right, v up, z = 0 front face, -SD back) -> world: X = TX0 + u, Y = TY0 - z, Z = LID_Z1 + v."""
-    return w.rotate((0, 0, 0), (1, 0, 0), 90).translate((TX0, TY0, LID_Z1))
+    w = w.rotate((0, 0, 0), (1, 0, 0), 90).translate((TX0, TY0, LID_Z1))
+    return cq.Workplane("XY").add([x.fix() for x in w.vals()])     # the rotation can trip OCC's tolerance check
 
 
 def outline(u0, u1, v0, v1_, z0, z1, r):
@@ -128,7 +134,9 @@ def totem():
     s = s.union(union(*adds))
     _, fx, fy, fw, fh = DISP["feature"]                             # window frames the whole glass
     s = s.cut(box(DU + fx - fw / 2, DU + fx + fw / 2, DV + fy - fh / 2, DV + fy + fh / 2, -SF - 1, 1))
-    return s
+    for (txt, size, v) in TEXT:                                     # engraved into the face (on the bed when printed)
+        s = s.cut(engrave(txt, size, TW / 2, v, depth=TEXT_D))
+    return cq.Workplane("XY").add(s.val().fix())
 
 
 def cover():

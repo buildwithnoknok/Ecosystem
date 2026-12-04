@@ -16,9 +16,11 @@ Standard housing: the colour is the customer's filament.
 **Status: designed and checked by computer only (4 Dec 2026, DEV-329). NOTHING IS PRINTED YET.**
 Revision 2 (4 Dec 2026, Christopher): totem 6 mm forward towards the base centre (tips back at 26.5 instead of 23.8
 degrees), LED Button centred on the base and on the totem (on a pedestal), totem screws with proper head recesses.
+Revision 3 (4 Dec 2026, Christopher): "noknok / Bus Stop" engraved below the screen, for a two-colour first layer.
 
 ![assembled, front, from behind](out/preview_assembly.png)
 ![cover off: Display and cable inside the totem](out/preview_open_back.png)
+![printed with a dark first layer: the engraving shows in the body colour](out/preview_two_colour.png)
 
 ## Why a full-width totem and not two poles
 
@@ -43,13 +45,17 @@ behind the centre (see "Stability").
 | --- | --- | --- |
 | `bus-stop-board-totem_base.stl` | 1x, as is (floor down) | **v2's base, unchanged** (same code): tray 86 x 52 x 30, 4 hub standoffs, 7.5 mm plug gap in front, USB-C power slot at the back, side vents, ledges for the lid, 4 side screws |
 | `bus-stop-board-totem_lid.stl` | 1x, **top down** (as in the STL) | Flat lid inside the tray walls (82 x 48 x 4). Printed top down, so its top surface is smooth and the two head recesses for the totem screws open upward. Cable notch (33 x 11) under the totem, a cable channel 6 x 2.5 mm in its underside from the notch to the front gap (it opens upward in the print pose, so no bridge), pedestal opening, outlet grille |
-| `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display bosses, 2 cover bosses at the top, 2 corner blocks at the bottom (lid screw from below + cover screw from behind) |
+| `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display bosses, 2 cover bosses at the top, 2 corner blocks at the bottom (lid screw from below + cover screw from behind). "noknok" (Lilita One 14, 44 mm wide) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
 | `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. 4 countersunk screws, 5 chimney slots at the top |
 | `bus-stop-board-totem_pedestal.stl` | 1x, top down | LED Button housing 26.6 x 26.6, standing 5.7 mm proud of the lid, centred on the base and on the totem. Key opening 16.4 x 16.2 in a 1.2 mm plate, 2 LED bosses, a skirt that sits in the lid with v2's 0.35 mm snap bumps, a plug slot in the skirt's front wall |
 
 **Design notes**
 - The **Display window is centred** on the panel; the Display's W socket is on the left, with 6.2 mm for the plug.
   There is a 14 mm "header" above the screen (room for a logo sticker, like the red tpg header).
+- **Engraved text below the screen:** "noknok" in Lilita One (the wordmark font) and "Bus Stop" below it, centred
+  between the screen window and the pedestal. The letters are cut as a 45 degree V, one 0.2 mm step per layer, each step
+  0.2 mm narrower. Printed face down, no layer has to bridge across a letter stroke: every step is a 45 degree overhang,
+  and the widest flat spot left at the bottom of the V is 0.73 mm (thick strokes; `lib/check_floors.py`).
 - **Chimney:** the lid notch opens the base into the totem, and the cover has 5 slots at the top. Warm air from the
   PicoHub can rise through the panel and out at the top, on top of v2's side inlets and lid grille.
 - **Why the button stands on a pedestal:** centred on the base (X = 0), the LED Button is over the Pico 2 W. In v2's
@@ -66,13 +72,20 @@ Overhang check (`lib/check_print.py`), every patch inspected:
 
 | Part | What overhangs | OK because |
 | --- | --- | --- |
-| totem | the tops of the 2 lid-screw pilots (d2.4, 8 mm long, horizontal in the print pose) | screw-hole tops |
+| totem | the tops of the 2 lid-screw pilots (d2.4, 8 mm long, horizontal in the print pose); the 0.2 mm steps of the engraved text (check_print counts them as about 370 mm2 of "overhang") | screw-hole tops; the text steps are a 45 degree V, widest flat spot 0.73 mm (`lib/check_floors.py`) |
 | lid | the tops of the 4 side-screw pilots (d2.4, 5 mm); the head recesses open upward | screw-hole tops |
 | cover | nothing | |
 | pedestal | the 2 LED bosses where the key opening cuts them (3 mm) and the 2 snap bumps (0.4 mm) | same as v2's pod |
 | base | the same as v2: USB slot (15 mm bridge), vent tops | unchanged v2 part |
 
 The totem and the cover lie flat (110 mm long, 13.4 and 1.6 mm high): no brim needed, and nothing tall to wobble.
+
+**Two colours for the text (totem only):** the face lies on the bed, so the first layer IS the face. Print the first
+layer in one colour and the rest in another: the face takes the first colour and the engraved letters show the second.
+In Bambu Studio: slice, then on the layer slider right-click layer 2 (0.2-0.4 mm) > "Add color change" (with an AMS) or
+"Add pause" (swap the filament by hand). The first layer must be 0.2 mm. A dark first colour over a light body works
+best: one 0.2 mm layer of a light colour lets a dark body show through. The rounded front edge then shows a thin frame
+in the body colour too (the chamfer starts above the first layer).
 
 Order for the first prints: **pedestal** (small: LED Button fit, key travel, snap) > **totem** (the Display window against
 a real Display) > **lid** > **cover** > base. If you already printed v2's base, reuse it: it is the same part.
@@ -103,7 +116,7 @@ a real Display) > **lid** > **cover** > base. If you already printed v2's base, 
 ## Numbers you may want to change (top of `build.py`)
 
 `TW` totem width (56), `TY0` totem position (31), `TH` follows from `T` (140), `DV` screen height (14 mm header),
-`PX`/`PY`/`RAISE` button position and height, `NOTCH_X` / `GROOVE_X` cable notch and channel. The base and module numbers
+`PX`/`PY`/`RAISE` button position and height, `TEXT` (text, size, height) and `TEXT_D` (1.2) for the engraving, `NOTCH_X` / `GROOVE_X` cable notch and channel. The base and module numbers
 come from v2's `build.py` (imported: if v2's tray changes, v3's base changes with it), v1's `build.py` and `lib/nk_cad.py`.
 
 ## What is checked and what is NOT
@@ -111,7 +124,8 @@ come from v2's `build.py` (imported: if v2's tray changes, v3's base changes wit
 Checked by computer (`build.py`, `lib/check_print.py`): every part is one valid, watertight solid. No part touches the
 PicoHub, the Pico 2 W, the Display, the Display's W plug, the LED Button or its plug's way to the front gap. A 20 x 7.5
 mm cable path from the lid notch up into the totem, a 5 x 2.2 mm cable in the lid channel and the LED cable's drop into the
-front gap are free. The totem screw heads sit inside the lid. The parts do not overlap.
+front gap are free. The totem screw heads sit inside the lid. The parts do not overlap. The engraved text leaves no
+flat spot wider than 0.73 mm (`lib/check_floors.py`, 0.025 mm raster per layer).
 
 ## Stability
 
@@ -136,3 +150,4 @@ NOT checked (needs a print):
   Fine once assembled; handle the loose lid with care.
 - The Display glass offset (`verified: false`, same as v1/v2). The pedestal snap (v2's bump, not printed yet).
 - Whether the chimney actually helps with heat (DEV-146).
+- How the engraving looks: the 0.73 mm floors, the colour change, and whether a light first layer is opaque enough.

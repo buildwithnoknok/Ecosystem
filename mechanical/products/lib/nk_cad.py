@@ -81,3 +81,87 @@ def to_mesh(shape, path_stl, tol=0.02, ang=0.1):
 
 def volume(w):
     return sum(s.Volume() for s in w.solids().vals())
+
+
+def _offset(w, d):
+    """2D offset of a closed planar wire: d > 0 grows the enclosed area, d < 0 shrinks it (checked by area, because the
+    sign OCC uses depends on the wire's winding). OCC fails on some glyph outlines (Lilita One "u", "S"); then offset a
+    polygon copy of the outline (a point every 0.05 mm, far below what a 0.4 mm nozzle can show)."""
+    a0 = cq.Face.makeFromWires(w).Area()
+
+    def right(out):
+        if not out or any(x.wrapped.IsNull() for x in out):
+            return False
+        a = sum(cq.Face.makeFromWires(x).Area() for x in out)
+        if not (a > a0 if d > 0 else a < a0):
+            return False
+        # OCC's arc offset of some glyphs (Lilita One "s") is a fine-looking wire whose solid is invalid
+        return all(cq.Solid.extrudeLinear(_up(x), cq.Vector(0, 0, 0.2)).isValid() for x in out)
+
+    n = max(40, int(w.Length() / 0.05))
+    poly = cq.Wire.makePolygon([w.positionAt(i / n) for i in range(n)], close=True)
+    for src, kind in ((w, "arc"), (poly, "intersection")):
+        for sd in (d, -d):
+            try:
+                out = src.offset2D(sd, kind)
+                if right(out):
+                    return out
+            except Exception:
+                pass
+    raise ValueError("offset failed")
+
+
+def _up(w):
+    """Planar face from a closed wire, normal +Z. A polygon wire wound the other way gives a face pointing down, and the
+    solid extruded from it is inside-out for the booleans (it left a loose island in the "u")."""
+    f = cq.Face.makeFromWires(w)
+    return f if f.normalAt().z > 0 else cq.Face(f.wrapped.Reversed())
+
+
+FONT_LILITA = __import__("os").path.join(__import__("os").path.dirname(__file__), "fonts", "LilitaOne-Regular.ttf")
+
+
+def engrave(txt, size, x, y, depth=1.2, step=0.2, font=FONT_LILITA):
+    """Solid to CUT for text engraved into a face that lies on the print bed (face at z = 0, material below, z < 0).
+
+    The letters narrow by `step` per `step` of depth (a 45 deg V, built as one step per 0.2 mm layer), so no layer has to
+    bridge across a letter stroke: printed face down, every step is a 45 deg overhang, like any other wall. Strokes wider
+    than 2 x depth keep a small flat floor (width = stroke - 2 x depth). Printing the first layer in another colour makes
+    the letters show the second colour. Holes in letters (o, B) grow by the same step, so the counters stay standing.
+    Lilita One = the noknok wordmark font (SIL OFL 1.1, lib/fonts/OFL.txt)."""
+    t = cq.Workplane("XY").text(txt, size, 1.0, fontPath=font, halign="center", valign="center")
+    letters = []
+    n = int(round(depth / step))
+    for f in t.faces("<Z").vals():
+        out = None                                     # one letter (glyph face) at a time, checked on its own
+        for k in range(n):
+            d = k * step
+            try:
+                outs = [f.outerWire()] if d == 0 else _offset(f.outerWire(), -d)
+            except Exception:
+                break
+            outs = [w for w in outs if cq.Face.makeFromWires(w).Area() > 0.3]    # smaller: below a 0.4 mm nozzle
+            if not outs:
+                break
+            z0, z1 = -(k + 1) * step, (0.01 if k == 0 else -k * step + 0.01)
+            # fix(): moving a solid to its step height can trip OCC's tolerance check (same as the totem rotation)
+            steps = [cq.Solid.extrudeLinear(_up(w), cq.Vector(0, 0, z1 - z0)).translate((0, 0, z0)).fix() for w in outs]
+            if not all(st.isValid() for st in steps):
+                break                                  # a self-touching sliver: the V ends one step earlier
+            layer = None
+            for st in steps:
+                layer = cq.Workplane("XY").add(st) if layer is None else layer.union(cq.Workplane("XY").add(st))
+            for iw in f.innerWires():
+                hole = iw if d == 0 else _offset(iw, d)[0]
+                layer = layer.cut(cq.Workplane("XY").add(cq.Solid.extrudeLinear(_up(hole), cq.Vector(0, 0, 2.0)).translate((0, 0, z0 - 0.5)).fix()))
+            if not layer.solids().vals() or not all(st.isValid() for st in layer.solids().vals()):
+                break                                  # the grown hole ate the stroke: the V ends here
+            nxt = layer if out is None else out.union(layer)
+            if not all(st.isValid() for st in nxt.solids().vals()):
+                break
+            out = nxt
+        if out is not None:
+            letters += out.solids().vals()
+    out = cq.Workplane("XY").add(letters)
+    bb = out.val().BoundingBox() if len(out.vals()) == 1 else cq.Compound.makeCompound(out.vals()).BoundingBox()
+    return out.translate((x - (bb.xmin + bb.xmax) / 2, y - (bb.ymin + bb.ymax) / 2, 0))

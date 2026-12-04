@@ -29,3 +29,13 @@ for n in ("lid", "totem", "cover", "pedestal"):
     m = load(os.path.join(O, "bus-stop-board-totem_%s.stl" % n))
     render([m], os.path.join(O, "preview_%s.png" % n), views=((35, 35), (-35, 35)), titles=[n + " (print pose)", n + " from below"],
            colors=[COL[n]])
+
+# Two-colour print as Christopher plans it: the first layer (0.2 mm of the face) in one colour, the rest in another.
+# Everything of the totem within 0.2 mm of its front face (world Y 31.0) is drawn dark, deeper surfaces light:
+# the engraved "noknok / Bus Stop" then shows in the body colour on a dark face.
+t = asm["totem"]
+first = t.triangles_center[:, 1] < 31.0 + 0.2
+FIRST, BODY = (0.2, 0.22, 0.28), (0.95, 0.8, 0.35)
+render([t.submesh([first.nonzero()[0]], append=True), t.submesh([(~first).nonzero()[0]], append=True)],
+       os.path.join(O, "preview_two_colour.png"), views=((0, 0),),
+       titles=["front, first layer dark + body light (the engraving shows in the body colour)"], colors=[FIRST, BODY], size=6)

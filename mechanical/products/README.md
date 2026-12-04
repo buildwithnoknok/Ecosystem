@@ -81,6 +81,7 @@ pip install cadquery trimesh numpy matplotlib networkx scipy rtree mapbox_earcut
 python focus-timer/build.py      # parts + STEP + STL in focus-timer/out
 python quiz-buzzers/build.py     # console, 4 pucks, fit coupon
 python lib/check_print.py        # watertight + overhang report for every STL
+python lib/check_floors.py X.stl # engraved text: widest flat spot per layer (ledges ~0.2 mm, real floors wider)
 ```
 
 `*.step` is git-ignored here; rebuilding creates it locally. Module dimensions come from each module's `mechanical/housing.json`
@@ -90,3 +91,5 @@ python lib/check_print.py        # watertight + overhang report for every STL
 ## Licence
 
 Scripts: MIT. STL, STEP, previews and documents: CC BY-SA 4.0. See the [licence overview](../../README.md).
+`lib/fonts/LilitaOne-Regular.ttf` (the noknok wordmark font, copied from the brand repo): SIL Open Font License 1.1,
+see `lib/fonts/OFL.txt`. `lib/nk_cad.py` `engrave()` uses it for engraved text.
