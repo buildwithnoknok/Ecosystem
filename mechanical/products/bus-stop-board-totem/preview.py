@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+# Copyright 2026 noknok (Christopher Houben)
+"""Preview pictures of the Bus Stop Board v3 "totem" housing (run build.py first)."""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from preview import load, render, box_mesh
+O = os.path.join(HERE, "out")
+NAMES = ("base", "lid", "totem", "cover", "pod")
+COL = {"base": (0.55, 0.78, 0.55), "lid": (0.62, 0.45, 0.9), "totem": (0.95, 0.75, 0.3),
+       "cover": (0.85, 0.6, 0.25), "pod": (0.4, 0.7, 0.95)}
+asm = {n: load(os.path.join(O, "_assembly_%s.stl" % n)) for n in NAMES}
+render([asm[n] for n in NAMES], os.path.join(O, "preview_assembly.png"), views=((20, -35), (0, 0), (20, 145)),
+       titles=["assembled, from front-left", "front", "from behind (cover, chimney slots)"], colors=[COL[n] for n in NAMES])
+
+# Open back: cover left off; grey = the Display (behind its window) and the Qwiic cable's way down to the lid notch.
+# World numbers from build.py: totem X -28..28, front Y 37, Display PCB X -19.8..20.2, Z 96..126.
+GREY, DARK = (0.55, 0.55, 0.58), (0.25, 0.25, 0.28)
+extra = [box_mesh(-19.8, 20.2, 40.0, 44.6, 96.0, 126.0)]                 # Display PCB + parts
+cable = [box_mesh(-24.5, -22.5, 44.0, 46.0, 50.0, 112.0),                # W plug, down the left column (beside the PCB)
+         box_mesh(-24.5, 13.0, 44.0, 46.0, 48.0, 50.0),                  # across, above the corner block
+         box_mesh(11.0, 13.0, 40.0, 46.0, 26.5, 50.0),                   # down through the lid notch
+         box_mesh(11.0, 13.0, 3.0, 40.0, 26.5, 28.0)]                    # forward in the lid channel to the front gap (J4)
+names = ("base", "lid", "totem", "pod")
+render([asm[n] for n in names] + extra + cable, os.path.join(O, "preview_open_back.png"), views=((25, 150), (0, 180)),
+       titles=["cover off, from behind: Display (grey), cable (dark)", "cover off, straight from behind"],
+       colors=[COL[n] for n in names] + [GREY] + [DARK] * len(cable), size=6)
+
+for n in ("lid", "totem", "cover", "pod"):
+    m = load(os.path.join(O, "bus-stop-board-totem_%s.stl" % n))
+    render([m], os.path.join(O, "preview_%s.png" % n), views=((35, 35), (-35, 35)), titles=[n + " (print pose)", n + " from below"],
+           colors=[COL[n]])

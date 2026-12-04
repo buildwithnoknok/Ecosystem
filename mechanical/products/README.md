@@ -17,6 +17,7 @@ Made first by the exploration account (20 Nov 2026), reviewed and merged by Theo
 | Quiz Buzzers (poc `quiz-buzzers-v1`) | one console (same wedge: Display + Buzzer) and four team pucks (one LED Button each) | [quiz-buzzers/](quiz-buzzers/README.md): console shell + base, 4 puck bodies, puck base x4 |
 | Bus Stop Board (poc `bus-stop-board-v1`) | 150 mm bus stop: base with PicoHub + weight pocket, pole, Display as the sign, LED Button on top (DEV-329) | [bus-stop-board/](bus-stop-board/README.md): base, top (lid + pole), sign, sign cover, cap, ballast block |
 | Bus Stop Board v2 "slim" (same product) | 140 mm, base 86 x 52 x 30: pole in the middle, Display sign on the right, LED Button on the base (DEV-329) | [bus-stop-board-slim/](bus-stop-board-slim/README.md): base, top (lid + pole), sign, sign cover, button pod |
+| Bus Stop Board v3 "totem" (same product) | 140 mm, like a Geneva tpg stop: one flat panel from the base to the top, Display behind a window in it (no sign frame), cable inside the panel; v2's base and button pod (DEV-329) | [bus-stop-board-totem/](bus-stop-board-totem/README.md): base, lid, totem, cover, button pod |
 
 The same wedge generator (`lib/wedge.py`) serves every product with a Display and a row of controls (Metronome, Stopwatch,
 Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class), not a new design.
@@ -39,6 +40,7 @@ Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class),
 | Puck: deck slap loads (hit it 20 times), key opening 16.4 x 16.2 | **NOT tested** (key opening equals the print-proven configurator value). |
 | Bus Stop Board (all 6 parts) | **NOT printed** (3 Dec 2026). Computer checks only; open points in [bus-stop-board/README.md](bus-stop-board/README.md). |
 | Bus Stop Board v2 "slim" (5 parts) | **NOT printed** (3 Dec 2026). Computer checks only; open points in [bus-stop-board-slim/README.md](bus-stop-board-slim/README.md). |
+| Bus Stop Board v3 "totem" (5 parts) | **NOT printed** (4 Dec 2026). Computer checks only; open points in [bus-stop-board-totem/README.md](bus-stop-board-totem/README.md). |
 
 Do not describe any housing as "fit-tested" except the knob cap and the coupon.
 
