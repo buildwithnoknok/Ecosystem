@@ -35,14 +35,15 @@ solid, so in white or translucent filament it carries light up into the cap.
 - **Knob:** bore 6.2 mm (print-tested on the [Focus Timer](../products/focus-timer/README.md) cap), push until the
   flat lines up. Assumes the Housing Configurator box (knob board 6.0 mm behind a 1.2 mm plate): the stem floats
   0.6 mm above the face. On the Focus Timer wedge (plate 2.0) it floats 0.2 mm.
-- **LED Button:** cross socket 4.15 x 1.30 / 1.20 mm, 3.8 mm deep, in a d5.5 post (standard keycap). The arm widths
-  are **not** print-tested: if the coupon says tight or loose is better, change `MX_ARM_X` / `MX_ARM_Y` by -0.1 / +0.1
-  in `build.py` and rebuild. The bowl is 16.4 mm inside (switch body 15.9 x 15.7), 18.8 mm outside, and its cross
-  lines up with the bowl sides, so the square sits square on the switch.
-- **Key travel:** the bowl skirt sits 4.9 mm above the housing face at rest and 0.9 mm at full press (4 mm travel);
-  the switch top stays 0.6 mm below the bowl ceiling. This assumes the stem top of the switch is **9.5 mm above the
-  housing face** (Cherry datasheet, configurator box). Please measure it on the real button: if it is lower, the skirt
-  touches the face before the click; change `STEM_TOP_ABOVE_FACE` and `SKIRT` in `build.py`.
+- **LED Button:** the fitting copies Christopher's printed and proven *cheese keycap V2* (measured from its STL): cross
+  4.15 mm with 1.35 mm arms in a round d6.0 post, post bottom flush with the skirt, bowl ceiling 5.0 mm above it. So
+  the mushroom sits at the same height on the switch as that keycap, and the key travel is the same. The bowl is
+  16.4 mm inside (wider than the keycap's 15.9, no draft), 18.8 mm outside; its cross lines up with the bowl sides.
+  The mushroom prints with the socket opening **up** (the keycap printed opening down), so print the coupon first:
+  1 dot = arms 1.30, 2 dots = 1.35 (keycap), 3 dots = 1.40. If 1 or 3 fits best, change `MX_ARM_X` / `MX_ARM_Y` in
+  `build.py` and rebuild.
+- **Key travel (estimate):** with the Cherry datasheet heights the bowl skirt sits about 5.9 mm above the housing face
+  at rest and 1.9 mm at full press. That is only for the pictures; the real proof is the keycap, which works.
 - **Spacing:** with both mushrooms side by side, keep the module centres at least **22 mm** apart (caps d18 + d24 leave
   1 mm). Two modules in neighbouring 20 mm tiles are too close.
 - **Cap on stem:** same spigot clearance and crush ribs as the printed lamp shade.

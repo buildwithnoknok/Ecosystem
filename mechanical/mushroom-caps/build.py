@@ -24,10 +24,13 @@ FACE_TOP, GAP = 6.0 + 1.2, 0.6                                   # configurator 
 
 # --- LED Button: Cherry MX switch (KiCad footprint SW_Cherry_MX_1.00u). Heights above the PCB: housing top 11.6
 # (housing.json), stem top 15.2 (Cherry: 18.5 total minus 3.3 pins) -> 9.5 above the housing face (PCB 4.5 + plate 1.2).
-MX_SPAN, MX_ARM_X, MX_ARM_Y, MX_DEPTH = 4.15, 1.30, 1.20, 3.8    # cross socket; arm widths NOT print-tested
-MX_POST_D, MX_TRAVEL = 5.5, 4.0                                  # keycap post (standard), full key travel
-STEM_TOP_ABOVE_FACE = 15.2 - 5.7                                 # ASSUMED from the datasheet, measure before trusting
-SKIRT = 4.6                                                      # skirt bottom this far below the stem top (keycap ~4.8)
+# Socket, post and bowl heights are copied from Christopher's printed and proven "cheese keycap V2" (measured from its STL,
+# 4 Dec 2026): cross 4.15 span x 1.35 arms, round post d6.0, post bottom flush with the skirt, cavity ceiling 5.0 above it.
+MX_SPAN, MX_ARM_X, MX_ARM_Y = 4.15, 1.35, 1.35
+MX_DEPTH, MX_POST_D, MX_CEIL = 5.4, 6.0, 5.0                     # keycap socket 7.0 deep; 5.4 is still deeper than the MX cross
+MX_TRAVEL = 4.0
+STEM_TOP_ABOVE_FACE = 15.2 - 5.7                                 # Cherry datasheet, used only for the press-check picture
+SKIRT = 3.6                                                      # ASSUMED cross length: post bottom this far below the stem top
 BOWL_IN, BOWL_IN_R, BOWL_OUT, BOWL_OUT_R = 16.4, 1.0, 18.8, 2.6   # inner clears the 15.9 x 15.7 switch body
 
 
@@ -127,8 +130,7 @@ def led_stem():
     """Keycap-style stem, built in USE pose (z = 0 at the skirt bottom, opening down). A square bowl swallows the top
     of the switch, the cross post hangs from its ceiling, diamond windows in the bowl let the backlight out. Above the
     bowl a solid 45 degree taper (white filament = light pipe) narrows to the neck and the spigot for the cap."""
-    top = SKIRT                                                   # stem top of the switch, in these coordinates
-    ceil = top + 1.0                                              # cavity ceiling: housing top at full press stays 0.6 below
+    ceil = MX_CEIL                                                # like the keycap: post bottom = skirt bottom = z 0
     taper = 7.4
     neck = ceil + taper
     brim = neck + 1.0
@@ -142,22 +144,22 @@ def led_stem():
                     (SPIGOT_D / 2, tip - 0.4), (SPIGOT_D / 2 - 0.4, tip), (0, tip)])
     s = bowl.union(loft).union(head)
     s = s.cut(cq.Workplane("XY").workplane(offset=-0.1).polyline(rr_pts(BOWL_IN, BOWL_IN_R)).close().extrude(ceil + 0.1))
-    post_bot = top + 0.2 - MX_DEPTH                               # 0.2 air above the stem top inside the socket
+    post_bot = 0.0
     s = s.union(cyl(post_bot, ceil + 0.01, MX_POST_D)).cut(mx_socket().translate((0, 0, post_bot)))
     for k in range(4):                                            # 3 backlight windows per side, pointed top and bottom
         for x in (-4.6, 0.0, 4.6):
             d = (cq.Workplane("YZ").workplane(offset=BOWL_IN / 2 - 0.5)
-                 .polyline([(x, 1.0), (x + 1.2, 2.9), (x, 4.8), (x - 1.2, 2.9)]).close().extrude(3))
+                 .polyline([(x, 0.9), (x + 1.1, 2.6), (x, 4.3), (x - 1.1, 2.6)]).close().extrude(3))
             s = s.cut(d.rotate((0, 0, 0), (0, 0, 1), 90 * k))
     return s, dict(ceil=ceil, brim=brim, post_bot=post_bot)
 
 
 def mx_coupon():
-    """Three bare sockets, opening UP like in the printed stem: 1 / 2 / 3 dots = tight / nominal / loose."""
+    """Three bare sockets, opening UP like in the printed stem: 1 / 2 / 3 dots = arms 1.30 / 1.35 (keycap) / 1.40."""
     global MX_ARM_X, MX_ARM_Y
     base_x, base_y, parts = MX_ARM_X, MX_ARM_Y, None
     H = MX_DEPTH + 1.5
-    for i, d in enumerate((-0.1, 0.0, 0.1)):
+    for i, d in enumerate((-0.05, 0.0, 0.05)):
         MX_ARM_X, MX_ARM_Y = base_x + d, base_y + d
         sock = mx_socket().mirror("XY").translate((0, 0, H))
         p = cyl(0, H, MX_POST_D).union(cq.Workplane("XY").box(6, 7, 1.2, centered=(True, False, False)).translate((0, 2.4, 0)))
