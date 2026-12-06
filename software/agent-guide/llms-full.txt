@@ -94,7 +94,7 @@ module or a module function that does not exist, stop and tell the maker.
    `tools/sim/`, `fakebrain.py` runs a product.py against fake modules and a fake clock:
    ```python
    from fakebrain import Sim
-   sim = Sim(buttons=2, knob=True, display=True, buzzer=True)   # leds16=True for LEDs 16x
+   sim = Sim(buttons=2, knob=True, display=True, buzzer=True)   # leds16=True / leds=True for LEDs 16x / 8x
    sim.tap(0, t=1.0)                 # press LED Button 0 at 1 s
    sim.turn(2.0, 3)                  # turn the knob 3 steps at 2 s
    sim.run("product.py", seconds=10)
@@ -103,7 +103,7 @@ module or a module function that does not exist, stop and tell the maker.
    Copy a `test_*` function from `tools/sim/test_products.py` as a template; check what the
    product shows, plays and lights, not only that it runs. With brain-Pico cloned next to poc,
    `c.clock` and the constants are the real library code. The simulator checks logic, not I2C
-   or real timing. It has no noknok LEDs 8x (use the bench for those).
+   or real timing.
    **A product that goes into the catalog needs this test:** the pull request adds it as a
    `test_<name>` function to `tools/sim/test_products.py`, and the check fails without it.
 6. **Run the validator and fix every ERROR:**
