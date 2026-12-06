@@ -20,7 +20,7 @@ One folder:
 | `product.py` | The script the brain runs. MIT, SPDX header in the first lines. |
 | `README.md` | What the product does, how to wire it, and the licence line: "The script is MIT; the manifest and the picture are CC BY-SA 4.0." |
 | `image.webp` | Optional. A real photo, WebP, 640 x 640 px, transparent background, at most 60 KB. Do not invent one. |
-| `test_<id>.py` | Optional but recommended: a logic test against the PC simulator (step 5). |
+| `test_<id>.py` | A logic test against the PC simulator (step 5). Required for a product that goes into the noknok catalog. |
 
 Firmware, the brain library and the app are NOT yours to change. If the product needs a
 module or a module function that does not exist, stop and tell the maker.
@@ -60,8 +60,12 @@ module or a module function that does not exist, stop and tell the maker.
    sim.run("product.py", seconds=10)
    print(sim.log)                    # (time, what, detail): what was shown, lit, played
    ```
-   Copy a `test_*` function from `tools/sim/test_products.py` as a template. The simulator
-   checks logic, not I2C or real timing. It has no noknok LEDs 8x (use the bench for those).
+   Copy a `test_*` function from `tools/sim/test_products.py` as a template; check what the
+   product shows, plays and lights, not only that it runs. With brain-Pico cloned next to poc,
+   `c.clock` and the constants are the real library code. The simulator checks logic, not I2C
+   or real timing. It has no noknok LEDs 8x (use the bench for those).
+   **A product that goes into the catalog needs this test:** the pull request adds it as a
+   `test_<name>` function to `tools/sim/test_products.py`, and the check fails without it.
 6. **Run the validator and fix every ERROR:**
    `python tools/validate_product.py --folder <your folder>` (poc repo root; Python 3,
    standard library only; add `--json` for machine-readable output). It checks the schema,
@@ -109,7 +113,8 @@ A maker can give you one of these, or write their own in the same shape:
 - [ ] `product.py`: SPDX MIT header, follows the lifecycle, `c.settings` for app values,
       no file writes, no network, no secrets, under 30 KB.
 - [ ] `README.md` with wiring and the licence line.
-- [ ] Simulator test run (or the reason it could not run).
+- [ ] A `test_*` logic test that checks what the product does, passing in the simulator
+      (or the reason it could not run).
 - [ ] `validate_product.py --folder` shows no ERROR.
 
 ## Publishing (the maker does this, not you)
@@ -118,8 +123,9 @@ Everything about noknok products is open. A product reaches the noknok app in on
 
 - **Pull request:** fork `buildwithnoknok/poc`, put the files in `manifests/`, `scripts/`,
   `images/`, propose the product's line in `manifests/catalog.json` (see the poc README,
-  "Contributing a product"), open a pull request. The same validator runs on it. A maker may
-  propose catalog changes, but only the noknok team merges them.
+  "Contributing a product"), open a pull request. The same validator and the simulator tests
+  run on it (a catalog product without a `test_*` function fails). A maker may propose catalog
+  changes, but only the noknok team merges them.
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
 To try it on their own brain first, the maker runs

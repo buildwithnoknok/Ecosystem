@@ -397,8 +397,9 @@ Rules learned on a real Pico 2 W (bench 20 + 23 Nov 2026, weak Wi-Fi, so these a
 - **Show "loading..." before the first fetch** (`feeds.get()` is `None`), and keep showing the last good data when a fetch fails
   (the library keeps it and retries with a backoff; `poll()` never raises).
 - **Time:** `nf.clock_ok()` tells whether the brain's clock is set; the library converts to local time with `nf.local_hm(epoch)`.
-  The clock is set once at boot (no periodic re-sync yet): a brain that has run for weeks drifts by seconds, fine for a bus board.
-- Test the logic on your PC first: `tools/sim/` in the `poc` repo runs a product against a fake brain and recorded provider answers.
+  Both use `c.clock` (noknok.py 1.40+): time zones and summer time, and the brain re-syncs the clock over NTP every 6 h.
+  A product that only shows the time uses `c.clock.local(zone=...)` directly (it returns `None` until NTP set the clock).
+- Test the logic on your PC first (see [Logic test](#logic-test-a-new-product--a-test_-function)): the simulator serves recorded provider answers.
 
 The product still works when the network is away: it shows what it has and says so. A data product that needs the network
 for its main function must say it on the product page (`needs`) and in its first screen.
@@ -421,6 +422,29 @@ For a **role-based** product instead, read
 
 ---
 
+## Logic test: a new product = a `test_*` function
+
+**Every product in the catalog has a logic test** in the poc repo, and the pull request check
+fails for a catalog product without one (DEV-297). `poc/tools/sim/` runs a `product.py` on the PC
+against a fake brain with a fake clock, in seconds:
+
+- Add a `test_<name>` function to `poc/tools/sim/test_products.py` (copy the closest one), script
+  the presses / turns / sensor values (`sim.tap`, `sim.press`, `sim.turn`, `sim.at`), run the
+  product with `script("<name>.py")`, and check what it showed, played and lit. Add the function
+  to the list at the bottom of the file.
+- Run it: `python tools/sim/test_products.py` from the poc repo root, with a brain-Pico clone next
+  to poc (or `NK_BRAIN=<path>`). With brain-Pico the simulator uses the real library code where it
+  can: `c.clock` is the real `noknok.Clock`, the colour and rotation constants come from
+  `noknok.py`, data products use the real `noknok_feeds` with recorded answers.
+- `python tools/sim/test_fakebrain_api.py` checks that the fake brain offers nothing the real
+  `noknok.py` lacks. CI runs it before the product tests, on every pull request and daily.
+- It tests LOGIC (state machine, timing, what is shown and played, that text fits its region),
+  not I2C, real timing or how the screen looks. It is not a replacement for the bench.
+
+Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob/main/tools/sim/README.md).
+
+---
+
 ## Publish checklist
 
 1. Script in `poc/scripts/`, manifest in `poc/manifests/`, picture (optional) in
@@ -439,9 +463,12 @@ For a **role-based** product instead, read
    same check runs on every pull request; WARNINGs are for the human reviewer.
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
    (`--fix-hashes`); `module_firmware` declares a `min` per module type.
-4. Added to `catalog.json` (new product line + bump `catalog_version` + `updated`).
-5. `git push` — the app fetches from `main`, so unpushed = uninstallable.
-6. Bench-test on real hardware: enumerate, run, verify behaviour.
+4. **A `test_*` function** for the product in `poc/tools/sim/test_products.py`, passing
+   (see [Logic test](#logic-test-a-new-product--a-test_-function)). The pull request check fails
+   for a catalog product without one.
+5. Added to `catalog.json` (new product line + bump `catalog_version` + `updated`).
+6. `git push` — the app fetches from `main`, so unpushed = uninstallable.
+7. Bench-test on real hardware: enumerate, run, verify behaviour.
 
 ---
 
@@ -456,5 +483,5 @@ out of scope — products compose existing modules only. **An agent that has not
 loads [`agent-guide/llms-full.txt`](agent-guide/llms-full.txt)**: this guide, the manifest spec,
 the module API generated from `noknok.py`, four example products and the agent workflow in one
 file (DEV-174). **Before you hand a product back,
-run `python tools/validate_product.py --folder <dir>` (poc repo) and fix every ERROR**; it
-is the same check the pull request runs.
+run `python tools/validate_product.py --folder <dir>` (poc repo) and fix every ERROR, and write
+the product's `test_*` logic test**; the pull request runs both.
