@@ -397,8 +397,9 @@ Rules learned on a real Pico 2 W (bench 20 + 23 Nov 2026, weak Wi-Fi, so these a
 - **Show "loading..." before the first fetch** (`feeds.get()` is `None`), and keep showing the last good data when a fetch fails
   (the library keeps it and retries with a backoff; `poll()` never raises).
 - **Time:** `nf.clock_ok()` tells whether the brain's clock is set; the library converts to local time with `nf.local_hm(epoch)`.
-  Both use `c.clock` (noknok.py 1.40+): time zones and summer time, and the brain re-syncs the clock over NTP every 6 h.
-  A product that only shows the time uses `c.clock.local(zone=...)` directly (it returns `None` until NTP set the clock).
+  There is no `c.clock` on the brain at the moment: noknok.py 1.40 added it (DEV-296) and 1.41 took it out again (DEV-337, the brain
+  went deaf after power-up). Do not write a product on `c.clock`; use `nf.local_hm()` / `nf.clock_ok()`. Smart Alarm Maxi 1.0.3 still
+  looks for `c.clock` and shows UTC without it, until DEV-296 comes back.
 - Test the logic on your PC first (see [Logic test](#logic-test-a-new-product--a-test_-function)): the simulator serves recorded provider answers.
 
 The product still works when the network is away: it shows what it has and says so. A data product that needs the network
@@ -434,7 +435,7 @@ against a fake brain with a fake clock, in seconds:
   to the list at the bottom of the file.
 - Run it: `python tools/sim/test_products.py` from the poc repo root, with a brain-Pico clone next
   to poc (or `NK_BRAIN=<path>`). With brain-Pico the simulator uses the real library code where it
-  can: `c.clock` is the real `noknok.Clock`, the colour and rotation constants come from
+  can: the colour and rotation constants come from
   `noknok.py`, data products use the real `noknok_feeds` with recorded answers.
 - `python tools/sim/test_fakebrain_api.py` checks that the fake brain offers nothing the real
   `noknok.py` lacks. CI runs it before the product tests, on every pull request and daily.

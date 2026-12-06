@@ -62,7 +62,7 @@ module or a module function that does not exist, stop and tell the maker.
    ```
    Copy a `test_*` function from `tools/sim/test_products.py` as a template; check what the
    product shows, plays and lights, not only that it runs. With brain-Pico cloned next to poc,
-   `c.clock` and the constants are the real library code. The simulator checks logic, not I2C
+   the constants (and `noknok_feeds`) are the real library code. The simulator checks logic, not I2C
    or real timing.
    **A product that goes into the catalog needs this test:** the pull request adds it as a
    `test_<name>` function to `tools/sim/test_products.py`, and the check fails without it.

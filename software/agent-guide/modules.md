@@ -1011,7 +1011,7 @@ This is the exchange price (EUR/MWh / 10), NOT a consumer tariff.
 
 ### `clock_ok()`
 
-True once the RTC has been set (NTP). Same as c.clock.ok.
+True once the RTC has been set (NTP).
 
 ### `local_hm(epoch, std_hours=1, zone=None)`
 
