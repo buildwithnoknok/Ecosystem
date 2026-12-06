@@ -968,7 +968,9 @@ function voronoiCutters(at, s0, s1, cell, web, depth, seed) {
 }
 
 // ---- 1. KIDS ROCKET: perforated body with 3 fins (print bayonet end down) + a separate nose cone (print tip up).
-// The nose has a thin spigot ring on the body (6 crush ribs) so it presses on; the fins have a 45° underside.
+// The body ends in an 8 mm spigot ring with 6 crush ribs; the nose has an 8 mm skirt that slides over it down to the
+// body shoulder, so the ring is hidden (2026-12-06: without the skirt the nose sat ON the ring, 8 mm of white showed).
+// The fins have a 45° underside.
 const ROCKET = { Hb:88, wall:2.0, spig:8, noseA:29.8, noseB:24 };
 function rocketBody(D) {
   const R = ROCKET, g = domeGeo(D), outer = [];
@@ -1001,7 +1003,12 @@ function rocketNose() {
   const [p1, p0] = [inner[inner.length-1], inner[inner.length-2]];          // inner cone line, continued up to the ceiling
   const rCeil = p0[0] + (p1[0] - p0[0]) * (zceil - p0[1]) / (p1[1] - p0[1]);
   inner[inner.length-1] = [rCeil, zceil];
-  return extrudeRotate({ segments:96 }, ccwPoly([...outer, [0, ztop], [0, zceil], ...inner.reverse()]));
+  const dome = extrudeRotate({ segments:96 }, ccwPoly([...outer, [0, ztop], [0, zceil], ...inner.reverse()]));
+  // SKIRT over the body's spigot ring: same outside as the body top (r = noseA), inside just touching the 6 crush ribs
+  // (rib tips at r 28.05, like the mushroom cap that fits), 0.6 mm 45° lead-in at the opening (on the bed when printed).
+  const ri = 28.05, lead = 0.6, H = R.spig;
+  const skirt = extrudeRotate({ segments:96 }, ccwPoly([[ri + lead, 0], [a, 0], [a, H + 0.01], [ri - 0.26, H + 0.01], [ri, H - 0.25], [ri, lead]]));   // 45° step in to the dome's inner wall (27.8)
+  return union(skirt, translate([0, 0, H], dome));
 }
 
 // ---- 2. MOON AND STARS lantern: wide tube (ø76) after a 45° flare out of the bayonet, OPEN at the top, 1.6 mm wall,
