@@ -4,8 +4,8 @@
 
     python build.py      # writes out/*.stl and *.step (needs: pip install cadquery)
 
-All heights in a stem are measured from its own bottom. Both stems end at the same height above the housing
-face (about 15.6 mm), so the two mushrooms stand level. One cap design fits both stems: print it twice.
+All heights in a stem are measured from its own bottom. Caps: d18 (Knob) and d24 (LED Button), both snap onto the
+same spigot. Fits are flexures (snap fingers, spring tongue), see README.
 """
 import os, math
 import cadquery as cq
