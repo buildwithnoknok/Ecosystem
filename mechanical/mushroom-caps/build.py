@@ -14,13 +14,20 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
 # --- cap (same idea as the lamp shade: brim, dome, 38 degree cone tip, diamond holes, sleeve on 4 spokes)
 SLOPE = 38.0                                                      # cone tip: never flatter than this (as the lamp shade)
-SPIGOT_D, SPIGOT_H, FIT_CLR, CRUSH = 9.6, 4.4, 0.25, 0.28          # prints (Christopher): sleeve 0.15 + ribs 0.00 = very hard,
-                                                                  # sleeve 0.25 + ribs 0.08 clear = no friction. Now ribs 0.03 into the spigot
-SLEEVE_W, SPOKE_W, SPOKE_T = 1.2, 1.8, 1.2
+# SNAP FIT (7 Dec 2026). Press fits with crush ribs flipped between "very hard" and "no friction" for a 0.05-0.1 mm
+# change (Christopher's prints), so they would differ on every printer. Now the cap sleeve is split into 6 thin fingers
+# with a hook that clicks into a groove on the stem's spigot: a finger BENDS, so +/-0.1 mm only changes the click a bit.
+SPIGOT_D, SPIGOT_H = 9.6, 5.6                                     # spigot r 4.8; groove r 4.4 from 3.8 to 4.6 above its base
+SNAP_BORE_R, FINGER_T, FINGERS, SLOT_W = 4.92, 0.7, 6, 0.7        # sleeve bore 0.12 clear of the spigot
+HOOK_R = 4.6                                                      # hook tip: 0.2 under the spigot surface = the click
+SPOKE_W, SPOKE_T = 1.8, 1.2
 
 # --- Knob: Alps EC11E D-shaft, values from products/focus-timer/build.py
 BUSHING_TOP, FLAT_START, SHAFT_END = 11.5, 14.5, 24.5            # above the PCB top
-BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.25           # prints in this 10 mm bore: 6.2 very tight, 6.3 no friction
+BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.4            # loose on purpose: the spring tongue below holds the shaft
+# (prints: a rigid 6.2 bore was very tight, 6.3 had no friction). The flat of the shaft (1.5 from the centre) rests on two
+# rigid lands 0.1 clear (they carry the turning), and a tongue between them is pressed 0.25 into it at its tip.
+FLAT_Y, TONGUE_W, TONGUE_PRESS = -1.6, 3.0, 0.25
 FACE_TOP, GAP = 6.0 + 1.2, 0.6                                   # configurator box: clearance_top + plate
 
 # --- LED Button: Cherry MX switch (KiCad footprint SW_Cherry_MX_1.00u). Heights above the PCB: housing top 11.6
@@ -65,19 +72,36 @@ def cap(R, B, lip, w, rings):
             c = (cq.Workplane("YZ").polyline([(0, z - h / 2), (dw / 2, z), (0, z + h / 2), (-dw / 2, z)]).close()
                  .extrude(R + 1))
             shell = shell.cut(c.rotate((0, 0, 0), (0, 0, 1), 360.0 * (k + off) / n))
-    rsi = SPIGOT_D / 2 + FIT_CLR
-    rso = rsi + SLEEVE_W
-    sleeve = cyl(0, SPIGOT_H - 0.4, 2 * rso).cut(cyl(-1, SPIGOT_H + 1, 2 * rsi))
+    return shell.union(snap_sleeve(R - w))
+
+
+def snap_sleeve(rim):
+    """The cap's fastener: a sleeve on 4 spokes, slit into FINGERS fingers above the spokes, each with a hook near its
+    tip. Printed brim down: the hook's lower face (lead-in) is 45 degrees, its upper face (retention) also 45 degrees,
+    so the cap clicks on and pulls off with about the same force (repairable)."""
+    ri, ro, top = SNAP_BORE_R, SNAP_BORE_R + FINGER_T, 5.05
+    sleeve = revolve([(ri + 0.4, 0), (ro, 0), (ro, top), (ri, top), (ri, 4.97), (HOOK_R, 4.65), (HOOK_R, 4.37),
+                      (ri, 4.05), (ri, 0.4)])
     for k in range(4):                                            # spokes sleeve -> rim
-        s = cq.Workplane("XY").box(R - w - rso + 0.6, SPOKE_W, SPOKE_T, centered=(False, True, False))
-        sleeve = sleeve.union(s.translate((rso - 0.3, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 90 * k))
-    for k in range(6):                                            # crush ribs
-        rib = cq.Workplane("XY").box(0.5, 0.8, SPIGOT_H - 0.4, centered=(False, True, False)).translate((rsi - CRUSH, 0, 0))
-        sleeve = sleeve.union(rib.rotate((0, 0, 0), (0, 0, 1), 60 * k + 30))
-    # 0.4 mm lead-in chamfer at the sleeve opening (on the bed when printed: also takes up the first-layer squish)
-    sleeve = sleeve.cut(cq.Workplane("XY").workplane(offset=-0.01).circle(rsi + 0.4).workplane(offset=0.61)
-                        .circle(rsi - 0.2).loft())
-    return shell.union(sleeve)
+        sp = cq.Workplane("XY").box(rim - ro + 0.6, SPOKE_W, SPOKE_T, centered=(False, True, False))
+        sleeve = sleeve.union(sp.translate((ro - 0.3, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 90 * k))
+    for k in range(FINGERS):                                      # slits from the spoke top to the finger tips
+        slot = cq.Workplane("XY").box(3.0, SLOT_W, 10, centered=(False, True, False)).translate((ri - 1.0, 0, SPOKE_T))
+        sleeve = sleeve.cut(slot.rotate((0, 0, 0), (0, 0, 1), 360.0 * (k + 0.5) / FINGERS))
+    return sleeve
+
+
+def spigot_pts(S):
+    """Spigot above its seat S (where the cap sleeve sits): r 4.8, 45 degree groove down to r 4.4, head, tip chamfer."""
+    return [(4.8, S + 3.4), (4.4, S + 3.8), (4.4, S + 4.6), (4.8, S + 5.0), (4.8, S + 5.2), (4.4, S + 5.6), (0, S + 5.6)]
+
+
+def snap_numbers():
+    """Finger strain at the click: cantilever from the spoke top to the middle of the hook, eps = 1.5 t d / L^2."""
+    L = (4.37 + 4.65) / 2 - SPOKE_T
+    for d in (0.1, 0.2, 0.3):                                     # click depth: weak printer / nominal / tight printer
+        print("  snap finger: click %.1f mm -> strain %.1f %%" % (d, 100 * 1.5 * FINGER_T * d / L ** 2))
+
 
 
 def decorate(stem, z0, z1, r):
@@ -96,15 +120,21 @@ def knob_stem():
     round_end = FLAT_START - bottom
     bore_end = SHAFT_END - bottom + 0.5
     brim = bore_end + 2.0 - SPIGOT_H                              # the shaft end reaches up into the spigot
-    top = brim + SPIGOT_H
-    s = revolve([(0, 0), (5.6, 0), (6.2, 2.5), (6.2, 8.0), (5.4, brim - 1.5), (5.4, brim),
-                 (SPIGOT_D / 2, brim), (SPIGOT_D / 2, top - 0.4), (SPIGOT_D / 2 - 0.4, top), (0, top)])
+    s = revolve([(0, 0), (5.6, 0), (6.2, 2.5), (6.2, 8.0), (5.4, brim - 1.5), (5.4, brim), (4.8, brim)] + spigot_pts(brim))
     s = decorate(s, 2.0, 10.0, 6.2)
     s = s.cut(cyl(-0.1, cb, BUSHING_D + 0.6)).cut(cyl(cb - 0.01, round_end, BORE))
-    flat = BORE / 2 - (FLAT_W + (BORE - SHAFT_D))
     d = cyl(round_end - 0.01, bore_end, BORE).intersect(
-        cq.Workplane("XY").box(2 * BORE, 2 * BORE, 40, centered=(True, False, False)).translate((0, flat, 0)))
-    return s.cut(d), bottom + brim
+        cq.Workplane("XY").box(2 * BORE, 2 * BORE, 40, centered=(True, False, False)).translate((0, FLAT_Y, 0)))
+    s = s.cut(d)
+    # spring tongue: pocket behind the middle of the flat, tongue rooted on the pocket floor, free at the top. Its face
+    # ramps from flush (root) to TONGUE_PRESS into the shaft flat (tip), so the shaft slides in and is held without play.
+    p0, t_top = round_end + 0.5, bore_end - 0.6
+    s = s.cut(cq.Workplane("XY").box(TONGUE_W + 0.8, 3.4 + FLAT_Y + 0.01, bore_end - p0, centered=(True, False, False))
+              .translate((0, -3.4, p0)))
+    face_tip = -1.5 + TONGUE_PRESS                               # shaft flat at -1.5
+    tongue = (cq.Workplane("YZ").polyline([(-2.9, p0 - 0.01), (FLAT_Y, p0 - 0.01), (face_tip, t_top), (-2.9, t_top)]).close()
+              .extrude(TONGUE_W).translate((-TONGUE_W / 2, 0, 0)))
+    return s.union(tongue), bottom + brim
 
 
 def mx_socket():
@@ -147,8 +177,10 @@ def led_stem():
     circ = [(5.4 * math.cos(2 * math.pi * i / n), 5.4 * math.sin(2 * math.pi * i / n)) for i in range(n)]
     loft = (cq.Workplane("XY").workplane(offset=ceil).polyline(rr_pts(BOWL_OUT, BOWL_OUT_R)).close()
             .workplane(offset=taper).polyline(circ).close().loft(ruled=True))
-    head = revolve([(0, neck - 0.01), (5.4, neck - 0.01), (5.4, brim - 0.6), (SPIGOT_D / 2, brim),
-                    (SPIGOT_D / 2, tip - 0.4), (SPIGOT_D / 2 - 0.4, tip), (0, tip)])
+    # 45 degree shoulder (no ledge in the upside-down print); the sleeve's 45 degree mouth sits on it: seat S = brim - 0.52
+    S = brim - 0.52
+    head = revolve([(0, neck - 0.01), (5.4, neck - 0.01), (5.4, S - 0.08), (4.8, S + 0.52)] + spigot_pts(S))
+    brim, tip = S, S + SPIGOT_H
     s = bowl.union(loft).union(head)
     s = s.cut(cq.Workplane("XY").workplane(offset=-0.1).polyline(rr_pts(BOWL_IN, BOWL_IN_R)).close().extrude(ceil + 0.1))
     circ_in = [(FUNNEL_TOP_R * math.cos(2 * math.pi * i / n), FUNNEL_TOP_R * math.sin(2 * math.pi * i / n)) for i in range(n)]
@@ -188,6 +220,14 @@ def mx_coupon():
     return parts
 
 
+def snap_test():
+    """Quick print (about 15 min): a short post with the real spigot (print upright) and a ring with the real snap
+    sleeve (print flat). Click them together and pull apart before printing the mushrooms."""
+    post = revolve([(0, 0), (7.0, 0), (7.0, 1.6), (5.4, 1.6), (5.4, 3.0), (4.8, 3.0)] + spigot_pts(3.0))
+    ring = snap_sleeve(8.2).union(cq.Workplane("XY").circle(9.0).circle(7.6).extrude(SPOKE_T))
+    return post.union(ring.translate((20, 0, 0)))
+
+
 def press_check(stem, info):
     """Ghost the switch (face plate + switch body as a box, without the middle 8 x 8 where the stem slides) at rest and
     at full press; report collisions and the skirt-to-face gap."""
@@ -209,15 +249,17 @@ def main():
     print("knob: brim %.1f above PCB = %.1f above the face" % (knob_brim, knob_brim - FACE_TOP))
     print("led button: brim %.1f above the face at rest" % (STEM_TOP_ABOVE_FACE - SKIRT + info["brim"]))
     press_check(ls, info)
+    snap_numbers()
     flip = lambda p: p.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, info["brim"] + SPIGOT_H))
     for name, part in (("mushroom_cap_knob", cap(**KNOB_CAP)), ("mushroom_cap_ledbutton", cap(**LED_CAP)),
-                       ("mushroom_stem_knob", ks), ("mushroom_stem_ledbutton", flip(ls)), ("mx_fit_coupon", mx_coupon())):
+                       ("mushroom_stem_knob", ks), ("mushroom_stem_ledbutton", flip(ls)), ("mx_fit_coupon", mx_coupon()),
+                       ("snap_test", snap_test())):
         bb = part.val().BoundingBox()
         print(name, "solids", len(part.solids().vals()), "valid", all(v.isValid() for v in part.solids().vals()),
               "size %.1f x %.1f x %.1f, z %.2f" % (bb.xlen, bb.ylen, bb.zlen, bb.zmin))
         shape = cq.Compound.makeCompound(part.solids().vals())
         cq.exporters.export(shape, os.path.join(OUT, name + ".stl"), tolerance=0.01, angularTolerance=0.1)
-        if name != "mx_fit_coupon":
+        if name not in ("mx_fit_coupon", "snap_test"):
             cq.exporters.export(shape, os.path.join(OUT, name + ".step"))
 
 
