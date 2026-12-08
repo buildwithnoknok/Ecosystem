@@ -25,7 +25,7 @@ through the funnel. Print the stem in white or translucent filament.
 
 | File | How many | Filament | Notes |
 | --- | --- | --- | --- |
-| `snap_test.stl` | 1, first | the filament you will use | a short post with the real stem top (upright) and a ring with the real snap fingers (flat). About 15 min. Line up the keys, click the ring on and pull it off 10 times: it should still need a firm pull at the end |
+| `snap_test.stl` | 1, first | the filament you will use | a short post with the real stem top (upright) and a ring with the real snap fingers (flat). About 15 min. Turn the ring until its ribs drop into the grooves, click it on and pull it off 10 times: it should still need a firm pull at the end |
 | `mx_fit_coupon.stl` | optional | any | three MX sockets, opening up as in the stem: 1 dot = arms 1.30, 2 dots = 1.35 (used), 3 dots = 1.40 |
 | `mushroom_cap_knob.stl` | 1 | red or any | d18, brim down |
 | `mushroom_stem_knob.stl` | 1 | white / translucent | upright, shaft hole opening down |
@@ -35,6 +35,7 @@ through the funnel. Print the stem in white or translucent filament.
 0.12 mm layers and a 0.4 nozzle are suggested (small diamond holes, 0.7 mm snap fingers).
 
 ![snap section](out/preview_snap_section.png)
+![cap from below with its two ribs, Knob stem with its two grooves](out/preview_ribs_grooves.png)
 ![snap test](out/preview_snap_test.png)
 
 ## How the parts hold (designed for any printer and filament)
@@ -48,8 +49,10 @@ and every printer and filament differs by about that much. So the fits now hold 
   groove with under 0.1 mm play, so nothing is under load. Finger strain at the click: 1.9 % nominal, 1.0 to 2.9 % for
   a printer 0.1 mm off either way (PLA cracks above about 3 to 4 %). Print 2 had 0.7 mm fingers and a 45 degree
   pull-off face: it clicked well but came off with no resistance after 10 on/offs.
-- **Cap does not turn on the stem: keys.** Two small keys on the stem top sit in two widened slits of the cap's sleeve
-  (0.1 mm clear per side). Line them up when you push the cap on; the cap then turns with the stem.
+- **Cap does not turn on the stem: ribs and grooves.** The sleeve's base ring is a closed circle with two small inward
+  ribs (0.6 x 1 mm, under two of the finger slits). They slide in two grooves (0.9 wide, 0.6 deep) down the stem top,
+  0.15 mm clear per side. Turn the cap until it drops in, then click it down; the cap turns with the stem.
+  (Print 3 had keys in notches cut through the base ring, which weakened the sleeve.)
 - **Knob stem on the shaft: spring tongue.** The shaft hole is 6.25 mm (print 3: 6.4 was too loose even with the tongue). Two rigid lands, 0.1 mm clear
   of the shaft's flat, turn the knob. Between them a 3 mm wide tongue, rooted at the bottom of the flat, presses into
   the flat by up to 0.32 mm at its tip (print 2: 0.25 was a tiny bit loose, no play when turning; real squeeze with the 6.25 hole about 0.2 mm): it pushes the shaft against the far wall, so there is no wobble, and holds it
