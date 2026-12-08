@@ -50,9 +50,9 @@ and every printer and filament differs by about that much. So the fits now hold 
   pull-off face: it clicked well but came off with no resistance after 10 on/offs.
 - **Cap does not turn on the stem: keys.** Two small keys on the stem top sit in two widened slits of the cap's sleeve
   (0.1 mm clear per side). Line them up when you push the cap on; the cap then turns with the stem.
-- **Knob stem on the shaft: spring tongue.** The shaft hole is 6.4 mm (loose on purpose). Two rigid lands, 0.1 mm clear
+- **Knob stem on the shaft: spring tongue.** The shaft hole is 6.25 mm (print 3: 6.4 was too loose even with the tongue). Two rigid lands, 0.1 mm clear
   of the shaft's flat, turn the knob. Between them a 3 mm wide tongue, rooted at the bottom of the flat, presses into
-  the flat by up to 0.32 mm at its tip (print 2: 0.25 was a tiny bit loose, no play when turning): it pushes the shaft against the far wall, so there is no wobble, and holds it
+  the flat by up to 0.32 mm at its tip (print 2: 0.25 was a tiny bit loose, no play when turning; real squeeze with the 6.25 hole about 0.2 mm): it pushes the shaft against the far wall, so there is no wobble, and holds it
   by friction. The press grows from zero at the root, so the shaft slides in without a step.
 - **LED Button:** the cross socket of the proven keycap (all three coupon sizes fitted).
 

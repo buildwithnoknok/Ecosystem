@@ -29,10 +29,10 @@ SPOKE_W, SPOKE_T = 1.8, 1.0
 
 # --- Knob: Alps EC11E D-shaft, values from products/focus-timer/build.py
 BUSHING_TOP, FLAT_START, SHAFT_END = 11.5, 14.5, 24.5            # above the PCB top
-BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.4            # loose on purpose: the spring tongue below holds the shaft
+BUSHING_D, SHAFT_D, FLAT_W, BORE = 7.0, 6.0, 4.5, 6.25           # print 3: 6.4 + tongue 0.32 too loose; the tongue below holds the shaft
 # (prints: a rigid 6.2 bore was very tight, 6.3 had no friction). The flat of the shaft (1.5 from the centre) rests on two
-# rigid lands 0.1 clear (they carry the turning), and a tongue between them is pressed 0.25 into it at its tip.
-FLAT_Y, TONGUE_W, TONGUE_PRESS = -1.6, 3.0, 0.32               # print 2: 0.25 a tiny bit loose
+# rigid lands 0.1 clear (they carry the turning), and a tongue between them is pressed TONGUE_PRESS into it at its tip.
+FLAT_Y, TONGUE_W, TONGUE_PRESS = -1.6, 3.0, 0.32               # print 2: 0.25 a tiny bit loose (with bore 6.4)
 FACE_TOP, GAP = 6.0 + 1.2, 0.6                                   # configurator box: clearance_top + plate
 
 # --- LED Button: Cherry MX switch (KiCad footprint SW_Cherry_MX_1.00u). Heights above the PCB: housing top 11.6
