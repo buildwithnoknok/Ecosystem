@@ -26,8 +26,10 @@ SPIGOT_D, SPIGOT_H = 9.6, 5.6                                     # spigot r 4.8
 SNAP_BORE_R, FINGER_T, FINGERS, SLOT_W = 4.92, 0.8, 6, 0.7        # sleeve bore 0.12 clear of the spigot
 HOOK_R = 4.6                                                      # hook tip: 0.2 under the spigot surface = the click
 RET = math.tan(math.radians(30))                                  # pull-off face: rise per mm of radius (60 deg from the axis)
-KEY_ANGLES = (30.0, 210.0)                                        # under two finger slits: no finger loses its hook
-RIB_W, RIB_R, GROOVE_W, GROOVE_R = 0.6, 4.35, 0.9, 4.2           # rib 0.15 clear per side and at the groove floor
+# Print 4 (8 Dec): ribs 0.6 x 0.45 deep, between spokes: with a little force the ring spread and the cap turned.
+# Now the ribs sit on two spokes (the ring cannot spread there), twice as wide and reach 0.75 into the spigot.
+KEY_ANGLES = (0.0, 180.0)                                         # on the spokes, under two finger slits
+RIB_W, RIB_R, GROOVE_W, GROOVE_R = 1.2, 4.05, 1.4, 3.9            # rib 0.1 clear per side, 0.15 at the groove floor
 SPOKE_W, SPOKE_T = 1.8, 1.0
 
 # --- Knob: Alps EC11E D-shaft, values from products/focus-timer/build.py
@@ -94,7 +96,7 @@ def snap_sleeve(rim):
         sp = cq.Workplane("XY").box(rim - ro + 0.6, SPOKE_W, SPOKE_T, centered=(False, True, False))
         sleeve = sleeve.union(sp.translate((ro - 0.3, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 90 * k))
     for k in range(FINGERS):                                      # slits from the spoke top to the finger tips
-        a = 360.0 * (k + 0.5) / FINGERS
+        a = 360.0 * k / FINGERS                                   # slits at 0, 60 .. deg: two over spokes
         slot = (cq.Workplane("XY").box(3.0, SLOT_W, 12, centered=(False, True, False)).translate((ri - 1.0, 0, SPOKE_T)))
         sleeve = sleeve.cut(slot.rotate((0, 0, 0), (0, 0, 1), a))
     for ka in KEY_ANGLES:                                         # ribs on the closed base ring (printed on the bed),

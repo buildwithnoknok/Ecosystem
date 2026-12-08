@@ -50,8 +50,9 @@ and every printer and filament differs by about that much. So the fits now hold 
   a printer 0.1 mm off either way (PLA cracks above about 3 to 4 %). Print 2 had 0.7 mm fingers and a 45 degree
   pull-off face: it clicked well but came off with no resistance after 10 on/offs.
 - **Cap does not turn on the stem: ribs and grooves.** The sleeve's base ring is a closed circle with two small inward
-  ribs (0.6 x 1 mm, under two of the finger slits). They slide in two grooves (0.9 wide, 0.6 deep) down the stem top,
-  0.15 mm clear per side. Turn the cap until it drops in, then click it down; the cap turns with the stem.
+  ribs (1.2 mm wide, 1 mm high, reaching 0.75 mm into the stem top), each right on a spoke so the ring cannot spread
+  and let the rib ride out. They slide in two grooves (1.4 wide, 0.9 deep) down the stem top, 0.1 mm clear per side
+  (print 4: ribs 0.6 wide between the spokes let the cap turn with a little force). Turn the cap until it drops in, then click it down; the cap turns with the stem.
   (Print 3 had keys in notches cut through the base ring, which weakened the sleeve.)
 - **Knob stem on the shaft: spring tongue.** The shaft hole is 6.25 mm (print 3: 6.4 was too loose even with the tongue). Two rigid lands, 0.1 mm clear
   of the shaft's flat, turn the knob. Between them a 3 mm wide tongue, rooted at the bottom of the flat, presses into
