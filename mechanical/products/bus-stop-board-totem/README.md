@@ -22,6 +22,9 @@ print-confirmed pins), the totem and the button cup pushed into the lid by frict
 lid side screws and the 4 cover screws are left.
 Revision 5 (4 Dec 2026, Christopher): no screws at all. The lid clicks into the tray with 4 flexing latches (the
 configurator's idea), the cover holds with 4 grip pins; the USB-C power hole is centred exactly on J1.
+Revision 6 (8 Dec 2026, first print of base + lid): the base's corners printed open. Cause: v2's outside corner
+radius 7.0 against the inside radius 2.5 left only 0.4 mm of wall on the corner diagonal. The base now has an outside
+radius of 4.1 (inside 2.5 + wall 1.6), so the wall is 1.6 mm all round. v2's own base still has the thin corners.
 
 ![assembled, front, from behind](out/preview_assembly.png)
 ![cover off: Display and cable inside the totem](out/preview_open_back.png)
@@ -51,7 +54,7 @@ behind the centre (see "Stability").
 
 | File | Print | Notes |
 | --- | --- | --- |
-| `bus-stop-board-totem_base.stl` | 1x, as is (floor down) | v2's tray (same code: 86 x 52 x 30, 7.5 mm plug gap in front, side vents, ledges for the lid). The 4 hub standoffs carry **grip pins** instead of screw holes. **4 latch windows** in the side walls (gable top) instead of screw holes. **USB-C hole** 12.8 x 6.8 with round ends, centred exactly on J1 (X -28.0, Z 8.73) |
+| `bus-stop-board-totem_base.stl` | 1x, as is (floor down) | v2's tray (same code, but outside corner radius 4.1 instead of 7.0 so the corners are 1.6 mm thick: 86 x 52 x 30, 7.5 mm plug gap in front, side vents, ledges for the lid). The 4 hub standoffs carry **grip pins** instead of screw holes. **4 latch windows** in the side walls (gable top) instead of screw holes. **USB-C hole** 12.8 x 6.8 with round ends, centred exactly on J1 (X -28.0, Z 8.73) |
 | `bus-stop-board-totem_lid.stl` | 1x, **top down** (as in the STL) | Flat lid inside the tray walls (82 x 48 x 4), smooth top. **4 columns** underneath press the PicoHub onto its pins. **2 ribbed holes** for the totem pegs, a **chamfered hole** for the button cup, a notch from it to the front edge for the LED cable. Cable notch (33 x 11) under the totem, cable channel 6 x 2.5 mm in its underside to the front gap, outlet grille. **4 flexing latches** (arms 8 x 1.2 x 10.5 under the side edges, 45 degree detents) click into the tray's windows |
 | `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display columns with **grip pins**, 2 cover bosses at the top, 2 corner blocks at the bottom (d2.5 holes for the cover pins) with a **peg** underneath (7 x 12.4 x 3.8) that pushes into the lid. "noknok" (Lilita One 14) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
 | `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. **4 columns** press the Display onto its pins. **4 grip pins** (4 mm long) into the totem's bosses, a pry notch at the top edge, 5 chimney slots |

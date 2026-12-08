@@ -179,11 +179,15 @@ def usb_xz():
 def base():
     """v2's tray with: grip pins (configurator gripPeg: 0.10 mm crush ribs, print-confirmed) on the 4 hub standoffs
     instead of screw pilots; no side screw holes (latch windows instead); the USB-C hole centred on J1."""
-    keep, v2.LID_SCREW_Y = v2.LID_SCREW_Y, ()                      # build v2's tray without its side screw holes
+    # Build v2's tray without its side screw holes, and with an outside corner radius that keeps the wall 1.6 mm thick
+    # all round. v2's BR 7.0 against the inside radius 2.5 leaves only 0.4 mm on the corner diagonal: the first print
+    # (8 Dec 2026) showed open, badly printed corners. Outside radius = inside radius + wall = 4.1.
+    keep = (v2.LID_SCREW_Y, v2.BR)
+    v2.LID_SCREW_Y, v2.BR = (), v2.IN_R + v2.WALL
     try:
         t = v2.tray()
     finally:
-        v2.LID_SCREW_Y = keep
+        v2.LID_SCREW_Y, v2.BR = keep
     for (hx, hy) in PICOHUB["holes"]:
         x, y = v2.hub_xy(hx, hy)
         t = t.union(cyl(x, y, 0.0, v2.HUB_Z0, M25_PILOT + 0.2)).union(grip_pin(x, y, v2.HUB_Z0, up=True))
