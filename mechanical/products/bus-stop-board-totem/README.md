@@ -25,6 +25,12 @@ configurator's idea), the cover holds with 4 grip pins; the USB-C power hole is 
 Revision 6 (8 Dec 2026, first print of base + lid): the base's corners printed open. Cause: v2's outside corner
 radius 7.0 against the inside radius 2.5 left only 0.4 mm of wall on the corner diagonal. The base now has an outside
 radius of 4.1 (inside 2.5 + wall 1.6), so the wall is 1.6 mm all round. v2's own base still has the thin corners.
+Revision 7 (9 Dec 2026, print of the totem + cover): the cover was almost impossible to press on. Its pins used the
+PCB-hole numbers (0.10 mm into the ribs), but a printed hole comes out smaller than a drilled one: the cover holes are
+now d2.8 (0.05 mm nominal clearance to the ribs, the print's undersize makes the grip) and the pins 3 mm long. The
+totem-peg and cup ribs got the same lesson (they now just touch nominally). The LED Button is turned so its cable
+leaves the cup at the BACK, between cup and totem, instead of through a slot at the front (Christopher: did not look
+good).
 
 ![assembled, front, from behind](out/preview_assembly.png)
 ![cover off: Display and cable inside the totem](out/preview_open_back.png)
@@ -55,10 +61,10 @@ behind the centre (see "Stability").
 | File | Print | Notes |
 | --- | --- | --- |
 | `bus-stop-board-totem_base.stl` | 1x, as is (floor down) | v2's tray (same code, but outside corner radius 4.1 instead of 7.0 so the corners are 1.6 mm thick: 86 x 52 x 30, 7.5 mm plug gap in front, side vents, ledges for the lid). The 4 hub standoffs carry **grip pins** instead of screw holes. **4 latch windows** in the side walls (gable top) instead of screw holes. **USB-C hole** 12.8 x 6.8 with round ends, centred exactly on J1 (X -28.0, Z 8.73) |
-| `bus-stop-board-totem_lid.stl` | 1x, **top down** (as in the STL) | Flat lid inside the tray walls (82 x 48 x 4), smooth top. **4 columns** underneath press the PicoHub onto its pins. **2 ribbed holes** for the totem pegs, a **chamfered hole** for the button cup, a notch from it to the front edge for the LED cable. Cable notch (33 x 11) under the totem, cable channel 6 x 2.5 mm in its underside to the front gap, outlet grille. **4 flexing latches** (arms 8 x 1.2 x 10.5 under the side edges, 45 degree detents) click into the tray's windows |
+| `bus-stop-board-totem_lid.stl` | 1x, **top down** (as in the STL) | Flat lid inside the tray walls (82 x 48 x 4), smooth top. **4 columns** underneath press the PicoHub onto its pins. **2 ribbed holes** for the totem pegs, a **chamfered hole** for the button cup, an opening from its back edge to the totem's notch for the LED cable. Cable notch (33 x 11) under the totem, cable channel 6 x 2.5 mm in its underside to the front gap, outlet grille. **4 flexing latches** (arms 8 x 1.2 x 10.5 under the side edges, 45 degree detents) click into the tray's windows |
 | `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display columns with **grip pins**, 2 cover bosses at the top, 2 corner blocks at the bottom (d2.5 holes for the cover pins) with a **peg** underneath (7 x 12.4 x 3.8) that pushes into the lid. "noknok" (Lilita One 14) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
-| `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. **4 columns** press the Display onto its pins. **4 grip pins** (4 mm long) into the totem's bosses, a pry notch at the top edge, 5 chimney slots |
-| `bus-stop-board-totem_pedestal.stl` | 1x, **upright** (floor down, as in the STL) | The button **cup** (Christopher's sketch): 22.8 square in the lid, 24.8 above it, rim 8.4 above the lid, open at the top. Floor with **2 columns + grip pins** for the LED Button, a 45 degree shoulder that seats in the lid's chamfer, 6 crush ribs, a plug slot (gable top) in the front wall |
+| `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. **4 columns** press the Display onto its pins. **4 grip pins** (3 mm long) into d2.8 holes in the totem's bosses, a pry notch at the top edge, 5 chimney slots |
+| `bus-stop-board-totem_pedestal.stl` | 1x, **upright** (floor down, as in the STL) | The button **cup** (Christopher's sketch): 22.8 square in the lid, 24.8 above it, rim 8.4 above the lid, open at the top. Floor with **2 columns + grip pins** for the LED Button, a 45 degree shoulder that seats in the lid's chamfer, 6 crush ribs, a plug slot (gable top) in the back wall, toward the totem |
 | `bus-stop-board-totem_keycap.stl` | 1x, top down, **translucent** filament | 28 x 28 cap on the Cherry MX stem. The socket is the print-proven one from `../../mushroom-caps/` (Christopher's cheese keycap V2). Its skirt hangs 1.8 mm over the cup rim |
 
 **Design notes**
@@ -77,8 +83,9 @@ behind the centre (see "Stability").
 - **LED Button without screws, although the Pico is below it:** it is not mounted from below any more. It sits in a
   cup, on two columns with grip pins on the cup's floor, and is **pushed on from above** like a keyboard switch into a
   keyboard. Pressing the key pushes the board further onto its pins. The cup's floor is 0.5 mm above the Pico envelope.
-- **Friction fits** (totem pegs, cup): hole 0.1 mm per side larger than the peg, crush ribs 0.6 wide reaching 0.1 mm into
-  it (the configurator pin's interference), stopping 0.4 mm before the entry so the part starts straight. The totem
+- **Friction fits** (totem pegs, cup): hole 0.1 mm per side larger than the peg, crush ribs 0.6 wide that just touch it
+  nominally (r7; a printed hole comes out undersize, which makes the grip; the 0.10 mm of the PCB pins is too hard in
+  plastic), stopping 0.4 mm before the entry so the part starts straight. The totem
   pegs are flush with its face (they lie on the bed when printed) and leave a 0.8 / 1 mm shoulder at the sides and the
   back, which sits on the lid. The cup's 45 degree shoulder sits in a 45 degree chamfer at the top of its lid hole.
 - **No screws at all (r5).** Lid to tray: 4 flexing arms hang from the lid's side edges; their detents click into
@@ -90,12 +97,12 @@ behind the centre (see "Stability").
 - **USB-C power hole:** centred exactly on J1 (HRO TYPE-C-31-M-12 on the PCB top: centre 1.63 above the PCB). It is
   sized for the cable's overmold (12.4 x 6.4 + 0.2), not for the receptacle: the receptacle's mouth is 0.5 mm inside the
   back wall, which is 1.6 thick, so a receptacle-sized hole would stop the overmold 2.1 mm before the plug seats.
-- **The two openings at the button** (the slot in the cup's front wall and the notch in the lid in front of the cup)
-  are the LED Button's cable way, on purpose: its plug sits under the board, at the height of the lid itself (Z 27-30),
-  and sticks out 4 mm past the board edge, so it has to pass through the cup wall and the lid. Both are hidden under the
-  keycap once assembled.
-- **Both cables stay on bus A**, as in v2: the Display goes to J4, the LED Button to J3. The LED cable leaves the cup
-  through the slot in its front wall and drops through the lid notch (under the keycap) into the front gap.
+- **The LED Button's cable way** (r7: at the back): its plug sits under the board, at the height of the lid itself
+  (Z 27-30), and sticks out 4 mm past the board edge, so it passes through a slot in the cup's back wall and an opening
+  in the lid between the cup and the totem. From above only the 0.6 mm between keycap and totem shows. The cable runs
+  under the totem's front wall into its notch, then forward in the lid channel together with the Display cable.
+- **Both cables stay on bus A**, as in v2: the Display goes to J4, the LED Button to J3. Both run forward in the lid channel to
+  the front gap.
 - Every bed edge is a 45 degree chamfer blended with a radius; every cavity opens upward in its print pose.
 
 ## Printing (Bambu Lab X1 Carbon)
@@ -131,7 +138,7 @@ does NOT fit any more (it has screw holes, v3 needs the pins).
 | --- | --- | --- |
 | Screws | **none** | |
 | Qwiic / JST-SH 4-pin cable **200 mm** | 1 | PicoHub **J4** > channel under the lid > lid notch > up the totem > Display (W socket) |
-| Qwiic / JST-SH 4-pin cable **100 mm** | 1 | PicoHub **J3** > front gap > LED Button (W socket) |
+| Qwiic / JST-SH 4-pin cable **200 mm** | 1 | PicoHub **J3** > front gap > lid channel > under the totem > lid opening behind the cup > LED Button (W socket) |
 | rubber feet d10 x 1 mm, self-adhesive | 4 | flat bottom of the base |
 
 ## Assembly
@@ -141,11 +148,11 @@ does NOT fit any more (it has screw holes, v3 needs the pins).
    open bottom (see the picture above).
 2. **Cover:** press it on (4 pins into the totem's bosses). Its 4 columns now hold the Display.
 3. **Totem into the lid:** cable through the notch, then push the two pegs into their holes until the totem sits flat.
-4. **Button:** plug the 100 mm cable into the LED Button's W socket. Lead it out through the slot in the cup's front
-   wall, then push the LED Button onto the 2 pins in the cup (switch up). Push the keycap onto the switch. Press the cup
-   into the lid from the top, the cable through the notch at the front of the hole.
+4. **Button:** plug the second 200 mm cable into the LED Button's W socket. Lead it out through the slot in the cup's
+   back wall, then push the LED Button onto the 2 pins in the cup (switch up). Push the keycap onto the switch. Feed the
+   cable down through the opening behind the cup hole, then press the cup into the lid from the top.
 5. **Base:** Pico 2 W into the PicoHub, hub onto the 4 pins (USB-C **power** to the back). Lay the Display cable into
-   the channel under the lid and plug it into **J4**; the LED cable goes into **J3**. Push the lid into the tray until
+   the channel under the lid and plug it into **J4**; the LED cable runs in the same channel and goes into **J3**. Push the lid into the tray until
    the 4 latches click (its 4 columns land on the hub corners and hold it).
    To take it apart: push the 4 detents in through the side windows (a pen tip) and lift the lid; the cover lifts off at
    its top notch; the boards pull off their pins by hand.
@@ -161,11 +168,11 @@ come from v2's `build.py` (imported: if v2's tray changes, v3's base changes wit
 ## What is checked and what is NOT
 
 Checked by computer (`build.py`, `lib/check_print.py`): every part is one valid, watertight solid. No part touches the
-PicoHub, the Pico 2 W, the Display, the Display's W plug, the LED Button or its plug's way to the front gap. A 20 x 7.5
-mm cable path from the lid notch up into the totem, a 5 x 2.2 mm cable in the lid channel and the LED cable's drop into the
-front gap are free. The MX switch housing is clear of the keycap, and at full press (4 mm) the keycap touches neither the
-cup, the lid nor the totem (skirt 2.6 mm above the lid). The parts touch only where a crush rib is meant to bite
-(0.1 mm). Columns and pins stand only on the boards' M2.5 holes (keep-out d4.4). A USB-C plug (shell 8.4 x 2.6) and a
+PicoHub, the Pico 2 W, the Display, the Display's W plug, the LED Button or its plug. A 20 x 7.5
+mm cable path from the lid notch up into the totem, a 5 x 2.2 mm cable in the lid channel and the LED cable's 4 x 2 mm way from
+the cup's back slot under the totem to that channel are free. The MX switch housing is clear of the keycap, and at full press (4 mm) the keycap touches neither the
+cup, the lid nor the totem (skirt 2.6 mm above the lid). The parts do not overlap (since r7 the friction ribs just touch
+nominally; the grip pins in the boards' holes bite 0.10 mm, as in the configurator). Columns and pins stand only on the boards' M2.5 holes (keep-out d4.4). A USB-C plug (shell 8.4 x 2.6) and a
 12.4 x 6.4 overmold up to the back wall's inside face pass the USB-C hole. The latch detents sit in their windows
 without touching the tray. The engraved text leaves no
 flat spot wider than 0.73 mm (`lib/check_floors.py`, 0.025 mm raster per layer).
@@ -196,7 +203,9 @@ NOT checked (needs a print):
 - The 28 mm keycap on one MX stem: does it wobble or tilt at the corners? Does the LED light the translucent cap evenly?
 - **The lid latches:** do they click in and hold against the 4 hub columns, and can you open them with a pen tip?
   If they hold too little, raise `LATCH_BITE` (0.6) to 0.8; too hard, 0.4.
-- **The cover pins:** firm enough, and can you lift the cover at the notch?
+- **The cover pins** (d2.8 holes since r7): firm enough, and can you lift the cover at the notch? Tighter: `COVER_HOLE`
+  2.7; looser: 2.9.
+- **Two cables in the lid channel** (6 x 2.5): Qwiic cables are about 2 mm thick; check both lie flat in it.
 - The USB-C hole against your real power cable (overmolds vary; 12.4 x 6.4 is a common size).
 - The cup floor 0.5 mm above the Pico envelope: check with the real Pico 2 W and its headers.
 - The cable in the lid channel over the Pico (0.9 mm above the Pico envelope + 2.5 mm channel, same idea as v2's groove).

@@ -28,8 +28,9 @@ World frame: X right, Y away from the viewer, Z up (you look from -Y). Parts:
   keycap   - translucent cap on the Cherry MX stem; its skirt hangs over the cup rim.
 
 Cable: PicoHub J4 (bus A, front) -> channel in the lid underside, over the Pico -> up through the lid notch
--> inside the totem -> Display W socket. LED Button W socket -> slot in the cup's front wall + lid notch -> down into the
-front gap -> J3.
+-> inside the totem -> Display W socket. LED Button W socket (r7: facing the totem) -> slot in the cup's back wall
+-> lid opening behind the cup, under the totem's front wall -> totem
+notch -> the same lid channel as the Display cable, forward -> front gap -> J3.
 """
 import os, sys, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,17 +75,21 @@ BLK_V = 16.0                  # bottom corner blocks: carry the cover pin holes 
 SCREW_U = WALL + 2.9          # 4.9: cover pin column on both sides
 COVER_V = (12.0, TH - WALL - 2.9)
 NOTCH_X = 14.0                # lid notch for the cable: X -14..19 (to the channel), under the totem's hollow
-GROOVE_X, GROOVE_W, GROOVE_D = 16.0, 6.0, 2.5   # cable channel under the lid, over the Pico, notch -> front gap (J4)
+GROOVE_X, GROOVE_W, GROOVE_D = 16.0, 6.0, 2.5   # cable channel under the lid, over the Pico, notch -> front gap (J4, and J3 for the LED cable)
 # r4 friction fit, totem -> lid: one peg under each corner block, 1 mm shoulder all round, in a lid hole 0.1 mm per
 # side larger; crush ribs on the hole walls reach 0.1 mm into the peg (the configurator pin's 0.10, print-confirmed)
 PEG_U = ((0.8, 7.8), (TW - 7.8, TW - 0.8))      # totem u ranges (side wall + corner block; 0.8 mm shoulder outside)
 PEG_Z = (-FD + 1.0, 0.0)                        # totem z range: flush with the face (it lies on the bed when printed),
                                                 # 1 mm shoulder at the back
 PEG_H = 3.8                                     # into the 4.0 lid; never pokes out below
-FIT_CLR, RIB_W, RIB_PROUD, RIB_LEAD = 0.1, 0.6, 0.2, 0.4
+FIT_CLR, RIB_W, RIB_PROUD, RIB_LEAD = 0.1, 0.6, 0.1, 0.4   # ribs just touch the peg nominally (r6 had 0.1 into it):
+                              # printed holes come out undersize, which gives the grip (see COVER_HOLE)
 # r5: no screws at all
-COVER_PIN = 4.0               # cover -> totem: 4 grip pins this long in d2.5 holes in the totem bosses (configurator ribs)
-COVER_HOLE = 2.5              # = the M2.5 hole the pin is made for
+COVER_PIN = 3.0               # cover -> totem: 4 grip pins this long in holes in the totem bosses
+COVER_HOLE = 2.8              # print 9 Dec 2026: d2.5 (the PCB-hole value, 0.10 mm into the ribs) made the cover almost
+                              # impossible to fit. A PRINTED hole comes out smaller than a drilled PCB hole, so plastic in
+                              # plastic gets 0.05 mm nominal clearance to the ribs (r 1.35 in r 1.40); the print's undersize
+                              # makes the grip. Same lesson as the mushroom caps (ribs 0.08 clear).
 # lid -> tray: 4 flexing latches (housing configurator idea): an arm hangs from the lid edge, its 45 deg detent clicks
 # into a window in the tray's side wall. To open, push the detents in through the windows (a pen tip) and lift the lid.
 LATCH_Y = (18.0, 40.0)        # clear of the lid's hub columns (Y 9.4-13.4, 44.9-48.9) and the vents' Z
@@ -123,9 +128,10 @@ CAP_SKIRT = RIM_TOP - 1.8                        # 36.6: skirt overlaps the rim 
 
 
 def led_xy(lx, ly):
-    """LED Button payload coords -> world, turned 90 deg so its W socket points to the front (-Y): the cable drops
-    through the lid notch into the front gap, where J3 is."""
-    return (PX - (ly - 10.0), PY + (lx - 10.0))
+    """LED Button payload coords -> world, turned so its W socket points BACK (+Y), to the totem (r7, Christopher: the
+    cable slot in front did not look good). The plug ends 0.6 mm in front of the totem face; the cable goes down
+    through the lid opening between cup and totem, into the totem's notch and forward in the lid channel to J3."""
+    return (PX + (ly - 10.0), PY - (lx - 10.0))
 
 
 def totem_to_world(w):
@@ -283,9 +289,10 @@ def lid():
     h = CUP_OUT / 2 + FIT_CLR
     l = l.cut(rrect(PX - h, PX + h, PY - h, PY + h, LID_Z0 - 1, LID_Z1 + 1, 2.0 + FIT_CLR))
     l = l.cut(seat_block(PX, PY, RIM_OUT + 2 * FIT_CLR, SEAT_Z, LID_Z1 + 1, 3.0 + FIT_CLR, SHOULDER))
-    # LED Button cable: notch from the cup hole to the lid's front edge, under the keycap, into the front gap (J3)
+    # LED Button cable: opening from the back of the cup hole to the totem's notch (under the totem's front wall);
+    # from above only the 0.6 mm between keycap and totem shows
     sx_, _ = led_xy(3.1, 15.5)
-    l = l.cut(box(sx_ - 4.0, sx_ + 4.0, IN_Y0 - 1, PY - h + 0.5, LID_Z0 - 1, LID_Z1 + 1))
+    l = l.cut(box(sx_ - 4.0, sx_ + 4.0, PY + h - 0.5, TY0 + SF + 0.5, LID_Z0 - 1, LID_Z1 + 1))
     # latches into the tray's side walls (no screws)
     for sx in (-1, 1):
         for y in LATCH_Y:
@@ -313,17 +320,17 @@ def pedestal():
         pass
     i_ = CUP_IN / 2
     p = p.cut(rrect(PX - i_, PX + i_, PY - i_, PY + i_, FLOOR_Z0 + FLOOR_T, RIM_TOP + 1, 1.0))
-    adds = ribs_on_rect(PX - o, PX + o, PY - o, PY + o, FLOOR_Z0 + RIB_LEAD, SEAT_Z, [PX + 5.0], [PY - 5.0, PY + 5.0], False)
+    adds = ribs_on_rect(PX - o, PX + o, PY - o, PY + o, FLOOR_Z0 + RIB_LEAD, SEAT_Z, [PX - 5.0], [PY - 5.0, PY + 5.0], False)
     for (lx, ly) in BTN["holes"]:                                  # 2 columns + grip pins: the LED Button pushes on from above
         x, y = led_xy(lx, ly)
         adds.append(cyl(x, y, FLOOR_Z0 + FLOOR_T - 0.01, LED_BOT, POST_D))
         adds.append(grip_pin(x, y, LED_BOT, up=True))
     p = p.union(union(*adds))
-    # plug slot in the front wall at the W socket (gable top: no bridge in the upright print)
+    # plug slot in the BACK wall at the W socket, toward the totem (gable top: no bridge in the upright print)
     sx_, _ = led_xy(3.1, 15.5)
     pts = [(sx_ - 4.0, FLOOR_Z0 - 1), (sx_ + 4.0, FLOOR_Z0 - 1), (sx_ + 4.0, LED_BOT + 0.3), (sx_, LED_BOT + 4.3),
            (sx_ - 4.0, LED_BOT + 0.3)]
-    return p.cut(v2.xz_prism(pts, PY - r_ - 1, PY - i_ + 0.01))
+    return p.cut(v2.xz_prism(pts, PY + i_ - 0.01, PY + r_ + 1))
 
 
 def keycap():
@@ -363,12 +370,15 @@ def ghosts():
     sw = box(PX - 7.95, PX + 7.95, PY - 7.85, PY + 7.85, LED_TOP + 0.01, LED_TOP + 11.6).cut(box(PX - 4, PX + 4, PY - 4, PY + 4, 0, 60))
     g["mx_switch"] = sw                                            # MX housing; the stem slides in the middle 8 x 8
     sx_, sy_ = led_xy(3.1, 15.5)
-    g["led_plug"] = box(sx_ - 3.0, sx_ + 3.0, PY - 14.0, sy_ + 2.0, LED_BOT - 3.0, LED_BOT - 0.01)
+    g["led_plug"] = box(sx_ - 3.0, sx_ + 3.0, sy_ - 2.0, PY + 14.0, LED_BOT - 3.0, LED_BOT - 0.01)
     jx, jz = usb_xz()                                               # USB-C power plug in J1: metal shell, overmold
     g["usb_plug"] = box(jx - 4.2, jx + 4.2, v2.HUB_Y0 + 40 + 0.81, BD + 1, jz - 1.3, jz + 1.3)
     g["usb_overmold"] = (cq.Workplane("XZ").workplane(offset=-(BD - v2.WALL)).center(jx, jz)    # rounded, 12.4 x 6.4
                          .slot2D(USB_HOLE_W - 0.4, USB_HOLE_H - 0.4).extrude(-15))
-    g["led_cable"] = box(sx_ - 2.0, sx_ + 2.0, PY - 14.0, PY - 12.0, HUB_Z0 + PCB_T + 1.0, LED_BOT - 3.0)
+    # LED cable: down behind the plug into the lid opening, back under the totem's front wall into its notch, right
+    # to the lid channel (it shares it with the Display cable: 2 cables of about 2 mm in 6 x 2.5), forward to the gap
+    g["led_cable"] = box(sx_ - 2.0, sx_ + 2.0, PY + 12.5, TY0 + SF + 2.0, LID_Z0 + 0.05, LID_Z0 + 2.05)
+    g["led_cable_across"] = box(sx_ - 2.0, GROOVE_X + 2.0, TY0 + SF + 0.1, TY0 + SF + 2.0, LID_Z0 + 0.05, LID_Z0 + 2.05)
     return g
 
 
