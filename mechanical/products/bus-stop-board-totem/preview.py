@@ -65,3 +65,9 @@ def latch_cut(m):
 render([latch_cut(asm["base"]), latch_cut(asm["lid"])], os.path.join(O, "preview_section_latch.png"), views=((5, 0),),
        titles=["cut at Y 18: lid latch clicked into the window in the side wall (push it in there to open)"],
        colors=[COL["base"], COL["lid"]], size=6)
+# r9 lit "STOP": the cap from above with the letters drawn where the top is only 0.4 mm thick (they glow with the LED).
+k = asm["keycap"]
+glow = load(os.path.join(O, "_preview_stop.stl"))
+render([k, glow], os.path.join(O, "preview_keycap_lit.png"), views=((90, 0), (-60, 20)),
+       titles=["keycap from above: STOP glows (0.4 mm skin)", "from below: the letters cut into the inside"],
+       colors=[(0.8, 0.85, 0.9), (1.0, 0.85, 0.2)], size=5)

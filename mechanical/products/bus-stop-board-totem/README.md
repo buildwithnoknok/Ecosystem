@@ -37,6 +37,9 @@ so nothing stopped the cap at its height. Pushed hard, it slid further down the 
 wedged into the housing's opening. Now the socket is 3.0 deep (the cross top bottoms in it, so the cap always seats at
 the same height, 0.6 mm above the housing) and the post is d5.5 like a standard MX keycap. Also: skirt-to-rim gap 0.7
 (was 0.4), 0.9 mm walls and a 1.2 mm top, so the cap is lighter (about 2.5 g) and lets more light through.
+Revision 9 (10 Dec 2026, Christopher): "STOP" lights up on the keycap, like the request button in a real bus. The
+letters are cut into the inside of the cap's top (now 1.8 mm) and leave 0.4 mm, so they glow much brighter than the
+rest. They sit in the front half (the MX post is in the middle), Lilita One, 20 x 6.5 mm.
 
 ![assembled, front, from behind](out/preview_assembly.png)
 ![cover off: Display and cable inside the totem](out/preview_open_back.png)
@@ -44,6 +47,7 @@ the same height, 0.6 mm above the housing) and the post is d5.5 like a standard 
 ![cut at X 0: the button cup in the lid, LED Button on grip pins, keycap over the rim](out/preview_section_button.png)
 ![cut through the left totem peg: peg in the lid, lid columns clamping the PicoHub on its pins](out/preview_section_peg.png)
 ![cut through a lid latch: the detent clicked into the window in the side wall](out/preview_section_latch.png)
+![keycap: the lit STOP letters, and from below](out/preview_keycap_lit.png)
 
 ## Why a full-width totem and not two poles
 
@@ -71,7 +75,7 @@ behind the centre (see "Stability").
 | `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display columns with **grip pins**, 2 cover bosses at the top, 2 corner blocks at the bottom (d2.5 holes for the cover pins) with a **peg** underneath (7 x 12.4 x 3.8) that pushes into the lid. "noknok" (Lilita One 14) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
 | `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. **4 columns** press the Display onto its pins. **4 grip pins** (3 mm long) into d2.8 holes in the totem's bosses, a pry notch at the top edge, 5 chimney slots |
 | `bus-stop-board-totem_pedestal.stl` | 1x, **upright** (floor down, as in the STL) | The button **cup** (Christopher's sketch): 22.8 square in the lid, 24.8 above it, rim 8.4 above the lid, open at the top. Floor with **2 columns + grip pins** for the LED Button, a 45 degree shoulder that seats in the lid's chamfer, 6 crush ribs, a plug slot (gable top) in the back wall, toward the totem |
-| `bus-stop-board-totem_keycap.stl` | 1x, top down, **translucent** filament | 28 x 28 cap on the Cherry MX stem. The cross is the print-proven one from `../../mushroom-caps/` (Christopher's cheese keycap V2), but only 3.0 deep in a d5.5 post (r8), so the cap seats at one height. Its skirt hangs 1.8 mm over the cup rim, 0.7 mm clear of it |
+| `bus-stop-board-totem_keycap.stl` | 1x, top down, **translucent** filament | 28 x 28 cap on the Cherry MX stem. The cross is the print-proven one from `../../mushroom-caps/` (Christopher's cheese keycap V2), but only 3.0 deep in a d5.5 post (r8), so the cap seats at one height. **STOP** cut into the inside of the top, 0.4 mm skin left over the letters: they glow (r9). Its skirt hangs 1.8 mm over the cup rim, 0.7 mm clear of it |
 
 **Design notes**
 - The **Display window is centred** on the panel; the Display's W socket is on the left, with 6.2 mm for the plug.
@@ -206,7 +210,9 @@ NOT checked (needs a print):
   0.05 mm to `RIB_PROUD`, or glue. The cup: firm, but can you still pull it out (a fingernail under the rim)?
 - **The LED Button on 2 pins only** (it has 2 holes, diagonal). Pressing is fine (it pushes onto the pins); pulling the
   keycap off may pull the board off its pins too. Hold the board through the cup's front slot, or accept it.
-- The 28 mm keycap on one MX stem: does it wobble or tilt at the corners? Does the LED light the translucent cap evenly?
+- The 28 mm keycap on one MX stem: does it wobble or tilt at the corners?
+- The STOP letters: bright enough through 0.4 mm? Clear (natural) PETG or PLA works best; in a coloured filament
+  the letters glow in that colour. Brighter: `STOP_SKIN` 0.2 (one layer: fragile).
 - **The lid latches:** do they click in and hold against the 4 hub columns, and can you open them with a pen tip?
   If they hold too little, raise `LATCH_BITE` (0.6) to 0.8; too hard, 0.4.
 - **The cover pins** (d2.8 holes since r7): firm enough, and can you lift the cover at the notch? Tighter: `COVER_HOLE`
