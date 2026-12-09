@@ -31,6 +31,12 @@ now d2.8 (0.05 mm nominal clearance to the ribs, the print's undersize makes the
 totem-peg and cup ribs got the same lesson (they now just touch nominally). The LED Button is turned so its cable
 leaves the cup at the BACK, between cup and totem, instead of through a slot at the front (Christopher: did not look
 good).
+Revision 8 (10 Dec 2026, print: pressed hard, the key sometimes stayed down, also with the LED Button in the hand, on
+several LED Buttons): the keycap socket was 5.4 mm deep but the MX cross stands only 3.6 mm above the switch housing,
+so nothing stopped the cap at its height. Pushed hard, it slid further down the stem and at full travel its d6.0 post
+wedged into the housing's opening. Now the socket is 3.0 deep (the cross top bottoms in it, so the cap always seats at
+the same height, 0.6 mm above the housing) and the post is d5.5 like a standard MX keycap. Also: skirt-to-rim gap 0.7
+(was 0.4), 0.9 mm walls and a 1.2 mm top, so the cap is lighter (about 2.5 g) and lets more light through.
 
 ![assembled, front, from behind](out/preview_assembly.png)
 ![cover off: Display and cable inside the totem](out/preview_open_back.png)
@@ -65,7 +71,7 @@ behind the centre (see "Stability").
 | `bus-stop-board-totem_totem.stl` | 1x, **face down** | The panel 56 x 110 x 13.4, open at the back and at the bottom. Display window 37.5 x 18.4 (same as v1/v2), 4 Display columns with **grip pins**, 2 cover bosses at the top, 2 corner blocks at the bottom (d2.5 holes for the cover pins) with a **peg** underneath (7 x 12.4 x 3.8) that pushes into the lid. "noknok" (Lilita One 14) and "Bus Stop" (10) engraved 1.2 mm deep below the screen |
 | `bus-stop-board-totem_cover.stl` | 1x, as is (outside down) | Back cover 56 x 110 x 1.6. **4 columns** press the Display onto its pins. **4 grip pins** (3 mm long) into d2.8 holes in the totem's bosses, a pry notch at the top edge, 5 chimney slots |
 | `bus-stop-board-totem_pedestal.stl` | 1x, **upright** (floor down, as in the STL) | The button **cup** (Christopher's sketch): 22.8 square in the lid, 24.8 above it, rim 8.4 above the lid, open at the top. Floor with **2 columns + grip pins** for the LED Button, a 45 degree shoulder that seats in the lid's chamfer, 6 crush ribs, a plug slot (gable top) in the back wall, toward the totem |
-| `bus-stop-board-totem_keycap.stl` | 1x, top down, **translucent** filament | 28 x 28 cap on the Cherry MX stem. The socket is the print-proven one from `../../mushroom-caps/` (Christopher's cheese keycap V2). Its skirt hangs 1.8 mm over the cup rim |
+| `bus-stop-board-totem_keycap.stl` | 1x, top down, **translucent** filament | 28 x 28 cap on the Cherry MX stem. The cross is the print-proven one from `../../mushroom-caps/` (Christopher's cheese keycap V2), but only 3.0 deep in a d5.5 post (r8), so the cap seats at one height. Its skirt hangs 1.8 mm over the cup rim, 0.7 mm clear of it |
 
 **Design notes**
 - The **Display window is centred** on the panel; the Display's W socket is on the left, with 6.2 mm for the plug.

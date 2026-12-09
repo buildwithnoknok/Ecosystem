@@ -119,12 +119,21 @@ LED_LOW = LED_BOT - BTN["cb"] # 27.0: lowest LED Button part
 RIM_TOP = LED_TOP + 6.8       # 38.4: the keycap skirt stays above the lid at full press (rest 36.6, pressed 32.6)
 SEAT_Z = LID_Z1 - SHOULDER    # 29.0: where the shoulder starts
 # keycap: MX socket from mushroom-caps; post bottom = MX housing top (PCB + 11.6) at rest, as the proven cheese keycap
-CAP_GAP, CAP_WALL, CAP_TOP_T = 0.4, 1.2, 1.6
+CAP_GAP, CAP_WALL, CAP_TOP_T = 0.7, 0.9, 1.2   # r8 (print 10 Dec 2026: the key sometimes stuck down): skirt-to-rim gap
+                              # 0.4 -> 0.7, so a cap tilted by an off-centre press no longer rubs the rim; walls 2 lines
+                              # (0.9) and a 1.2 top: lighter (about 2.4 g instead of 3.3 g) and lets more light through
 CAP_OUT = RIM_OUT + 2 * (CAP_GAP + CAP_WALL)     # 28.0
-CAP_POST_BOT = LED_TOP + 11.6                    # 43.2
-CAP_CEIL = CAP_POST_BOT + mush.MX_CEIL           # 48.2
+# r8 (print 10 Dec 2026: pressed HARD, the key stays down; also with the LED Button in the hand, on several modules).
+# Cause: the socket was 5.4 deep but the MX cross stands only 3.6 above the housing, so nothing stopped the cap at its
+# height; pushed hard it slid further down the stem and at full travel its d6.0 post wedged into the housing's opening.
+# Now: socket 3.0 deep, so the cross top bottoms in it and the cap seats at ONE height (post 0.6 above the housing), and
+# a d5.5 post like a standard MX keycap stem, which passes the housing opening.
+CAP_SOCKET_D = 3.0
+CAP_POST_D = 5.5
+CAP_POST_BOT = LED_TOP + 15.2 - CAP_SOCKET_D     # 43.8: cross top (PCB + 15.2) at the socket floor
+CAP_CEIL = CAP_POST_BOT + mush.MX_CEIL           # 48.8
 CAP_TOP = CAP_CEIL + CAP_TOP_T                   # 49.8
-CAP_SKIRT = RIM_TOP - 1.8                        # 36.6: skirt overlaps the rim by 1.8 at rest
+CAP_SKIRT = RIM_TOP - 1.8                        # 36.6: skirt overlaps the rim by 1.8 at rest (cap is longer since r8)
 
 
 def led_xy(lx, ly):
@@ -340,8 +349,13 @@ def keycap():
     c = rrect(PX - o, PX + o, PY - o, PY + o, CAP_SKIRT, CAP_TOP, 4.0)
     c = soft_edge(c, ">Z", 0.8, 1.5)                               # top edge (on the bed)
     c = c.cut(rrect(PX - oi, PX + oi, PY - oi, PY + oi, CAP_SKIRT - 1, CAP_CEIL, 4.0 - CAP_WALL))
-    c = c.union(cyl(PX, PY, CAP_POST_BOT, CAP_CEIL + 0.01, mush.MX_POST_D))
-    return c.cut(mush.mx_socket().translate((PX, PY, CAP_POST_BOT)))
+    c = c.union(cyl(PX, PY, CAP_POST_BOT, CAP_CEIL + 0.01, CAP_POST_D))
+    keep, mush.MX_DEPTH = mush.MX_DEPTH, CAP_SOCKET_D            # mushroom-caps' cross (print-proven), but shallow
+    try:
+        sock = mush.mx_socket()
+    finally:
+        mush.MX_DEPTH = keep
+    return c.cut(sock.translate((PX, PY, CAP_POST_BOT)))
 
 
 def ghosts():
