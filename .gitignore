@@ -1,5 +1,4 @@
 # Ecosystem - files that must never be committed (DEV-61)
-_preview_*.stl
 
 # KiCad backups and local caches (the symbol editor writes <lib>.bak on save)
 *.bak

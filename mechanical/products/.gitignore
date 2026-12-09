@@ -1,4 +1,5 @@
 _assembly_*.stl
+_preview_*.stl
 __pycache__/
 # STEP files are published as release assets, not committed (see README)
 *.step
