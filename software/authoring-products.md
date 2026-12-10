@@ -459,7 +459,8 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
    `python tools/validate_product.py <product-id>` from the poc repo root (`--all` for every
    product; `--folder <dir>` for an upload folder with `manifest.json`, `product.py`,
    `image.webp`, `README.md`). It checks the manifest against `product-manifest.schema.json`,
-   the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets)
+   the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets /
+   dynamic imports or code from strings: `__import__`, `importlib`, `exec`, `eval`, `compile`)
    and the picture. Python 3 standard library only, works offline after the first run. The
    same check runs on every pull request; WARNINGs are for the human reviewer.
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
