@@ -4,13 +4,14 @@
 export const LIST_URL = 'https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/mechanical/housing-list.json';
 const ALLOWED = 'https://raw.githubusercontent.com/buildwithnoknok/';   // profiles come from noknok's own repos only
 const CELL = 10;
+const DOME_MOUNTS = ['d58', 'd44'];   // the collars main.js can build (DOMES)
 const SHAPES = { none:[], round_hole:['dia'], window:['w','h'], button:['w','h'], light_window:['w','h'], grille:[] };
 const num = (v, what, min = 0, max = 400) => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new Error(`${what}: ${v} is not a number from ${min} to ${max}`);
   return v; };
 
 export function checkList(c) {
-  if (!c || c.format !== 1 || !Array.isArray(c.modules)) throw new Error('unknown list format');
+  if (!c || c.format !== 2 || !Array.isArray(c.modules)) throw new Error('unknown list format');
   const seen = new Set();
   for (const e of c.modules) {
     if (!/^[a-z0-9_]+$/.test(e.key || '') || seen.has(e.key)) throw new Error(`bad or double key "${e.key}"`);
@@ -26,10 +27,15 @@ export function profileUrl(entry, base = LIST_URL) {
 export function toModule(entry, p) {
   if (!p || p.schema !== 'noknok-housing/1') throw new Error(`unknown schema ${p && p.schema}`);
   const bw = num(p.footprint?.w, 'footprint.w', 5), bh = num(p.footprint?.h, 'footprint.h', 5);
+  // A list entry can pick a variant of the board (the dome version): own tile, height and dome mount.
+  const v = entry.variant ? (p.variants || []).find(q => q.id === entry.variant) : null;
+  if (entry.variant && !v) throw new Error(`no variant "${entry.variant}" in the profile`);
+  if (v && !DOME_MOUNTS.includes(v.dome_mount)) throw new Error(`unknown dome mount ${v.dome_mount}`);
   // A board that is not a whole number of cm sits centred in the next full-cm tile.
-  const w = Math.ceil(bw / CELL - 1e-9) * CELL, h = Math.ceil(bh / CELL - 1e-9) * CELL, ox = (w - bw) / 2, oy = (h - bh) / 2;
+  const full = (s) => Math.ceil(s / CELL - 1e-9) * CELL;
+  const w = full(v ? num(v.tile?.w, 'tile.w', bw) : bw), h = full(v ? num(v.tile?.h, 'tile.h', bh) : bh), ox = (w - bw) / 2, oy = (h - bh) / 2;
   const X = (v, what) => num(v, what, 0, bw) + ox, Y = (v, what) => num(v, what, 0, bh) + oy;
-  const m = { name: String(entry.name), w, h, clearance_top: num(p.clearance_top, 'clearance_top', 0, 60),
+  const m = { name: String(entry.name), w, h, clearance_top: num((v || p).clearance_top, 'clearance_top', 0, 60),
     pcb: num(p.pcb_thickness, 'pcb_thickness', 0.4, 5), clearance_bottom: num(p.clearance_bottom, 'clearance_bottom', 0, 60) };
   if (entry.short) m.short = String(entry.short);   // text on the small 2D tile
   if (entry.group) m.group = String(entry.group);
@@ -42,7 +48,8 @@ export function toModule(entry, p) {
   if (!m.holes.length) throw new Error('no mounting holes');
 
   const sides = new Set();
-  m.conn = p.connectors.map((c, i) => { const dir = c.exit || c.edge, side = c.side || entry.sockets || 'bottom';   // list entry "sockets" fills in for a profile without "side" (PicoHub)
+  m.conn = p.connectors.filter(c => c.edge !== '-').map(   // '-' = a part inside the board area, no cable through a wall
+    (c, i) => { const dir = c.exit || c.edge, side = c.side || entry.sockets || 'bottom';   // list entry "sockets" fills in for a profile without "side" (PicoHub)
     if (!'NESW'.includes(dir) || dir.length !== 1) throw new Error(`connector ${i}: edge ${dir}`);
     if (!['JST-SH-I2C', 'USB-C'].includes(c.type)) throw new Error(`connector ${i}: type ${c.type}`);
     if (!['top', 'bottom'].includes(side)) throw new Error(`connector ${i}: side ${side}`);
@@ -54,6 +61,8 @@ export function toModule(entry, p) {
   const keep = (p.keepouts || []).filter(k => k.side === 'top');          // parts that stand on the payload side
   if (keep.length) m.keepouts = keep.map(k => ({ x:X(k.x, 'keepout x'), y:Y(k.y, 'keepout y'), w:num(k.w, 'keepout w'), h:num(k.h, 'keepout h'), text:String(k.id) }));
   if (p.keep_away) m.keepAway = p.keep_away.map(k => ({ module:String(k.module), distance:num(k.distance, 'keep_away distance'), note:String(k.note) }));
+
+  if (v) { m.top = { type:'dome_mount', dome:v.dome_mount, x:w/2, y:h/2 }; return m; }   // main.js adds the bore
 
   const f = p.top_feature || { type:'none' };
   if (!Object.hasOwn(SHAPES, f.type)) throw new Error(`unknown top_feature ${f.type}`);

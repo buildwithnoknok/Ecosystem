@@ -1,13 +1,13 @@
 {
-  "format": 1,
+  "format": 2,
   "modules": [
     {"key": "buzzer", "name": "buzzer", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-buzzer/main/mechanical/housing.json"},
     {"key": "knob", "name": "knob", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-knob/main/mechanical/housing.json"},
     {"key": "ledbutton", "name": "LED button", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-ledbutton/main/mechanical/housing.json"},
-    {"key": "usbled", "builtin": true},
-    {"key": "usbleddome", "builtin": true},
+    {"key": "usbled", "name": "USB LEDs", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led/main/mechanical/housing.json"},
+    {"key": "usbleddome", "name": "USB LEDs +dome", "variant": "dome", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led/main/mechanical/housing.json"},
     {"key": "usbled16", "name": "USB LEDs 16x", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led-16x/main/mechanical/housing.json"},
-    {"key": "usbled16dome", "builtin": true},
+    {"key": "usbled16dome", "name": "USB LEDs 16x +dome", "variant": "dome", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led-16x/main/mechanical/housing.json"},
     {"key": "display", "name": "display", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-1.42-display/main/mechanical/housing.json"},
     {"key": "picohub", "name": "PicoHub", "sockets": "top", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-picohub-MOD-0011/main/mechanical/housing.json"},
     {"key": "picohub_old", "builtin": true},

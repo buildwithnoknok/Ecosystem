@@ -83,8 +83,12 @@ ok(JSON.stringify(Object.keys(T.MODULES)) === JSON.stringify(BUNDLED.list.module
   ok(['tmp102', 'msa311', 'buzzer'].every(k => JSON.stringify(L.MODULES[k]) === JSON.stringify(T.MODULES[k])), 'broken, newer or missing profile: the built-in version stays'); }
 { const d = copy(), L = await loadTool(undefined, serve(d)); await L.loadList(); await makeBox(L, [{ key:'buzzer', x:100, y:100 }]);
   d.list.modules = d.list.modules.filter(e => e.key !== 'buzzer'); await L.loadList(); ok(L.MODULES.buzzer, 'a module in use is never removed'); }
-{ const d = copy(); d.list.format = 2; const L = await loadTool(undefined, serve(d)); ok(!(await L.loadList()) && L.MODULES.tmp102, 'unknown list format: the built-in list stays'); }
+{ const d = copy(); d.list.format = 99; const L = await loadTool(undefined, serve(d)); ok(!(await L.loadList()) && L.MODULES.tmp102, 'unknown list format: the built-in list stays'); }
 { let msg = ''; const d = copy(); try { toModule({ name:'x' }, { ...d.profiles.msa311, top_feature:{ type:'laser' } }); } catch (e) { msg = e.message; } ok(/laser/.test(msg), 'unknown opening type is refused'); }
+
+for (const [k, dome, tile] of [['usbleddome', 'd58', 70], ['usbled16dome', 'd44', 50]]) { const m = T.MODULES[k]; ok(m?.top.type === 'dome_mount' && m.top.dome === dome && m.top.dia > 40 && m.w === tile, `${k} comes from its profile's dome variant`); }
+{ const d = copy(); d.profiles.usbleddome.variants[0].dome_mount = 'd99'; delete d.profiles.usbled16dome.variants; const L = await loadTool(undefined, serve(d)); await L.loadList();
+  ok(['usbleddome', 'usbled16dome'].every(k => JSON.stringify(L.MODULES[k]) === JSON.stringify(T.MODULES[k])), 'unknown dome mount or missing variant: the built-in version stays'); }
 
 // --- 4. the third-party keys are the type names of the board registry (read only)
 const reg = JSON.parse(readFileSync(ROOT + '../../software/thirdparty-boards.json', 'utf8')).boards;

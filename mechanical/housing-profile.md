@@ -51,7 +51,7 @@ This document is the authoritative spec for the file format.
 | `keepouts` | array | – | Zones no housing feature may touch: `{ "id", "x", "y", "w", "h", "side", "note" }` (e.g. the display's FPC fold, the PicoHub's plugged-in Pico). The configurator draws a keepout as a dotted outline on the module tile. |
 | `keep_away` | array | – | Hint for the designer, e.g. a temperature sensor next to a warm board: `{ "module": <key in housing-list.json>, "distance": <mm>, "note" }`. The configurator shows the note when the two tiles are closer than that; it does not forbid it. |
 | `board`, `source` | string | – | Third-party boards: the exact product (and revision), and the link to the maker's design files the numbers come from. |
-| `variants` | array | – | Alternative housings for the same board (e.g. a dome tile): `{ "id", "configurator_module", "tile", "clearance_top", "note" }`. |
+| `variants` | array | – | Alternative housings for the same board (e.g. a dome tile): `{ "id", "configurator_module", "tile", "dome_mount", "clearance_top", "note" }`. `dome_mount` = `d58` or `d44`, the collars the configurator can build; the board is centred in `tile`. |
 | `notes` | string | – | Free text: measurement caveats, estimates, TODOs. |
 
 ---
@@ -91,7 +91,7 @@ hole; the back post and peg stay.
 | Key | Values | Meaning |
 |-----|--------|---------|
 | `type` | `JST-SH-I2C`, `USB-C` | Connector kind → sets channel width. |
-| `edge` | `N`, `E`, `S`, `W` | Which board edge the connector faces. **This is the load-bearing field for routing** — exact `x`/`y` is secondary. |
+| `edge` | `N`, `E`, `S`, `W`, `-` | `-` = inside the board area, ignored by the configurator. The others: which board edge the connector faces. **This is the load-bearing field for routing** — exact `x`/`y` is secondary. |
 | `x`, `y` | mm | Connector centre from origin. |
 | `side` | `bottom` (default), `top` | Board side the sockets are on; `top` = the side facing the lid. All sockets of a board must be on the same side. |
 | `support` | `false` (optional) | No support column under this socket. Use it when the board has four posts already or the socket is not the standard 2.95 mm JST-SH height. |
@@ -190,11 +190,11 @@ What the configurator offers, in this order. It holds no board dimensions.
 
 ```jsonc
 {
-  "format": 1,
+  "format": 2,
   "modules": [
     { "key": "buzzer", "name": "buzzer", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-buzzer/main/mechanical/housing.json" },
     { "key": "tmp102", "name": "TMP102 temp.", "short": "TMP102", "group": "third-party", "profile": "thirdparty-profiles/tmp102.json" },
-    { "key": "usbled16dome", "builtin": true }
+    { "key": "usbled16dome", "name": "USB LEDs 16x +dome", "variant": "dome", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led-16x/main/mechanical/housing.json" }
   ]
 }
 ```
@@ -206,7 +206,11 @@ What the configurator offers, in this order. It holds no board dimensions.
 | `group` | `third-party` puts it under its own heading. |
 | `profile` | Link to the profile: relative to the list, or a file in a public `buildwithnoknok` repo. Other sites are refused. |
 | `sockets` | `top` or `bottom`, only for a profile whose connectors have no `side` yet (PicoHub). |
-| `builtin` | The geometry is in the configurator's code: dome versions, the 8x USB LEDs and the old PicoHub. |
+| `variant` | Use this entry of the profile's `variants` (the dome versions). |
+| `builtin` | The geometry is in the configurator's code: only the old PicoHub. |
+
+`format` goes up when an older page would misread the list; a page that does not know
+the format uses its built-in copy. Format 2 added `variant`.
 
 After a change run `npm test` in `housing-configurator/`. The change is live as soon as
 it is on `main`; run `npm run build` too, so that the offline copy inside the page follows.

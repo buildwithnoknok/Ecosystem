@@ -66,17 +66,9 @@ function domeGeo(D) {
 //   holes:[[x, y, dia?, frontPost?]], conn:[[dir, x, y, kind?, label?, support?]], top:{type, ...}, board?, round?, ... }
 // conn dir (N/S/E/W) = the way the plug inserts / cable exits. clearance_top = PCB front to the INSIDE of the top
 // plate. Origin = bottom-left of the tile.
-// BUILTIN holds only what a profile cannot describe or has no usable profile: the dome variants (their collar is
-// code), the 8x USB LEDs (its housing.json still has the old round opening) and the old PicoHub (private repo). ----
+// The dome collars are code (DOMES / BAYO above); a profile's `variants` only says which one a board uses.
+// BUILTIN holds the one module without a public profile: the old PicoHub. ----
 const BUILTIN = {
-  usbled:    { name:'USB LEDs',   w:40, h:40, clearance_top:1.6,  pcb:1.6, clearance_bottom:9.0,
-    holes:[[4,4],[36,4],[4,36],[36,36]], conn:[['W',3,20,'usb'],['E',36.5,20]], top:{type:'window', x:20, y:20, w:38, h:38} },  // square opening so the corner LEDs aren't clipped
-  usbleddome:{ name:'USB LEDs +dome', w:70, h:70, clearance_top:1.6, pcb:1.6, clearance_bottom:9.0, board:{ x:15, y:15, w:40, h:40 },   // 70×70 variant: 40×40 board centred, bayonet collar (ø67.6) stays inside the tile so it can't overlap a neighbour
-    holes:[[19,19],[51,19],[19,51],[51,51]], conn:[['W',18,35,'usb'],['E',51.5,35]], top:{type:'dome_mount', dome:'d58', x:35, y:35, dia:2*domeGeo(DOMES.d58).rH} },   // dia = the plate bore
-  // USB LEDs 16x, dome version: 50×50 tile, board centred, ø44 bayonet dome. clearance_top = seat depth − plate, so the
-  // board front sits exactly on the socket's 45° seat (which clamps its r 19–20 edge band onto the back posts).
-  usbled16dome: { name:'USB LEDs 16x +dome', w:50, h:50, clearance_top:domeGeo(DOMES.d44).seatD - PLATE_T, pcb:1.6, clearance_bottom:3.5, round:{ x:25, y:25, d:40 },
-    holes:[[12.5,12.5],[37.5,12.5],[12.5,37.5],[37.5,37.5]], conn:[['W',9,25,'usb'],['N',25,41.65]], top:{type:'dome_mount', dome:'d44', x:25, y:25, dia:2*domeGeo(DOMES.d44).rH} },
   // PicoHub OLD: the earlier passive Pico carrier (V2.0, MOD-0008), kept on Christopher's request
   // (2026-10-29). Geometry from its EasyEDA production files (top-view Y-up, payload = top, NO mirror).
   // Six JST-SH (3 S, 3 N) + USB-C power in on E and host out on W. clearance_top 19.0 = measured 17.0
@@ -95,8 +87,10 @@ function applyList({ list, profiles }) {
   const old = { ...MODULES }, next = {}, skipped = [], inUse = new Set(placed.map(p => p.key));
   for (const e of checkList(list).modules) {
     if (inUse.has(e.key)) { next[e.key] = old[e.key]; continue; }
-    if (e.builtin) { if (BUILTIN[e.key]) next[e.key] = BUILTIN[e.key]; else skipped.push(e.key); continue; }
-    try { next[e.key] = toModule(e, profiles[e.key]); }
+    if (e.builtin) { const m = BUILTIN[e.key] || old[e.key]; if (m) next[e.key] = m; else skipped.push(e.key); continue; }
+    try { const m = toModule(e, profiles[e.key]);
+      if (m.top.type === 'dome_mount') m.top.dia = 2*domeGeo(DOMES[m.top.dome]).rH;   // the plate bore
+      next[e.key] = m; }
     catch (err) { console.warn(`profile ${e.key}: ${err.message}`); skipped.push(e.key); if (old[e.key]) next[e.key] = old[e.key]; } }
   for (const k of inUse) next[k] ||= old[k];
   for (const k in MODULES) delete MODULES[k];

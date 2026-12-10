@@ -150,8 +150,9 @@ A module that is already placed keeps its geometry until the page is reloaded.
 
 noknok modules: buzzer, knob, LED button (20 × 20), USB LEDs (40 × 40, +dome 70 × 70), USB LEDs 16x
 (round ø40 in a 40 × 40 tile, +dome 50 × 50), display (40 × 30), **PicoHub** (80 × 40, the noknok PicoHub
-MOD-0011 with a Pico 2 W plugged in), **PicoHub OLD** (60 × 40, the earlier passive Pico carrier). Still in the
-code (`BUILTIN` in `main.js`): the dome versions, the 8x USB LEDs and PicoHub OLD.
+MOD-0011 with a Pico 2 W plugged in), **PicoHub OLD** (60 × 40, the earlier passive Pico carrier). The dome
+versions are `variants` in the LED modules' profiles; their collars are code (`DOMES`). Only PicoHub OLD is still
+defined in `main.js` (`BUILTIN`).
 
 Third-party boards (dimensions from the makers' published board files, PIR lens and MSA311 measured on real boards, **not test-printed yet**):
 
