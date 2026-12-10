@@ -182,6 +182,11 @@ Every window recovers without physical access. Each row below is demonstrated on
 is no rollback. The header check removes the "wrong file" version of this; the rest is
 process — §7.
 
+**When a module needs SWD** (it went silent after an update, layout mismatch, broken stage-1): the
+hands-on restore runbook is in the bootloader repo, [module-I2C-bootloader README, "Runbook: a module
+went silent after an update"](https://github.com/buildwithnoknok/module-I2C-bootloader#4-runbook-a-module-went-silent-after-an-update-swd-restore)
+(full image per module, power mode per module, UNIID gate, read-back compare, reading failures).
+
 ## 6. The Conductor's rescue path
 
 A module parked in its bootloader does not enumerate, so nothing else in the Conductor would
