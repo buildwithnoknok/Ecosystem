@@ -94,7 +94,8 @@ Display v0.4.0 (identical ~20-line block in each).
 
 ### 3a. Status LED on PD1: the app turns SWD off itself (CH32V003, decided 22 Nov 2026)
 
-> **Released 4 Dec 2026 (system v1.6.0, DEV-318).** The behaviour below is that of stage-1 V003 **1.3.0** (DEV-22, ADR-012). Modules still on stage-1 **1.2.0** (status LED ~3 Hz, no `0xB4` at `0x7E`) get 1.3.0 through the brain's daily update; a brain older than code 0.56 updates only the modules on I2C bus A.
+> **Rolled back 8 Dec 2026 (DEV-351): the served V003 stage-1 is 1.2.0.** A module with read protection on is bricked by a stage-1 update, so 1.3.0 stays unpublished until the protection check (DEV-359) is in place. It is not part of system v1.6.0. The behaviour below is that of stage-1 V003 **1.3.0** (DEV-22, ADR-012).
+> Never read-protect a module (WCH-LinkUtility: "Disable MCU Code Read-Protect").
 
 PD1 is both the SWD pin (SWIO) and the status LED. Stage-1 (V003 1.3.0, DEV-22) does **not** touch
 SDI or PD1 when it starts a valid app: stage-1 has no automatic rollback, an app is OTA-fixable.
