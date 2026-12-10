@@ -6,7 +6,7 @@
   "bus": "I2C",
   "footprint": {"w": 38, "h": 22},
   "pcb_thickness": 1.6,
-  "clearance_top": 3.5,
+  "clearance_top": 3.8,
   "clearance_bottom": 4.0,
   "mounting": {
     "screw": "M3",
@@ -42,7 +42,7 @@
     "shape": "circle",
     "x": 19,
     "y": 11,
-    "dia": 22,
+    "dia": 23,
     "depth": "through",
     "verified": false
   },
@@ -50,12 +50,12 @@
     {
       "id": "lens",
       "x": 7.4,
-      "y": 0.4,
+      "y": 0,
       "w": 23.2,
-      "h": 21.2,
+      "h": 22,
       "side": "top",
       "note": "Base of the clip-on lens."
     }
   ],
-  "notes": "From the maker's V1.1.0 KiCad board and STEP model. Seen from the lens side; sockets, DIP switch and chip are on the other side. The lens base (23.2 x 21.2 mm, up to about 3.4 mm high) stays under the front plate, the round dome (dia about 21.2, top about 13.6 mm above the board) comes through the opening and stands about 9 mm proud, so the housing does not cut its view. clearance_bottom 4.0 = DIP switch 3.9. No support columns under the sockets: they are 3.1 mm high, the columns are made for 2.95, and four posts already hold the board. Lens size not yet measured on a real board; not test-printed."
+  "notes": "Board from the maker's V1.1.0 KiCad file. Lens MEASURED on a real board (10 Dec 2026), it is bigger than in the maker's STEP model: dome dia about 22.2 (model 21.2), base 23.2 x 22.6, base height 3.4, top of the dome 16 above the board (model 13.6). Seen from the lens side; sockets, DIP switch and chip are on the other side. The lens base stays under the front plate (clearance_top 3.8 = 3.4 + 0.4 so the lid never presses on it); the dome comes through the dia 23 opening and stands about 11 mm proud, so the housing does not cut its view. The base is 0.3 mm wider than the board on both long sides. clearance_bottom 4.0 = DIP switch 3.9. No support columns under the sockets: they are 3.1 mm high, the columns are made for 2.95, and four posts already hold the board. Not test-printed."
 }

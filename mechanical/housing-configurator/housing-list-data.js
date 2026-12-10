@@ -558,7 +558,7 @@ export const BUNDLED = {
     "h": 22
    },
    "pcb_thickness": 1.6,
-   "clearance_top": 3.5,
+   "clearance_top": 3.8,
    "clearance_bottom": 4,
    "mounting": {
     "screw": "M3",
@@ -610,7 +610,7 @@ export const BUNDLED = {
     "shape": "circle",
     "x": 19,
     "y": 11,
-    "dia": 22,
+    "dia": 23,
     "depth": "through",
     "verified": false
    },
@@ -618,9 +618,9 @@ export const BUNDLED = {
     {
      "id": "lens",
      "x": 7.4,
-     "y": 0.4,
+     "y": 0,
      "w": 23.2,
-     "h": 21.2,
+     "h": 22,
      "side": "top"
     }
    ]

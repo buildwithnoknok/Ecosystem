@@ -22,5 +22,5 @@
     {"type": "JST-SH-I2C", "edge": "E", "x": 22.86, "y": 8.89, "role": "chain", "side": "top"}
   ],
   "top_feature": {"type": "none"},
-  "notes": "From Adafruit's published board file. Generic copies may differ: check size and hole positions before printing. Closed lid: the board is clamped between posts so that bumps on the housing reach the sensor. Sockets are on the top side, 2.95 mm high, so clearance_top is 3.5. clearance_bottom 5.0 is cable room; the back of the board is bare. For a board WITHOUT a pin header soldered on. No front post at (2.54, 15.24): the power LED sits right next to that hole. Not test-printed."
+  "notes": "From Adafruit's published board file. Size, hole positions and hole diameter confirmed on a generic copy (10 Dec 2026); other copies may differ, so check before printing. Closed lid: the board is clamped between posts so that bumps on the housing reach the sensor. Sockets are on the top side, 2.95 mm high, so clearance_top is 3.5. clearance_bottom 5.0 is cable room; the back of the board is bare. For a board WITHOUT a pin header soldered on. No front post at (2.54, 15.24): the power LED sits right next to that hole. Not test-printed."
 }

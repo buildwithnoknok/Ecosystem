@@ -153,11 +153,11 @@ noknok modules: buzzer, knob, LED button (20 × 20), USB LEDs (40 × 40, +dome 7
 MOD-0011 with a Pico 2 W plugged in), **PicoHub OLD** (60 × 40, the earlier passive Pico carrier). Still in the
 code (`BUILTIN` in `main.js`): the dome versions, the 8x USB LEDs and PicoHub OLD.
 
-Third-party boards (dimensions from the makers' published board files, **not test-printed yet**):
+Third-party boards (dimensions from the makers' published board files, PIR lens and MSA311 measured on real boards, **not test-printed yet**):
 
 | Board | Tile | Lid |
 |---|---|---|
-| PIR sensor (Soldered PIR with easyC V1.1.0) | 40 × 30 | ø22 opening, the lens comes through and stands about 9 mm proud |
+| PIR sensor (Soldered PIR with easyC V1.1.0) | 40 × 30 | ø23 opening, the lens comes through and stands about 11 mm proud |
 | MSA311 motion (Adafruit 5309) | 30 × 20 | closed; clamped between posts so bumps reach it |
 | VEML7700 light (Adafruit 4162, version with sockets) | 30 × 20 | ø8 opening over the sensor |
 | TMP102 temperature (SparkFun SEN-16304) | 30 × 30 | air holes, with a ring that keeps the box's warm air away from the sensor |

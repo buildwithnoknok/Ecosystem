@@ -19,9 +19,10 @@ for (const [k, d] of Object.entries(DRAWING)) { const m = T.MODULES[k]; ok(m, `$
     && near(m.board.x * 2 + m.board.w, m.w) && near(m.board.y * 2 + m.board.h, m.h), `${k} size, centred in its tile`);
   ok(m.holes.length === 4 && d.holes.every(([x, y]) => m.holes.some(q => near(q[0] - m.board.x, x) && near(q[1] - m.board.y, y) && q[2] === d.dia)), `${k} hole positions`); }
 
+// PIR lens = measured on a real board: base 23.2 x 22.6 x 3.4, dome dia 22.2.
 // --- 2. solid checks. Parts that stand next to a post / ring, as boxes [x0,y0,x1,y1,height] on the board (pads included).
 const PARTS = {
-  soldered_pir: { top:[[7.4,0.4,30.6,21.6,3.4]], bottom:[[21.4,4.1,29.8,9.6,3.9], [21.5,10.4,27.5,19.1,1.8], [0.67,7.5,5.65,14.5,3.14], [32.34,7.5,37.33,14.5,3.14]].map(([a,b,c,d,h]) => [a,22-d,c,22-b,h]) },
+  soldered_pir: { top:[[7.4,-0.3,30.6,22.3,3.4]], bottom:[[21.4,4.1,29.8,9.6,3.9], [21.5,10.4,27.5,19.1,1.8], [0.67,7.5,5.65,14.5,3.14], [32.34,7.5,37.33,14.5,3.14]].map(([a,b,c,d,h]) => [a,22-d,c,22-b,h]) },
   msa311:   { top:[[2.9,11.6,3.9,13.6,0.8], [11.7,7.9,13.7,9.9,1.1]], bottom:[] },
   veml7700: { top:[[3.1,11.6,4.0,13.6,0.8], [9.3,12.2,16.1,15.2,3.0]], bottom:[] },
   tmp102:   { top:[[11.5,15.3,13.9,17.7,0.6], [11.5,7.7,13.9,10.1,0.9], [11.8,11.8,13.6,13.6,0.6], [4.5,10.7,5.9,14.7,1.5], [19.5,10.7,20.9,14.7,1.5]], bottom:[] } };
@@ -48,7 +49,7 @@ async function inspect(name, mods, opts) {
       ok(ring(R - 0.15, back + 0.5).every(Boolean) && ring(R + 0.12, back + 0.5).every(v => !v), `${tag} peg fits hole ${hx.toFixed(1)},${hy.toFixed(1)}`);
       ok(ring(R + 0.3, back - 0.1).every(Boolean) && (fp ? ring(R + 0.3, front + 0.1).every(Boolean) : !solid(at(hx, hy, front + 0.1))), `${tag} posts at hole ${hx.toFixed(1)},${hy.toFixed(1)}`); }
     const open = (x, y) => !solid(at(x, y, plate)), disc = (cx, cy, r) => { for (let a = 0; a < 24; a++) for (const k of [0, 0.5, 1]) if (!open(cx + r*k*Math.cos(a*0.2618), cy + r*k*Math.sin(a*0.2618))) return false; return true; };
-    if (p.key === 'soldered_pir') ok(disc(19, 11, 10.8) && !open(19 + 11.4, 11), `${tag} lens opening`);
+    if (p.key === 'soldered_pir') ok(disc(19, 11, 11.1 + 0.3) && !open(19 + 11.7, 11), `${tag} lens opening`);
     if (p.key === 'veml7700') ok(disc(12.7, 13.716, 3.9) && !open(12.7 + 4.2, 13.716), `${tag} light opening`);
     if (p.key === 'msa311') { let n = 0; for (let x = 0; x <= bw; x += 0.7) for (let y = 0; y <= bh; y += 0.7) if (open(x, y)) n++; ok(!n, `${tag} lid is closed`, n); }
     if (p.key === 'tmp102') { ok([-2.8, 0, 2.8].every(dx => [-2.8, 0, 2.8].every(dy => disc(12.7 + dx, 12.7 + dy, 0.9))), `${tag} 9 air holes`);
