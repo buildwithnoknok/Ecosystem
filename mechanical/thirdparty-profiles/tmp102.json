@@ -1,0 +1,46 @@
+{
+  "schema": "noknok-housing/1",
+  "module": "tmp102",
+  "board": "SparkFun SEN-16304 (TMP102 temperature sensor, Qwiic)",
+  "source": "https://github.com/sparkfun/Temperature_Sensor_TMP102_Qwiic",
+  "bus": "I2C",
+  "footprint": {"w": 25.4, "h": 25.4},
+  "pcb_thickness": 1.6,
+  "clearance_top": 3.5,
+  "clearance_bottom": 5.0,
+  "mounting": {
+    "screw": "4-40 / M3",
+    "holes": [
+      {"x": 2.54, "y": 2.54, "dia": 3.3},
+      {"x": 22.86, "y": 2.54, "dia": 3.3},
+      {"x": 2.54, "y": 22.86, "dia": 3.3},
+      {"x": 22.86, "y": 22.86, "dia": 3.3}
+    ]
+  },
+  "connectors": [
+    {"type": "JST-SH-I2C", "edge": "W", "x": 2.73, "y": 12.7, "role": "chain", "side": "top"},
+    {"type": "JST-SH-I2C", "edge": "E", "x": 22.67, "y": 12.7, "role": "chain", "side": "top"}
+  ],
+  "top_feature": {
+    "type": "grille",
+    "shape": "circle",
+    "x": 12.7,
+    "y": 12.7,
+    "dia": 10.4,
+    "nx": 3,
+    "ny": 3,
+    "pitch": 2.8,
+    "hole": 2.0,
+    "shield": {"wall": 1.0, "gap": 0.3},
+    "depth": "through",
+    "verified": false
+  },
+  "keep_away": [
+    {
+      "module": "picohub",
+      "distance": 20,
+      "note": "the PicoHub runs warm, so the temperature would read too high"
+    }
+  ],
+  "notes": "From SparkFun's published board file. Air holes over the sensor; a ring (shield) hangs from the lid around the sensor down to 0.3 mm above the board, so the sensor sees room air and not the warm air inside the box. The ring (inner dia 10.4) clears the resistors around the sensor and the socket pins. Sockets are on the top side (2.95 mm), so clearance_top is 3.5. clearance_bottom 5.0 is cable room. For a board WITHOUT a pin header soldered on. How far the reading is off inside a housing is not measured. Not test-printed."
+}

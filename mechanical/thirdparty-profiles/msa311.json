@@ -1,0 +1,26 @@
+{
+  "schema": "noknok-housing/1",
+  "module": "msa311",
+  "board": "Adafruit 5309 (MSA311 accelerometer)",
+  "source": "https://github.com/adafruit/Adafruit_MSA311_PCB",
+  "bus": "I2C",
+  "footprint": {"w": 25.4, "h": 17.78},
+  "pcb_thickness": 1.6,
+  "clearance_top": 3.5,
+  "clearance_bottom": 5.0,
+  "mounting": {
+    "screw": "M2.5",
+    "holes": [
+      {"x": 2.54, "y": 2.54, "dia": 2.5},
+      {"x": 22.86, "y": 2.54, "dia": 2.5},
+      {"x": 2.54, "y": 15.24, "dia": 2.5, "front_post": false},
+      {"x": 22.86, "y": 15.24, "dia": 2.5}
+    ]
+  },
+  "connectors": [
+    {"type": "JST-SH-I2C", "edge": "W", "x": 2.54, "y": 8.89, "role": "chain", "side": "top"},
+    {"type": "JST-SH-I2C", "edge": "E", "x": 22.86, "y": 8.89, "role": "chain", "side": "top"}
+  ],
+  "top_feature": {"type": "none"},
+  "notes": "From Adafruit's published board file. Generic copies may differ: check size and hole positions before printing. Closed lid: the board is clamped between posts so that bumps on the housing reach the sensor. Sockets are on the top side, 2.95 mm high, so clearance_top is 3.5. clearance_bottom 5.0 is cable room; the back of the board is bare. For a board WITHOUT a pin header soldered on. No front post at (2.54, 15.24): the power LED sits right next to that hole. Not test-printed."
+}

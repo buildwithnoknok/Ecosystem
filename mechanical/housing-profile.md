@@ -5,11 +5,16 @@ The **housing profile** is a small, machine-readable description of everything a
 connector positions, and what the lid must provide on the top face (a hole, a
 window, a grille, …).
 
-Each module repo carries its own profile at **`mechanical/housing.json`**.
-The noknok housing configurator reads these profiles, drops each module into a
-grid bay, merges the bays into one snap-fit shell, routes cable channels between
-connectors, and cuts the top features into the lid. Add a new module → add one
-`housing.json` → it appears in the configurator. No configurator code changes.
+Each noknok module repo carries its own profile at **`mechanical/housing.json`**.
+Third-party boards (Qwiic / STEMMA QT sensors) have no noknok repo, so their
+profiles live here in [`thirdparty-profiles/`](thirdparty-profiles/), one file per
+board, named after its type in `software/thirdparty-boards.json`.
+
+[`housing-list.json`](housing-list.json) lists the boards the
+[housing configurator](housing-configurator/) offers and points to each profile
+(§9). The configurator reads the list and the profiles from GitHub when the page
+opens. To add a board: write its profile, add one line to the list. No
+configurator code changes and no new build.
 
 This document is the authoritative spec for the file format.
 
@@ -18,7 +23,7 @@ This document is the authoritative spec for the file format.
 ## 1. Units & coordinate system
 
 - **All dimensions are millimetres (mm).** Never centimetres, never inches.
-- **Origin = bottom-left corner of the PCB**, looking at the module from the
+- **Origin = bottom-left corner of the PCB** (the real board, also when it is not whole-cm), looking at the module from the
   **top** (component/interaction side).
 - **X → right, Y → up.** So a 20 × 20 mm board spans X `0…20`, Y `0…20`.
 - The UI snap grid (default 10 mm) is a *placement convenience only* and is
@@ -33,9 +38,9 @@ This document is the authoritative spec for the file format.
 |-------|------|----------|-------------|
 | `schema` | string | ✔ | Spec version. Currently `"noknok-housing/1"`. |
 | `module` | string | ✔ | Official module name, lowercase-kebab (e.g. `noknok-buzzer`). |
-| `repo` | string | ✔ | GitHub repo name the module lives in. |
+| `repo` | string | ✔ (noknok) | GitHub repo name the module lives in. Not used for third-party boards. |
 | `bus` | string | ✔ | `"I2C"` or `"USB"`. Drives which cable-channel type is routed. |
-| `footprint` | object | ✔ | `{ "w": <mm>, "h": <mm> }`. Must be whole-cm per the PCB guideline. |
+| `footprint` | object | ✔ | `{ "w": <mm>, "h": <mm> }`. The real board size. noknok modules must be whole-cm per the PCB guideline; a third-party board may be any size and is centred in the next full-cm tile (25.4 × 17.78 → 30 × 20). |
 | `pcb_thickness` | number | ✔ | Board thickness in mm (standard noknok board = `1.6`). |
 | `clearance_top` | number \| null | ✔ | Height of the tallest component **above** the PCB → pocket/lid depth. `null` = not yet measured. |
 | `clearance_bottom` | number \| null | ✔ | Height of anything **below** the PCB (bottom connectors, etc.) → standoff height. `null` = not yet measured. |
@@ -44,6 +49,8 @@ This document is the authoritative spec for the file format.
 | `top_feature` | object \| null | ✔ | What the lid must provide over this module. `null` = blank lid. See §5. |
 | `outline` | object | – | Only for a non-rectangular board: `{ "shape": "circle", "x", "y", "dia" }` inside the `footprint` box (e.g. the round USB LEDs 16x). `footprint` stays the bounding square the grid uses. |
 | `keepouts` | array | – | Zones no housing feature may touch: `{ "id", "x", "y", "w", "h", "side", "note" }` (e.g. the display's FPC fold, the PicoHub's plugged-in Pico). The configurator draws a keepout as a dotted outline on the module tile. |
+| `keep_away` | array | – | Hint for the designer, e.g. a temperature sensor next to a warm board: `{ "module": <key in housing-list.json>, "distance": <mm>, "note" }`. The configurator shows the note when the two tiles are closer than that; it does not forbid it. |
+| `board`, `source` | string | – | Third-party boards: the exact product (and revision), and the link to the maker's design files the numbers come from. |
 | `variants` | array | – | Alternative housings for the same board (e.g. a dome tile): `{ "id", "configurator_module", "tile", "clearance_top", "note" }`. |
 | `notes` | string | – | Free text: measurement caveats, estimates, TODOs. |
 
@@ -65,6 +72,11 @@ Hole centres are `(x, y)` from the origin, `dia` = drill diameter (Ø2.5 mm NPTH
 per the PCB mechanical guideline). Two diagonal holes on 20 × 20 modules; four on
 40 × 40. These feed the housing's standoff/boss positions.
 
+Third-party boards may have other holes: give the real `dia` (2–6) and the
+configurator scales the locating peg and the post to it. `"front_post": false` on a
+hole leaves out the post on the component side when a part sits too close to the
+hole; the back post and peg stay.
+
 ---
 
 ## 4. `connectors`
@@ -81,6 +93,8 @@ per the PCB mechanical guideline). Two diagonal holes on 20 × 20 modules; four 
 | `type` | `JST-SH-I2C`, `USB-C` | Connector kind → sets channel width. |
 | `edge` | `N`, `E`, `S`, `W` | Which board edge the connector faces. **This is the load-bearing field for routing** — exact `x`/`y` is secondary. |
 | `x`, `y` | mm | Connector centre from origin. |
+| `side` | `bottom` (default), `top` | Board side the sockets are on; `top` = the side facing the lid. All sockets of a board must be on the same side. |
+| `support` | `false` (optional) | No support column under this socket. Use it when the board has four posts already or the socket is not the standard 2.95 mm JST-SH height. |
 | `role` | `chain`, `external`, `power` | `chain` = routed to a neighbour bay; `external` = must reach the housing outer wall (USB-C ports, power in). |
 | `label` | string (optional) | Short name shown next to the connector arrow in the configurator (e.g. `POWER`, `HOST` on the PicoHub), so users can tell same-looking ports apart. 2D only; nothing is engraved. |
 
@@ -112,14 +126,22 @@ What the housing lid must open up over the module so the user can interact with 
 | `button` | LED Button | press opening (or thin flex membrane) |
 | `light_window` | LEDs | light-transmissive window / diffuser slot |
 | `grille` | buzzer | pattern of sound holes |
-| `port` | USB hubs, PowerHub | edge cut-out for external ports |
+| `port` | USB hubs, PowerHub | edge cut-out for external ports (not supported by the configurator) |
+
+`none` needs no other fields. A `grille` takes `nx`, `ny`, `pitch`, `hole` (default
+5 × 5 of ø1.7 at 2.5 mm). A round grille (`dia`) can have a
+`"shield": { "wall": 1.0, "gap": 0.3 }`: a ring of inner diameter `dia` that hangs from
+the lid down to `gap` above the board, so the sensor under it sees room air instead of
+the warm air inside the box (TMP102).
 
 ---
 
 ## 6. Versioning
 
 The `schema` string is bumped (`noknok-housing/2`, …) on any breaking change.
-The configurator reads `schema` and refuses profiles it doesn't understand.
+The configurator reads `schema` and skips a profile it doesn't understand (unknown
+schema, opening type or connector, missing or impossible numbers); it then keeps the
+version built into the page, if there is one.
 
 ## 7. Licensing
 
@@ -159,3 +181,32 @@ carried inside the JSON so the files stay strictly valid JSON.
   "notes": "clearance_top/bottom pending physical measurement; connector x/y and top_feature position transcribed from the Ecosystem PCB guideline — regenerate exact values from KiCad before production."
 }
 ```
+
+---
+
+## 9. The list: `housing-list.json`
+
+What the configurator offers, in this order. It holds no board dimensions.
+
+```jsonc
+{
+  "format": 1,
+  "modules": [
+    { "key": "buzzer", "name": "buzzer", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-buzzer/main/mechanical/housing.json" },
+    { "key": "tmp102", "name": "TMP102 temp.", "short": "TMP102", "group": "third-party", "profile": "thirdparty-profiles/tmp102.json" },
+    { "key": "usbled16dome", "builtin": true }
+  ]
+}
+```
+
+| Key | Meaning |
+|-----|---------|
+| `key` | Stable id, stored in saved designs: never change or reuse it. Third-party boards use their type name from `software/thirdparty-boards.json`. |
+| `name`, `short` | Name on the button; optional shorter text for a small tile. |
+| `group` | `third-party` puts it under its own heading. |
+| `profile` | Link to the profile: relative to the list, or a file in a public `buildwithnoknok` repo. Other sites are refused. |
+| `sockets` | `top` or `bottom`, only for a profile whose connectors have no `side` yet (PicoHub). |
+| `builtin` | The geometry is in the configurator's code: dome versions, the 8x USB LEDs and the old PicoHub. |
+
+After a change run `npm test` in `housing-configurator/`. The change is live as soon as
+it is on `main`; run `npm run build` too, so that the offline copy inside the page follows.

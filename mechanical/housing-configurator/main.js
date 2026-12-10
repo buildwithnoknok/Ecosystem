@@ -16,6 +16,8 @@ const { extrudeLinear, extrudeRotate, extrudeFromSlices, slice } = extrusions;
 const { offset, expand } = expansions;
 const { path2, geom2, geom3 } = jscad.geometries;
 const { vectorText } = jscad.text;   // built-in single-stroke font for engraved labels
+import { BUNDLED } from './housing-list-data.js';                             // built-in copy of the housing list
+import { LIST_URL, checkList, profileUrl, toModule } from './profile.js';
 import { LOGO } from './logo-data.js';   // noknok square logo (2-line "nok/nok"), flattened vector contours
 const TAU = Math.PI * 2;
 // "noknok Dome Mount" — a 3-lug BAYONET (twist 30° clockwise to lock) for the screw-on tops over the LED
@@ -57,61 +59,24 @@ function domeGeo(D) {
   return { tubeOR, rH, csR, lugIn, lugTopD, lugBotD, Lt, chamferStart, seatIR, seatD, collarOR: rH + 1.6, gOR, gIR, gz };
 }
 
-// ---- Module library (mm). footprint w×h, payload height, plenum, M2.5 holes, connectors, top opening.
-// conn = [ arrowDir, x, y, kind? ] — arrowDir (N/S/E/W) = the way the plug inserts / cable exits (drawn
-// as an arrow), set per real board. Mirrors each module repo's mechanical/housing.json. Origin = bottom-left. ----
-// The 20×20 I2C boards' JST-SH sockets open W (J1 at x 3.1) and E (J2 at x 16.9) — derived from the
-// footprint AND confirmed on Christopher's print 2026-10-03 (the old N/S arrows were wrong; arrows are
-// 2D-only, no geometry changed). Same print set knob/LED-button heights (clearance_top = PCB front to
-// the INSIDE of the top plate).
-const MODULES = {
-  buzzer:    { name:'buzzer',     w:20, h:20, clearance_top:3.0,  pcb:1.6, clearance_bottom:3.0,
-    holes:[[2.25,2.25],[17.75,17.75]], conn:[['W',3.1,15.5],['E',16.9,4.5]], top:{type:'grille', x:10, y:10, dia:8.5} },
-  knob:      { name:'knob',       w:20, h:20, clearance_top:6.0,  pcb:1.6, clearance_bottom:3.0,   // 6.0 (was 9.0): shaft sticks out further; hole 7.5 (2nd print: 7.6 a bit loose)
-    holes:[[2.25,2.25],[17.75,17.75]], conn:[['W',3.1,15.5],['E',16.9,4.5]], top:{type:'round_hole', x:10, y:10.25, dia:7.5} },
-  ledbutton: { name:'LED button', w:20, h:20, clearance_top:4.5, pcb:1.6, clearance_bottom:3.0,   // 4.5 (was 5.0): key cap 0.5 mm prouder
-    holes:[[2.25,2.25],[17.75,17.75]], conn:[['W',3.1,15.5],['E',16.9,4.5]], top:{type:'button', x:10, y:10, w:16.4, h:16.2} },
+// ---- Module library (mm). The list of modules is NOT in this file: ../housing-list.json lists them and
+// points to each board's profile (housing.json in the module repo, or ../thirdparty-profiles/). The page starts
+// with the copy built into the bundle (housing-list-data.js) and then loads the live list, see loadList().
+// profile.js turns a profile into an entry: { name, w, h (tile), clearance_top, pcb, clearance_bottom,
+//   holes:[[x, y, dia?, frontPost?]], conn:[[dir, x, y, kind?, label?, support?]], top:{type, ...}, board?, round?, ... }
+// conn dir (N/S/E/W) = the way the plug inserts / cable exits. clearance_top = PCB front to the INSIDE of the top
+// plate. Origin = bottom-left of the tile.
+// BUILTIN holds only what a profile cannot describe or has no usable profile: the dome variants (their collar is
+// code), the 8x USB LEDs (its housing.json still has the old round opening) and the old PicoHub (private repo). ----
+const BUILTIN = {
   usbled:    { name:'USB LEDs',   w:40, h:40, clearance_top:1.6,  pcb:1.6, clearance_bottom:9.0,
     holes:[[4,4],[36,4],[4,36],[36,36]], conn:[['W',3,20,'usb'],['E',36.5,20]], top:{type:'window', x:20, y:20, w:38, h:38} },  // square opening so the corner LEDs aren't clipped
   usbleddome:{ name:'USB LEDs +dome', w:70, h:70, clearance_top:1.6, pcb:1.6, clearance_bottom:9.0, board:{ x:15, y:15, w:40, h:40 },   // 70×70 variant: 40×40 board centred, bayonet collar (ø67.6) stays inside the tile so it can't overlap a neighbour
     holes:[[19,19],[51,19],[19,51],[51,51]], conn:[['W',18,35,'usb'],['E',51.5,35]], top:{type:'dome_mount', dome:'d58', x:35, y:35, dia:2*domeGeo(DOMES.d58).rH} },   // dia = the plate bore
-  // USB LEDs 16x (rev 2.0): a ROUND ø40 board, 16× SK6812 RGBW on the payload side = KiCad's BOTTOM, like
-  // the display, so coords are the payload view (x = kx−115, y = ky−75). From the rev 2.0 KiCad layout:
-  // USB-C mouth flush on the W edge, one JST-SH opening N, 4× M2.5 on a 25 mm square (r 17.7 from centre).
-  // clearance_bottom 3.5 = the USB-C socket (GCT USB4105, ~3.3 mm) is now the tallest MCU-side part — the
-  // 8× module's 8.5 mm header is gone. `round` = board outline for the 2D preview.
-  // Flat version: ø38 opening; the holes sit under it, so the board is held by the collar (which presses
-  // the r 19–20 edge band) against back posts.
-  usbled16:  { name:'USB LEDs 16x', w:40, h:40, clearance_top:1.6, pcb:1.6, clearance_bottom:3.5, round:{ x:20, y:20, d:40 },
-    holes:[[7.5,7.5],[32.5,7.5],[7.5,32.5],[32.5,32.5]], conn:[['W',4,20,'usb'],['N',20,36.65]], top:{type:'round_hole', x:20, y:20, dia:38} },
-  // Dome version: 50×50 tile, board centred, ø44 bayonet dome. clearance_top = seat depth − plate, so the
+  // USB LEDs 16x, dome version: 50×50 tile, board centred, ø44 bayonet dome. clearance_top = seat depth − plate, so the
   // board front sits exactly on the socket's 45° seat (which clamps its r 19–20 edge band onto the back posts).
   usbled16dome: { name:'USB LEDs 16x +dome', w:50, h:50, clearance_top:domeGeo(DOMES.d44).seatD - PLATE_T, pcb:1.6, clearance_bottom:3.5, round:{ x:25, y:25, d:40 },
     holes:[[12.5,12.5],[37.5,12.5],[12.5,37.5],[37.5,37.5]], conn:[['W',9,25,'usb'],['N',25,41.65]], top:{type:'dome_mount', dome:'d44', x:25, y:25, dia:2*domeGeo(DOMES.d44).rH} },
-  // 1.42" display: the ONE module whose payload side is KiCad's BOTTOM (panel bonded there, FPC wraps
-  // round the E edge to top-side pads). Coords below are the PAYLOAD view = KiCad top view mirrored in Y
-  // (v' = 30 - v), same convention as the other modules -> the 2nd JST lands on the N edge, not the S.
-  // The window FRAMES THE WHOLE GLASS (Christopher, print 2026-10-03): 37.5 (glass ~36.5 + clearance,
-  // his number) × 18.4 (glass 18.1 measured + 0.3). The board is lifted so the 2.08 mm bonded panel sits
-  // INSIDE the 1.2 mm plate: clearance_top 1.0 => glass top 0.12 below the outer face (protected, not
-  // proud). Both JSTs open straight off their nearest edge (W and N). Window centre (19.8, 15) is still
-  // NOT calipered — with no bezel overlap any centre error shows as a gap on one side.
-  display:   { name:'display',    w:40, h:30, clearance_top:1.0,  pcb:1.6, clearance_bottom:3.0,
-    holes:[[2.25,2.25],[2.25,27.75],[37.75,2.25],[37.75,27.75]], conn:[['W',3.1,15],['N',20,26.9]], top:{type:'window', x:19.8, y:15, w:37.5, h:18.4} },
-  // noknok PicoHub (MOD-0011 rev 1.0): the CH32X035-managed USB-C PD carrier for the Pico 2 W. From the
-  // KiCad PCB (module repo mechanical/housing.json); payload = KiCad TOP, so x = kx−120, y = 120−ky (no
-  // mirror). Both USB-C at x 68: power in (J1) opens S, host port (J2) opens N — `label` names them on the
-  // tile because they look identical. JST-SH J3/J4 open N, J5/J6 open S. The 8 edge holes clamp the board
-  // (the 4 holes at (20,20) are under the Pico, unreachable). The Pico is always plugged in, drawn as a
-  // dotted keepout; its micro-USB gets no opening (Christopher). clearance_top 18.0 = Christopher's figure
-  // (2026-10-29) from the PicoHub surface to the Pico's upright debug connector, its highest part, incl. margin. Sockets are top-side (`connTop`), so
-  // no support columns go under them. Full-board vent grille: the buck U2/L1 and LDOs U6/U9 run warm.
-  picohub:   { name:'PicoHub',    w:80, h:40, clearance_top:18.0, pcb:1.6, clearance_bottom:3.5, connTop:true,
-    holes:[[2.25,2.25],[37.75,2.25],[42.25,2.25],[77.75,2.25],[2.25,37.75],[37.75,37.75],[42.25,37.75],[77.75,37.75]],
-    conn:[['S',68,2.84,'usb','POWER'],['N',68,37.16,'usb','HOST'],
-          ['N',10,36.8],['N',20.6,36.8],['S',10,3.2],['S',20.6,3.2]],
-    keepouts:[{ x:1.37, y:9.46, w:51, h:21, text:'Pico 2 W' }],
-    top:{type:'grille', x:40, y:20, w:75, h:30, hole:3.0, pitch:4.5, nx:17, ny:7} },   // ~35% open over the whole board
   // PicoHub OLD: the earlier passive Pico carrier (V2.0, MOD-0008), kept on Christopher's request
   // (2026-10-29). Geometry from its EasyEDA production files (top-view Y-up, payload = top, NO mirror).
   // Six JST-SH (3 S, 3 N) + USB-C power in on E and host out on W. clearance_top 19.0 = measured 17.0
@@ -123,6 +88,33 @@ const MODULES = {
           ['W',5.001,20,'usb'],['E',55.137,20,'usb']],
     top:{type:'grille', x:30, y:20, w:48, h:16.5, hole:3.0, pitch:4.5, nx:11, ny:4} },   // ventilation over the Pico, ~39% open
 };
+const MODULES = {};
+// Fill MODULES from a list + its profiles, in list order. A profile that fails its check keeps the version we
+// already have (or is left out) and is reported. A module that is placed right now keeps its geometry.
+function applyList({ list, profiles }) {
+  const old = { ...MODULES }, next = {}, skipped = [], inUse = new Set(placed.map(p => p.key));
+  for (const e of checkList(list).modules) {
+    if (inUse.has(e.key)) { next[e.key] = old[e.key]; continue; }
+    if (e.builtin) { if (BUILTIN[e.key]) next[e.key] = BUILTIN[e.key]; else skipped.push(e.key); continue; }
+    try { next[e.key] = toModule(e, profiles[e.key]); }
+    catch (err) { console.warn(`profile ${e.key}: ${err.message}`); skipped.push(e.key); if (old[e.key]) next[e.key] = old[e.key]; } }
+  for (const k of inUse) next[k] ||= old[k];
+  for (const k in MODULES) delete MODULES[k];
+  Object.assign(MODULES, next);
+  return skipped;
+}
+// The live list, like the app's product catalog: add a board to the list on GitHub and it shows up here without
+// a new build. Offline or on any error the built-in copy stays.
+async function loadList() {
+  const get = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); };
+  try {
+    const list = checkList(await get(LIST_URL)), profiles = {};
+    await Promise.all(list.modules.filter(e => !e.builtin).map(async e => {
+      try { profiles[e.key] = await get(profileUrl(e)); } catch (err) { console.warn(`profile ${e.key}: ${err.message}`); } }));
+    applyList({ list, profiles }); buildPalette(); render();
+    return true;
+  } catch (err) { console.warn('live list not loaded, using the built-in copy:', err.message); return false; }
+}
 const USBC_W = 9, USBC_H = 4.5;   // USB-C power slot: width along the wall × height (click a wall)
 // Plug opening for a top-side USB-C (PicoHub): a typical plug overmold is ~12 × 6.5 mm, the receptacle's
 // centre sits ~1.6 mm above the PCB front (HRO TYPE-C-31-M-12, 3.26 mm tall).
@@ -260,6 +252,15 @@ const update = () => { if (autoBox) recomputeBox(); render(); };
 // wants — but we say what it costs and point at the alternative (separate boxes, joined by a dovetail).
 const stackOf = (p) => { const m = MODULES[p.key]; return m.clearance_top + m.pcb + m.clearance_bottom; };
 const MIX_WARN = 8;   // mm of stack difference before it's worth mentioning (knob-over-display is ~6.8 = normal)
+// A profile can ask for distance to a warm neighbour (keep_away: the TMP102 next to the PicoHub). A hint, not a ban.
+function renderAwayNote() {
+  const note = document.getElementById('awayNote'); if (!note) return;
+  const rect = (p) => { const f = footprint(p); return [p.x, p.y, p.x + f.w, p.y + f.h]; }, msgs = new Set();
+  for (const p of placed) for (const k of MODULES[p.key].keepAway || []) for (const q of placed) { if (q.key !== k.module) continue;
+    const a = rect(p), b = rect(q), gap = Math.hypot(Math.max(0, a[0]-b[2], b[0]-a[2]), Math.max(0, a[1]-b[3], b[1]-a[3]));
+    if (gap < k.distance) msgs.add(`Keep the ${MODULES[p.key].name} at least ${k.distance} mm from the ${MODULES[q.key].name}: ${k.note}.`); }
+  note.hidden = !msgs.size; note.textContent = [...msgs].join(' ');
+}
 function renderMixNote() {
   const note = document.getElementById('mixNote'); if (!note) return;
   if (placed.length < 2) { note.hidden = true; return; }
@@ -343,6 +344,9 @@ function render() {
     if (m.round) { const c = loc(p, m.round.x, m.round.y);   // round board: show its real outline in the tile
       el('circle', { cx:c.x, cy:VBH-c.y, r:m.round.d/2, fill:'none', stroke:'#5c3d08', 'stroke-width':0.5,
         'stroke-dasharray':'2 1.2', 'pointer-events':'none' }, grp); }
+    if (m.board && m.group) { const a = loc(p, m.board.x, m.board.y), b = loc(p, m.board.x + m.board.w, m.board.y + m.board.h);   // board smaller than its tile
+      el('rect', { x:Math.min(a.x,b.x), y:VBH-Math.max(a.y,b.y), width:Math.abs(b.x-a.x), height:Math.abs(b.y-a.y), rx:1.5, fill:'none',
+        stroke:'#5c3d08', 'stroke-width':0.4, 'pointer-events':'none' }, grp); }
     for (const k of m.keepouts || []) {   // dotted outline of a part that sits on the board (the PicoHub's Pico)
       const a = loc(p, k.x, k.y), b = loc(p, k.x + k.w, k.y + k.h);
       const kx = Math.min(a.x, b.x), ky = Math.max(a.y, b.y), kw = Math.abs(b.x - a.x), kh = Math.abs(b.y - a.y);
@@ -351,9 +355,9 @@ function render() {
       if (k.text) el('text', { x:kx+kw/2, y:VBH-ky+kh-1.5, 'font-size':2.6, fill:'#5c3d08', 'text-anchor':'middle',
         'pointer-events':'none' }, grp).textContent = k.text; }
     el('text',{ x:sx+fp.w/2, y:sy+fp.h/2, 'font-size':4.2, fill:'#1a1205',
-      'text-anchor':'middle', 'dominant-baseline':'central', 'pointer-events':'none' }, grp).textContent = m.name;
-    for (const [hx,hy] of m.holes) { const w = loc(p,hx,hy);
-      el('circle', { cx:w.x, cy:VBH-w.y, r:1.25, fill:'none', stroke:'#5c3d08', 'stroke-width':0.45, 'pointer-events':'none' }, grp); }
+      'text-anchor':'middle', 'dominant-baseline':'central', 'pointer-events':'none' }, grp).textContent = m.short || m.name;
+    for (const [hx,hy,hd] of m.holes) { const w = loc(p,hx,hy);
+      el('circle', { cx:w.x, cy:VBH-w.y, r:(hd ?? 2.5)/2, fill:'none', stroke:'#5c3d08', 'stroke-width':0.45, 'pointer-events':'none' }, grp); }
     // connector: an ARROW at the socket, pointing the way the plug is inserted / the cable exits. That
     // direction is an explicit compass letter in the connector data (conn[0]) — it varies per board, so
     // it is stored, not derived. The arrow rotates with the module and is length-clamped to stay inside.
@@ -430,7 +434,7 @@ function render() {
   });
   renderLabelList();
   document.getElementById('addLabel').disabled = !(selId!==null && document.getElementById('labelText').value.trim());
-  renderMixNote();
+  renderMixNote(); renderAwayNote();
   // status + generate enable
   const mods = placed.length, nh = holes.size, nl = latches.size;
   const uncovered = [...requiredCells()].some(c => !region.has(c));
@@ -566,7 +570,8 @@ function grilleCut(f, cx, cy, z, hh, rot90) {
   return union(...parts);
 }
 function topCut(p, H) {                                  // front-plate opening (rotates with the module)
-  const m = MODULES[p.key], f = m.top, w = loc(p, f.x, f.y);
+  const m = MODULES[p.key], f = m.top; if (f.type === 'none') return null;   // closed lid
+  const w = loc(p, f.x, f.y);
   const z = H - BOX.frontT/2, hh = BOX.frontT + 1.2;
   if (f.type === 'grille')     return grilleCut(f, w.x, w.y, z, hh, p.rot % 180 !== 0);
   if (f.type === 'dome_mount') return domePlateCut(DOMES[f.dome], w.x, w.y, H);   // bore + 45° countersink; domeSocket() adds the lugs
@@ -1227,12 +1232,18 @@ function dovetailPoly(f, nw, tw, dp, inward) {
 // PEG_RIB.lead below the peg top so the hole starts over the plain peg. Not a mushroom head: a dia 2.5 hole
 // leaves no room for a split snap peg that survives in PLA, and a head above the PCB would hit the front post.
 const PEG_RIB = { r:0.3, at:1.05, lead:0.4 };
-function gripPeg(x, y, zc) {
-  const { pegR, pegLen } = BOX, ribH = pegLen - PEG_RIB.lead, z0 = zc - pegLen/2;
+// Post and peg for a hole: noknok's 2.5 mm hole uses the print-confirmed BOX / PEG_RIB values; a third-party board
+// with bigger holes (3.2 / 3.3 mm) gets the same fit scaled to its hole, and a post that still has a shoulder.
+function holeFit(dia) {
+  if (!dia || dia === 2.5) return { postR:BOX.postR, pegR:BOX.pegR, ribAt:PEG_RIB.at };
+  return { postR:Math.max(BOX.postR, dia/2 + 1.1), pegR:dia/2 - 0.10, ribAt:dia/2 - 0.20 };
+}
+function gripPeg(x, y, zc, dia) {
+  const { pegLen } = BOX, { pegR, ribAt } = holeFit(dia), ribH = pegLen - PEG_RIB.lead, z0 = zc - pegLen/2;
   const parts = [cylinder({ radius:pegR, height:pegLen, segments:16, center:[x, y, zc] })];
   for (let k = 0; k < 3; k++) { const a = k * TAU / 3;
     parts.push(cylinder({ radius:PEG_RIB.r, height:ribH, segments:10,
-      center:[x + PEG_RIB.at*Math.cos(a), y + PEG_RIB.at*Math.sin(a), z0 + ribH/2] })); }
+      center:[x + ribAt*Math.cos(a), y + ribAt*Math.sin(a), z0 + ribH/2] })); }
   return union(...parts);
 }
 // KEEP THE PAGE RESPONSIVE (Christopher 2026-11-17: big boxes made Chrome say "page not responding").
@@ -1306,7 +1317,7 @@ function roundedSlab(foot2d, z0, z1, e, top) {
 // Build the box from the current layout (ASSEMBLED orientation). Returns { front, back, H, xMax };
 // printLayout() turns that into the print layout, so generate() builds the geometry only once.
 async function buildBox() {
-  const { frontT, backT, wallT, postR, pegR, pegLen, socketR } = BOX;
+  const { frontT, backT, wallT, socketR } = BOX;
   const stacks = placed.map(p => { const m=MODULES[p.key]; return m.clearance_top + m.pcb + m.clearance_bottom; });
   // SEAT lifts even the TALLEST board off the floor, so its JST-socket support columns stay a
   // printable height (otherwise a socket whose body nearly fills clearance_bottom rests ~on the floor
@@ -1332,7 +1343,7 @@ async function buildBox() {
   let front = subtract(
     roundedSlab(foot2d, backT, H, fe, true),
     translate([0,0,backT], extrudeLinear({ height: (H-frontT)-backT }, cavity2d)));
-  for (const p of placed) { front = subtract(front, topCut(p, H)); await breathe(); }   // payload openings
+  for (const p of placed) { const c = topCut(p, H); if (c) front = subtract(front, c); await breathe(); }   // payload openings
   for (const key of holes) {                                                // USB-C cable slots
     await breathe();
     const [gx,gy,s] = key.split(','); const alongY = (s==='E'||s==='W');
@@ -1370,12 +1381,12 @@ async function buildBox() {
   for (const p of placed) { const m = MODULES[p.key]; await breathe();
     const pcbFrontZ = (H-frontT) - m.clearance_top, pcbBackZ = pcbFrontZ - m.pcb;
     const frontLen = (H-frontT) - pcbFrontZ, backLen = Math.max(0.4, pcbBackZ - backT);
-    for (const [hx,hy] of m.holes) { const w = loc(p,hx,hy); await breathe();
+    for (const [hx,hy,dia,frontPost] of m.holes) { const w = loc(p,hx,hy), { postR } = holeFit(dia); await breathe();
       // short locating peg — only as long as the PCB is thick (pegLen), centred in the board so it
       // fills the M2.5 hole and locates the board without protruding into the opposite post. A short
       // peg pulls straight back out on disassembly instead of snapping off.
       const pegZ = pcbFrontZ - m.pcb/2;   // PCB mid-plane
-      const blocked = holeInOpening(m, hx, hy);   // a front post here would jut into the payload opening
+      const blocked = frontPost === false || holeInOpening(m, hx, hy, postR);   // a part next to the hole, or a front post here would jut into the payload opening
       if (frontLen > 0.3 && !blocked) {
         // front post presses the PCB front, back post presses the back. The locating peg goes on the BACK
         // post — the PCB rests on the back cover, so the pin should locate it there (the front post just
@@ -1384,13 +1395,13 @@ async function buildBox() {
           cylinder({ radius:postR, height:frontLen, segments:24, center:[w.x,w.y, pcbFrontZ + frontLen/2] }));
         back = union(back,
           cylinder({ radius:postR, height:backLen, segments:24, center:[w.x,w.y, backT + backLen/2] }),
-          gripPeg(w.x, w.y, pegZ));
+          gripPeg(w.x, w.y, pegZ, dia));
       } else {
         // flush payload, OR the hole sits under the opening -> no front post; hold from the back only
         // (peg rides on the back post). Recessed boards are also clamped by the collar added below.
         back = union(back,
           cylinder({ radius:postR, height:backLen, segments:24, center:[w.x,w.y, backT + backLen/2] }),
-          gripPeg(w.x, w.y, pegZ));
+          gripPeg(w.x, w.y, pegZ, dia));
       }
     }
     // recessed board with mount holes under the opening: retain it with a collar (well-wall) around
@@ -1403,8 +1414,13 @@ async function buildBox() {
     // extra support columns under the JST-SH sockets (the corners with no M2.5 hole). They rise from
     // the back cover to just under the socket body (2.95 mm above the PCB back), so the plastic socket
     // takes the load and the board is braced at all four corners.
-    for (const [ , cx, cy, kind] of m.conn || []) {
-      if (kind === 'usb' || m.connTop) continue;          // USB-C, or sockets on the top side: no support column
+    // SHIELD: a ring from the front plate down to just above the PCB around an air grille (TMP102), so the sensor
+    // sees room air and not the warm air inside the box. It never touches the board.
+    if (m.top.shield) { const f = m.top, c = loc(p, f.x, f.y), z0 = pcbFrontZ + f.shield.gap;
+      front = union(front, translate([c.x, c.y, z0], extrudeLinear({ height: (H-frontT) - z0 },
+        subtract(circle({ radius:f.dia/2 + f.shield.wall, segments:48 }), circle({ radius:f.dia/2, segments:48 }))))); }
+    for (const [ , cx, cy, kind, , support] of m.conn || []) {
+      if (kind === 'usb' || m.connTop || support === false) continue;          // USB-C, or sockets on the top side: no support column
       const w = loc(p, cx, cy), topZ = pcbBackZ - SOCKET_H, h = topZ - backT;
       if (h > 0.5) back = union(back, cylinder({ radius:socketR, height:h, segments:20, center:[w.x, w.y, backT + h/2] }));
     }
@@ -1735,11 +1751,14 @@ window.addEventListener('resize', () => { if (renderer.domElement.style.display!
 
 // ---- controls ----
 function buildPalette() {
-  const pal = document.getElementById('palette');
+  const pal = document.getElementById('palette'); pal.textContent = '';   // also called again when the live list arrives
+  let group;
   for (const key in MODULES) {
     const m = MODULES[key];
-    const b = document.createElement('button');
-    b.innerHTML = `${m.name}<span>${m.w}×${m.h}</span>`;
+    if (m.group !== group) { group = m.group; const t = document.createElement('div'); t.className = 'group';
+      t.textContent = group === 'third-party' ? 'Third-party boards' : group || 'noknok modules'; pal.appendChild(t); }
+    const b = document.createElement('button'), size = document.createElement('span');
+    size.textContent = `${m.w}×${m.h}`; b.append(m.name, size);
     b.addEventListener('click', () => addModule(key));
     pal.appendChild(b);
   }
@@ -1934,6 +1953,8 @@ document.getElementById('designFile').addEventListener('change', (e) => {
   e.target.value = '';   // let the same file be chosen again
 });
 
+applyList(BUNDLED);
 buildPalette();
 update();
 setStatus('add a module from the left');
+loadList();

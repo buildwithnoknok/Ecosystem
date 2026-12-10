@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "modules": [
+    {"key": "buzzer", "name": "buzzer", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-buzzer/main/mechanical/housing.json"},
+    {"key": "knob", "name": "knob", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-knob/main/mechanical/housing.json"},
+    {"key": "ledbutton", "name": "LED button", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-ledbutton/main/mechanical/housing.json"},
+    {"key": "usbled", "builtin": true},
+    {"key": "usbleddome", "builtin": true},
+    {"key": "usbled16", "name": "USB LEDs 16x", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led-16x/main/mechanical/housing.json"},
+    {"key": "usbled16dome", "builtin": true},
+    {"key": "display", "name": "display", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-1.42-display/main/mechanical/housing.json"},
+    {"key": "picohub", "name": "PicoHub", "sockets": "top", "profile": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-picohub-MOD-0011/main/mechanical/housing.json"},
+    {"key": "picohub_old", "builtin": true},
+    {"key": "soldered_pir", "name": "PIR sensor", "group": "third-party", "profile": "thirdparty-profiles/soldered_pir.json"},
+    {"key": "msa311", "name": "MSA311 motion", "short": "MSA311", "group": "third-party", "profile": "thirdparty-profiles/msa311.json"},
+    {"key": "veml7700", "name": "VEML7700 light", "short": "VEML7700", "group": "third-party", "profile": "thirdparty-profiles/veml7700.json"},
+    {"key": "tmp102", "name": "TMP102 temp.", "short": "TMP102", "group": "third-party", "profile": "thirdparty-profiles/tmp102.json"}
+  ]
+}

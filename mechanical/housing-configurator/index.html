@@ -28,6 +28,7 @@
     border-radius:8px; padding:9px 12px; cursor:pointer; font-size:13px; display:flex; justify-content:space-between; }
   .palette button:hover { border-color:var(--accent); }
   .palette button span { color:var(--muted); font-size:11px; }
+  .palette .group { color:var(--muted); font-size:11px; margin-top:6px; }
   .row { display:flex; gap:8px; }
   .row button { flex:1; background:#0d0f13; color:var(--ink); border:1px solid #2a2f3a; border-radius:8px; padding:8px; cursor:pointer; font-size:12px; }
   .row button:disabled { opacity:.4; cursor:default; }
@@ -83,6 +84,7 @@
       <label>Add a module</label>
       <div class="palette" id="palette"></div>
       <div class="note" id="mixNote" hidden></div>
+      <div class="note" id="awayNote" hidden></div>
     </div>
 
     <div>
