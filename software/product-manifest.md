@@ -100,9 +100,9 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 third-party board has a fixed one, and an entry with `"thirdparty": true` can state it: `{ "type": "soldered_pir",
 "count": 1, "thirdparty": true, "address": "0x30" }`. It must be one of the board's addresses in
 [`thirdparty-boards.json`](thirdparty-boards.json), with `count` 1 (one entry per board). There is no bus on purpose: the
-customer may use any port. The brain does not read the field yet. It recognises boards that have an ID by itself; a board
-without one (the Soldered PIR) is named by `product.py` at the same address, and `validate_product.py` checks that the
-script uses it.
+customer may use any port. The brain recognises boards that have an ID by itself. A board without one (the Soldered PIR)
+it names from this field (brain library `noknok_thirdparty` 0.4.0, DEV-367). Older brains do not read the field, so
+`product.py` also names the board at the same address, and `validate_product.py` checks that the script uses it.
 
 `type` comes from a controlled vocabulary shared with `module_firmware` and
 `roles`: `buzzer`, `knob`, `led_button`, `usb_leds`, `usb_leds_16x`,

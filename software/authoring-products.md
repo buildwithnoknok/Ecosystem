@@ -360,9 +360,10 @@ What to know:
 - **Readings can be `None`** (I2C hiccup, chip still settling, two chips answering on one address). Never treat `None`
   as 0. After a bus power loss the driver sets its chip up again by itself; there is nothing to call.
 - **`c.thirdparty`** holds every attached board; `m.read()` gives a dict of its capabilities (keys as in the registry).
-- **Boards without an ID** (the Soldered PIR) are never probed. They show up in `c.unknown_devices` with their
-  `candidates`, and the user names them in the app. A product that knows what is plugged in can name one itself:
-  `tp.assign(c, "soldered_pir", "A", 0x30)`. Look on both buses, so the customer can use any port:
+- **Boards without an ID** (the Soldered PIR) are never probed. Give the board its `address` in the manifest and the
+  brain names it, on either bus (`noknok_thirdparty` 0.4.0, DEV-367). Older brains do not: there it shows up in
+  `c.unknown_devices` with its `candidates`, and the user names it in the app. Keep these lines so that the product also
+  works on an older brain (they do nothing on a newer one):
 
   ```python
   if not c.soldered_pir:

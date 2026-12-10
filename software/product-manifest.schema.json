@@ -268,7 +268,7 @@
         "address": {
           "type": "string",
           "pattern": "^0x[0-7][0-9A-F]$",
-          "description": "Third-party boards only (schema 1.2.0, DEV-360): the fixed I2C address this product expects the board at, e.g. \"0x30\"; one of the board's addresses in thirdparty-boards.json. No bus: the board may sit on either I2C bus. noknok modules get their address from enumeration and never have one here. The brain does not read it yet: it recognises boards that have an ID by itself, and product.py names one without an ID (soldered_pir) at the same address (validate_product.py checks that)."
+          "description": "Third-party boards only (schema 1.2.0, DEV-360): the fixed I2C address this product expects the board at, e.g. \"0x30\"; one of the board's addresses in thirdparty-boards.json. No bus: the board may sit on either I2C bus. noknok modules get their address from enumeration and never have one here. The brain recognises boards that have an ID by itself and names one without an ID (soldered_pir) from this field (noknok_thirdparty 0.4.0, DEV-367); for older brains product.py names it at the same address (validate_product.py checks that)."
         }
       },
       "if": { "required": ["thirdparty"], "properties": { "thirdparty": { "const": true } } },
