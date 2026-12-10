@@ -10,12 +10,63 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
+Nothing yet.
+
+## v1.6.0 - 2026-12-10
+
+A second brain joins the family. The same brain software now runs on the Raspberry Pi Pico 2 W and, as an experimental
+option, on the ESP32-S3, which can also be set up over Bluetooth.
+
+**There is no module bootloader update in this release.** Modules keep the bootloader they have today.
+
+### Pinned component versions
+
+| Component | Version | Source |
+|---|---|---|
+| noknok Buzzer firmware | 3.6.0 | [module-I2C-buzzer](https://github.com/buildwithnoknok/module-I2C-buzzer) |
+| noknok Knob firmware | 2.4.0 | [module-I2C-knob](https://github.com/buildwithnoknok/module-I2C-knob) |
+| noknok LED Button firmware | 2.5.0 | [module-I2C-ledbutton](https://github.com/buildwithnoknok/module-I2C-ledbutton) |
+| noknok Display firmware | 0.8.0 | [module-I2C-1.42-display](https://github.com/buildwithnoknok/module-I2C-1.42-display) |
+| noknok PicoHub firmware | 0.4.1 | [module-I2C-picohub-MOD-0011](https://github.com/buildwithnoknok/module-I2C-picohub-MOD-0011) |
+| noknok LEDs firmware | 1.8.3 | [module-usb-led](https://github.com/buildwithnoknok/module-usb-led) |
+| noknok LEDs 16x firmware | 2.2.2 | [module-usb-led-16x](https://github.com/buildwithnoknok/module-usb-led-16x) |
+| Brain (code / noknok.py), CircuitPython 10.3.1 on Pico 2 W | 0.73 / 1.43 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Module bootloader (stage-1) | unchanged: I2C modules 1.2.0, PicoHub 1.0.0 | [module-I2C-bootloader](https://github.com/buildwithnoknok/module-I2C-bootloader) |
+| USB module bootloader (stage-1) | 2.0.0 | [module-USB-bootloader](https://github.com/buildwithnoknok/module-USB-bootloader) |
+| noknok app | 1.17.0 | noknok app (not open source) |
+| Module registry | 2.1.1 | [Ecosystem](https://github.com/buildwithnoknok/Ecosystem) `software/modules.json` |
+
+### Highlights
+
+- **One brain codebase, two boards (ESP32-S3 experimental).** A board profile lets the same code run on the Pico 2 W and the ESP32-S3. The S3 drives
+  the noknok LEDs 16x over USB with hot-plug, and can be recovered and updated without a USB drive. The Pico 2 W stays the supported brain.
+- **Setup over Bluetooth or WiFi hotspot on the S3.** The customer chooses the route in the app, over an encrypted session for Bluetooth. When several
+  brains are waiting for setup, the app lists them and you pick one.
+- **Larger products fit.** Smart Alarm Maxi ships precompiled, so it no longer runs the Pico out of memory and drops off WiFi.
+- **Multi-file products** install from the app, and a one-file brain image can be built for flashing a brain in one step.
+
+### Breaking changes
+
+None.
+
+### Known limits
+
+- Plugging a module into a running ESP32-S3 test board can restart it. This needs a carrier board with its own power supply, which does not exist yet.
+- If you program noknok modules yourself with WCH-LinkUtility, choose "Disable MCU Code Read-Protect". A protected module cannot take a bootloader update.
+
+### Also new
+
 - Maker agent guide (DEV-174): `software/agent-guide/` gives a maker's AI agent everything it needs to build a noknok product from one address (`llms-full.txt`): the agent workflow, rules, checklist and publishing path (`recipes.md`), the product contract, the manifest spec and schema, four example products, and a module API reference generated from the brain library docstrings. `software/tools/build_agent_guide.py` builds it; the `agent-guide` workflow fails when the committed guide no longer matches the brain library, the specs or the examples (every push and nightly). Breaking: no.
 - Mini mushrooms for the Smart Lamp: `mechanical/mushroom-caps/`, one that pushes onto the noknok Knob shaft (cap d18) and one that replaces the keycap on the noknok LED Button (cap d24; its stem is a keycap-style bowl around the switch and a hollow funnel, both with diamond windows for the backlight). The caps snap on with flexible fingers, two ribs in grooves stop them turning on the stem, and the Knob stem holds the shaft with a spring tongue, so the fits work across printers; a 15 min snap test print and a switch fit coupon are included. CadQuery source, STLs in print pose, STEP. Nothing printed yet. Breaking: no.
 - Bus Stop Board housing (DEV-329): a 150 mm bus stop in `mechanical/products/bus-stop-board/`, six parts (base with the PicoHub, ballast block underneath with cells open upward for weight (its 4 screws are M2.5 x 8 with the heads sunk into the block: an M2.5 x 6 did not reach the base), lid + pole in one part, Display sign + cover, LED Button cap on top), rounded edges that print without support, Qwiic cables inside the pole. CadQuery source, STLs in print pose. Nothing printed yet. Breaking: no.
 - Bus Stop Board housing version 2 "slim" (DEV-329): `mechanical/products/bus-stop-board-slim/`, 140 mm, base 86 x 52 x 30 mm, the pole in the middle, the Display sign on the right, the LED Button in a snap-in pod on the base, both cables on bus A. Version 1 is unchanged. Nothing printed yet. Breaking: no.
 - Bus Stop Board housing version 3 "totem" (DEV-329): `mechanical/products/bus-stop-board-totem/`, like a Geneva bus stop: one flat panel (56 x 110 mm) from the base to the top with the Display behind a window in it, so there is no sign frame to see; the Qwiic cable runs inside the panel and in a channel under the lid. The totem stands just behind the base centre and pushes into the lid by friction; the LED Button sits in a press-fit cup centred in front of it, pushed onto grip pins from above, with a translucent keycap. The PicoHub and the Display sit on columns with the housing configurator's grip pins (`grip_pin()` in `lib/nk_cad.py`): the lid clicks into the base with 4 flexing latches and the cover holds with 4 grip pins: no screws at all. The USB-C power hole is centred on the PicoHub's J1. "noknok / Bus Stop" is engraved below the screen as a 45 degree V that prints face down without bridges: print the first layer in another colour and the letters show. New shared helper `engrave()` in `mechanical/products/lib/nk_cad.py` (Lilita One, OFL) and a floor check `lib/check_floors.py`. Reuses version 2's base. CadQuery source, STLs in print pose, STEP. Nothing printed yet. Breaking: no.
 - Lamp shades for the noknok LEDs 16x: ready-made STLs in `mechanical/lamp-shades/` (mushroom, flutes, facet globe, rocket, moon and stars, police car, hero lamp, red egg, with optional diffusers), made by the Housing Configurator's shade buttons on the existing ø44 bayonet. Nothing printed yet. Breaking: no.
+
+### Component changelogs
+
+- [brain-Pico](https://github.com/buildwithnoknok/brain-Pico/blob/main/CHANGELOG.md)
+- [Ecosystem software](https://github.com/buildwithnoknok/Ecosystem/tree/main/software)
 
 ## v1.5.0 - 2026-12-03
 
