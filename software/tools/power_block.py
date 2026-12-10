@@ -4,7 +4,8 @@
 """power_block.py - compute a product manifest's `power` block from modules.json (DEV-214).
 
 The `power` block tells the app which charger to recommend. It is computed, never
-hand-written: brain base + every module in `modules_required` (x count), using the
+hand-written: brain base + every module in `modules_required` and `modules_optional` (x count;
+DEV-360: the charger must also be enough when every optional module is fitted), using the
 per-module `power` values in modules.json. Spec: software/product-manifest.md, section `power`.
 
   python software/tools/power_block.py path/to/manifest.json            print the block
@@ -59,7 +60,7 @@ def compute(manifest, registry, thirdparty=None):
     min_v = USB_FLOOR_V
     estimate = brain.get("measured") is None
     missing, usb = [], False
-    for r in manifest.get("modules_required", []):
+    for r in (manifest.get("modules_required") or []) + (manifest.get("modules_optional") or []):
         if not isinstance(r, dict):
             continue
         t, n = str(r.get("type", "")), int(r.get("count", 1) or 1)

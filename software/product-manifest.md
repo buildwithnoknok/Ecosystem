@@ -94,6 +94,15 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 | `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
 | `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
 | `modules_required` | yes | `[{ type, count }]` — what the customer must own. The app checks these against what enumerates on the brain. Identical modules are fine; enumeration gives each a unique address. An entry may carry `"thirdparty": true` for a Qwiic / Stemma QT board from `thirdparty-boards.json` (see authoring-products.md, "Third-party boards"). |
+| `modules_optional` | no | Same entries as `modules_required` (schema 1.2.0, DEV-360): modules the product uses when they are there and runs without. The app lists them under "Optional" and never reports them missing; older apps ignore the field. A type is required or optional, not both. `product.py` must check for each one (`if c.display:`). They count in the `power` block, and `module_firmware` may name a minimum for them. |
+
+**Fixed addresses (`address`, schema 1.2.0, DEV-360).** noknok modules get their address from enumeration. A
+third-party board has a fixed one, and an entry with `"thirdparty": true` can state it: `{ "type": "soldered_pir",
+"count": 1, "thirdparty": true, "address": "0x30" }`. It must be one of the board's addresses in
+[`thirdparty-boards.json`](thirdparty-boards.json), with `count` 1 (one entry per board). There is no bus on purpose: the
+customer may use any port. The brain does not read the field yet. It recognises boards that have an ID by itself; a board
+without one (the Soldered PIR) is named by `product.py` at the same address, and `validate_product.py` checks that the
+script uses it.
 
 `type` comes from a controlled vocabulary shared with `module_firmware` and
 `roles`: `buzzer`, `knob`, `led_button`, `usb_leds`, `usb_leds_16x`,
@@ -310,7 +319,7 @@ to reset from the app. The brain never reads this field.
 A product declares the power supply it needs, so the app can tell the customer which charger to use
 ("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: the
 generator [`tools/power_block.py`](tools/power_block.py) adds up the module values for the product's
-`modules_required` (x `count`). The brain does not read this block; it reports what it measures, and
+`modules_required` and `modules_optional` (x `count`). The brain does not read this block; it reports what it measures, and
 the app compares the two.
 
 ```
@@ -375,6 +384,7 @@ valid under an older 1.x schema stays valid.
 
 | Schema | Date | Change |
 |---|---|---|
+| 1.2.0 | 2026-12-10 | DEV-360: `modules_optional`; `address` of a third-party board |
 | 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
 | 1.0.0 | before 2026-12-10 | first versioned state (no `$comment` yet) |
 

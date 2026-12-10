@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.1.0 (DEV-214: optional power block). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.2.0 (DEV-360: modules_optional, fixed address of a third-party board). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -93,30 +93,17 @@
       "type": "array",
       "minItems": 1,
       "description": "The modules a customer must own to run this product. The app checks these against what enumerates on the brain.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["type", "count"],
-        "properties": {
-          "type": { "type": "string", "description": "A noknok module type (definitions.moduleType) or, with \"thirdparty\": true, a third-party board type from thirdparty-boards.json (definitions.thirdPartyType)." },
-          "count": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "How many of this module type are needed. Identical modules are fine — enumeration gives each a unique address (scales to ~20 total)."
-          },
-          "thirdparty": {
-            "type": "boolean",
-            "description": "true = a third-party Qwiic / Stemma QT board, not a noknok module: `type` is then one of thirdparty-boards.json (DEV-251) and the brain needs the noknok_thirdparty library. Omit for noknok modules."
-          }
-        },
-        "if": { "required": ["thirdparty"], "properties": { "thirdparty": { "const": true } } },
-        "then": { "properties": { "type": { "$ref": "#/definitions/thirdPartyType" } } },
-        "else": { "properties": { "type": { "$ref": "#/definitions/moduleType" } } }
-      }
+      "items": { "$ref": "#/definitions/moduleEntry" }
+    },
+    "modules_optional": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Optional (schema 1.2.0, DEV-360): modules the product uses when they are there and runs without. The app lists them as optional and never reports them missing; product.py must check for each one. Apps that do not know the field ignore it.",
+      "items": { "$ref": "#/definitions/moduleEntry" }
     },
     "module_firmware": {
       "type": "object",
-      "description": "For each module type used, the MINIMUM firmware version this product needs. Keys must be module type strings that also appear in modules_required. A manifest does NOT name a version to install or a .bin URL: firmware is backwards compatible, so the brain installs whatever the module's own firmware index declares as current (see firmware-index.md) and this floor only guards against a module too old to run the product. Keeping the version and the binary in the same repo is what stops the two drifting apart.",
+      "description": "For each module type used, the MINIMUM firmware version this product needs. Keys must be module type strings that also appear in modules_required or modules_optional. A manifest does NOT name a version to install or a .bin URL: firmware is backwards compatible, so the brain installs whatever the module's own firmware index declares as current (see firmware-index.md) and this floor only guards against a module too old to run the product. Keeping the version and the binary in the same repo is what stops the two drifting apart.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -263,6 +250,31 @@
     }
   },
   "definitions": {
+    "moduleEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "count"],
+      "properties": {
+        "type": { "type": "string", "description": "A noknok module type (definitions.moduleType) or, with \"thirdparty\": true, a third-party board type from thirdparty-boards.json (definitions.thirdPartyType)." },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many of this module type are used. Identical modules are fine — enumeration gives each a unique address (scales to ~20 total)."
+        },
+        "thirdparty": {
+          "type": "boolean",
+          "description": "true = a third-party Qwiic / Stemma QT board, not a noknok module: `type` is then one of thirdparty-boards.json (DEV-251) and the brain needs the noknok_thirdparty library. Omit for noknok modules."
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^0x[0-7][0-9A-F]$",
+          "description": "Third-party boards only (schema 1.2.0, DEV-360): the fixed I2C address this product expects the board at, e.g. \"0x30\"; one of the board's addresses in thirdparty-boards.json. No bus: the board may sit on either I2C bus. noknok modules get their address from enumeration and never have one here. The brain does not read it yet: it recognises boards that have an ID by itself, and product.py names one without an ID (soldered_pir) at the same address (validate_product.py checks that)."
+        }
+      },
+      "if": { "required": ["thirdparty"], "properties": { "thirdparty": { "const": true } } },
+      "then": { "properties": { "type": { "$ref": "#/definitions/thirdPartyType" } } },
+      "else": { "properties": { "type": { "$ref": "#/definitions/moduleType" } }, "not": { "required": ["address"] } }
+    },
     "thirdPartyType": {
       "type": "string",
       "enum": [

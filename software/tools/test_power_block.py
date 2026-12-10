@@ -64,6 +64,13 @@ class PowerBlock(unittest.TestCase):
         ten = block({"modules_required": [{"type": "led_button", "count": 10}]})
         self.assertAlmostEqual(ten["peak_a"] - one["peak_a"], 0.45)
 
+    def test_optional_modules_count(self):
+        # DEV-360: the charger must be enough with every optional module fitted
+        b = [{"type": "buzzer", "count": 1}]
+        d = [{"type": "display", "count": 1}]
+        self.assertEqual(block({"modules_required": b, "modules_optional": d}),
+                         block({"modules_required": b + d}))
+
     def test_usb_module_gets_at_least_2_a(self):
         b = block({"modules_required": [{"type": "usb_leds_16x", "count": 1}]})
         self.assertEqual(b["supply"]["a"], 2)

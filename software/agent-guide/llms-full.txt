@@ -492,6 +492,11 @@ how it is recognised, bus load, what it measures, how to remove its pull-up) liv
 `type` must be a key of `thirdparty-boards.json` when `thirdparty` is true, and a noknok module type otherwise (the
 schema checks both). Third-party boards have no firmware minimum: leave them out of `module_firmware`.
 
+**Optional boards and modules:** list what the product can do without in `modules_optional` (same entries), check for
+each one in `product.py` (`light = c.veml7700[0] if c.veml7700 else None`) and never stop the product because one is
+missing. State a board's fixed address with `"address": "0x30"` (no bus: the customer may use any port). Both fields:
+[`product-manifest.md`](product-manifest.md). Example: Desk Guard (`desk-guard-v1` in the poc repo).
+
 **Supported boards (registry 1.0.0):**
 
 | `type` | Board | Addresses | Tested with |
@@ -547,7 +552,15 @@ What to know:
 - **`c.thirdparty`** holds every attached board; `m.read()` gives a dict of its capabilities (keys as in the registry).
 - **Boards without an ID** (the Soldered PIR) are never probed. They show up in `c.unknown_devices` with their
   `candidates`, and the user names them in the app. A product that knows what is plugged in can name one itself:
-  `tp.assign(c, "soldered_pir", "A", 0x30)`.
+  `tp.assign(c, "soldered_pir", "A", 0x30)`. Look on both buses, so the customer can use any port:
+
+  ```python
+  if not c.soldered_pir:
+      for u in c.unknown_devices:
+          if u.address == 0x30:                     # = `address` in the manifest
+              tp.assign(c, "soldered_pir", u.i2c_bus, 0x30)
+              break
+  ```
 - **Pull-ups:** `tp.attach()` logs a warning when a bus is overloaded; `tp.pullup_warnings(c)` returns the same text.
 - **RAM:** each driver is loaded only when its chip is present, and products without third-party boards pay nothing.
   The measured figures are in the brain-Pico README (link below).
@@ -784,6 +797,15 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 | `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
 | `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
 | `modules_required` | yes | `[{ type, count }]` — what the customer must own. The app checks these against what enumerates on the brain. Identical modules are fine; enumeration gives each a unique address. An entry may carry `"thirdparty": true` for a Qwiic / Stemma QT board from `thirdparty-boards.json` (see authoring-products.md, "Third-party boards"). |
+| `modules_optional` | no | Same entries as `modules_required` (schema 1.2.0, DEV-360): modules the product uses when they are there and runs without. The app lists them under "Optional" and never reports them missing; older apps ignore the field. A type is required or optional, not both. `product.py` must check for each one (`if c.display:`). They count in the `power` block, and `module_firmware` may name a minimum for them. |
+
+**Fixed addresses (`address`, schema 1.2.0, DEV-360).** noknok modules get their address from enumeration. A
+third-party board has a fixed one, and an entry with `"thirdparty": true` can state it: `{ "type": "soldered_pir",
+"count": 1, "thirdparty": true, "address": "0x30" }`. It must be one of the board's addresses in
+[`thirdparty-boards.json`](thirdparty-boards.json), with `count` 1 (one entry per board). There is no bus on purpose: the
+customer may use any port. The brain does not read the field yet. It recognises boards that have an ID by itself; a board
+without one (the Soldered PIR) is named by `product.py` at the same address, and `validate_product.py` checks that the
+script uses it.
 
 `type` comes from a controlled vocabulary shared with `module_firmware` and
 `roles`: `buzzer`, `knob`, `led_button`, `usb_leds`, `usb_leds_16x`,
@@ -1000,7 +1022,7 @@ to reset from the app. The brain never reads this field.
 A product declares the power supply it needs, so the app can tell the customer which charger to use
 ("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: the
 generator [`tools/power_block.py`](tools/power_block.py) adds up the module values for the product's
-`modules_required` (x `count`). The brain does not read this block; it reports what it measures, and
+`modules_required` and `modules_optional` (x `count`). The brain does not read this block; it reports what it measures, and
 the app compares the two.
 
 ```
@@ -1065,6 +1087,7 @@ valid under an older 1.x schema stays valid.
 
 | Schema | Date | Change |
 |---|---|---|
+| 1.2.0 | 2026-12-10 | DEV-360: `modules_optional`; `address` of a third-party board |
 | 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
 | 1.0.0 | before 2026-12-10 | first versioned state (no `$comment` yet) |
 
@@ -2353,7 +2376,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.1.0 (DEV-214: optional power block). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.2.0 (DEV-360: modules_optional, fixed address of a third-party board). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -2444,30 +2467,17 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
       "type": "array",
       "minItems": 1,
       "description": "The modules a customer must own to run this product. The app checks these against what enumerates on the brain.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["type", "count"],
-        "properties": {
-          "type": { "type": "string", "description": "A noknok module type (definitions.moduleType) or, with \"thirdparty\": true, a third-party board type from thirdparty-boards.json (definitions.thirdPartyType)." },
-          "count": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "How many of this module type are needed. Identical modules are fine — enumeration gives each a unique address (scales to ~20 total)."
-          },
-          "thirdparty": {
-            "type": "boolean",
-            "description": "true = a third-party Qwiic / Stemma QT board, not a noknok module: `type` is then one of thirdparty-boards.json (DEV-251) and the brain needs the noknok_thirdparty library. Omit for noknok modules."
-          }
-        },
-        "if": { "required": ["thirdparty"], "properties": { "thirdparty": { "const": true } } },
-        "then": { "properties": { "type": { "$ref": "#/definitions/thirdPartyType" } } },
-        "else": { "properties": { "type": { "$ref": "#/definitions/moduleType" } } }
-      }
+      "items": { "$ref": "#/definitions/moduleEntry" }
+    },
+    "modules_optional": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Optional (schema 1.2.0, DEV-360): modules the product uses when they are there and runs without. The app lists them as optional and never reports them missing; product.py must check for each one. Apps that do not know the field ignore it.",
+      "items": { "$ref": "#/definitions/moduleEntry" }
     },
     "module_firmware": {
       "type": "object",
-      "description": "For each module type used, the MINIMUM firmware version this product needs. Keys must be module type strings that also appear in modules_required. A manifest does NOT name a version to install or a .bin URL: firmware is backwards compatible, so the brain installs whatever the module's own firmware index declares as current (see firmware-index.md) and this floor only guards against a module too old to run the product. Keeping the version and the binary in the same repo is what stops the two drifting apart.",
+      "description": "For each module type used, the MINIMUM firmware version this product needs. Keys must be module type strings that also appear in modules_required or modules_optional. A manifest does NOT name a version to install or a .bin URL: firmware is backwards compatible, so the brain installs whatever the module's own firmware index declares as current (see firmware-index.md) and this floor only guards against a module too old to run the product. Keeping the version and the binary in the same repo is what stops the two drifting apart.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -2614,6 +2624,31 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
     }
   },
   "definitions": {
+    "moduleEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "count"],
+      "properties": {
+        "type": { "type": "string", "description": "A noknok module type (definitions.moduleType) or, with \"thirdparty\": true, a third-party board type from thirdparty-boards.json (definitions.thirdPartyType)." },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many of this module type are used. Identical modules are fine — enumeration gives each a unique address (scales to ~20 total)."
+        },
+        "thirdparty": {
+          "type": "boolean",
+          "description": "true = a third-party Qwiic / Stemma QT board, not a noknok module: `type` is then one of thirdparty-boards.json (DEV-251) and the brain needs the noknok_thirdparty library. Omit for noknok modules."
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^0x[0-7][0-9A-F]$",
+          "description": "Third-party boards only (schema 1.2.0, DEV-360): the fixed I2C address this product expects the board at, e.g. \"0x30\"; one of the board's addresses in thirdparty-boards.json. No bus: the board may sit on either I2C bus. noknok modules get their address from enumeration and never have one here. The brain does not read it yet: it recognises boards that have an ID by itself, and product.py names one without an ID (soldered_pir) at the same address (validate_product.py checks that)."
+        }
+      },
+      "if": { "required": ["thirdparty"], "properties": { "thirdparty": { "const": true } } },
+      "then": { "properties": { "type": { "$ref": "#/definitions/thirdPartyType" } } },
+      "else": { "properties": { "type": { "$ref": "#/definitions/moduleType" } }, "not": { "required": ["address"] } }
+    },
     "thirdPartyType": {
       "type": "string",
       "enum": [
@@ -3033,7 +3068,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/but
 {
   "id": "button-light-v1",
   "name": "Button Light",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "buildwithnoknok",
   "price": 0.0,
   "setup_pattern": "Setup 1 (I2C only)",
@@ -3077,7 +3112,8 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/but
     { "id": "on",         "type": "toggle", "label": "Light on",   "default": true },
     { "id": "color",      "type": "color",  "label": "Colour",     "default": "#00FF40" },
     { "id": "brightness", "type": "slider", "label": "Brightness", "min": 0, "max": 255, "step": 5, "default": 40 }
-  ]
+  ],
+  "power": {"min_v": 4.75, "typ_a": 0.07, "peak_a": 0.3, "supply": {"v": 5, "a": 1, "pd": "no"}, "estimate": true, "computed_from": "modules.json power, registry 2.2.0"}
 }
 ```
 
@@ -3152,7 +3188,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/wha
 {
   "id": "whack-a-mole-v1",
   "name": "Whack-a-Mole",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "buildwithnoknok",
   "price": 0.0,
   "setup_pattern": "Setup 1 (I2C only)",
@@ -3193,7 +3229,8 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/wha
 
   "roles": [],
 
-  "config_schema": []
+  "config_schema": [],
+  "power": {"min_v": 4.75, "typ_a": 0.27, "peak_a": 0.86, "supply": {"v": 5, "a": 1.5, "pd": "no"}, "estimate": true, "computed_from": "modules.json power, registry 2.2.0"}
 }
 ```
 
@@ -3427,7 +3464,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bre
 {
   "id": "breathing-guide-v1",
   "name": "Breathing Guide",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "buildwithnoknok",
   "price": 0.0,
   "setup_pattern": "Setup 3 (USB-C + I2C)",
@@ -3544,7 +3581,8 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bre
       "label": "Soft chime at start and end",
       "default": false
     }
-  ]
+  ],
+  "power": {"min_v": 4.75, "typ_a": 0.42, "peak_a": 0.99, "supply": {"v": 5, "a": 2, "pd": "recommended"}, "estimate": true, "computed_from": "modules.json power, registry 2.2.0"}
 }
 ```
 
@@ -3717,7 +3755,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
 {
   "id": "bus-stop-board-v1",
   "name": "Bus Stop Board",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "buildwithnoknok",
   "needs": ["internet"],
   "price": 0.0,
@@ -3879,7 +3917,8 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
       "type": "info",
       "label": "Data source"
     }
-  ]
+  ],
+  "power": {"min_v": 4.75, "typ_a": 0.14, "peak_a": 0.45, "supply": {"v": 5, "a": 1, "pd": "no"}, "estimate": true, "computed_from": "modules.json power, registry 2.2.0"}
 }
 ```
 

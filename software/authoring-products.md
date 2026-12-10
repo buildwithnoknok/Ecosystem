@@ -302,6 +302,11 @@ how it is recognised, bus load, what it measures, how to remove its pull-up) liv
 `type` must be a key of `thirdparty-boards.json` when `thirdparty` is true, and a noknok module type otherwise (the
 schema checks both). Third-party boards have no firmware minimum: leave them out of `module_firmware`.
 
+**Optional boards and modules:** list what the product can do without in `modules_optional` (same entries), check for
+each one in `product.py` (`light = c.veml7700[0] if c.veml7700 else None`) and never stop the product because one is
+missing. State a board's fixed address with `"address": "0x30"` (no bus: the customer may use any port). Both fields:
+[`product-manifest.md`](product-manifest.md). Example: Desk Guard (`desk-guard-v1` in the poc repo).
+
 **Supported boards (registry 1.0.0):**
 
 | `type` | Board | Addresses | Tested with |
@@ -357,7 +362,15 @@ What to know:
 - **`c.thirdparty`** holds every attached board; `m.read()` gives a dict of its capabilities (keys as in the registry).
 - **Boards without an ID** (the Soldered PIR) are never probed. They show up in `c.unknown_devices` with their
   `candidates`, and the user names them in the app. A product that knows what is plugged in can name one itself:
-  `tp.assign(c, "soldered_pir", "A", 0x30)`.
+  `tp.assign(c, "soldered_pir", "A", 0x30)`. Look on both buses, so the customer can use any port:
+
+  ```python
+  if not c.soldered_pir:
+      for u in c.unknown_devices:
+          if u.address == 0x30:                     # = `address` in the manifest
+              tp.assign(c, "soldered_pir", u.i2c_bus, 0x30)
+              break
+  ```
 - **Pull-ups:** `tp.attach()` logs a warning when a bus is overloaded; `tp.pullup_warnings(c)` returns the same text.
 - **RAM:** each driver is loaded only when its chip is present, and products without third-party boards pay nothing.
   The measured figures are in the brain-Pico README (link below).
