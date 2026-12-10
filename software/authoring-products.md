@@ -465,6 +465,10 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
    same check runs on every pull request; WARNINGs are for the human reviewer.
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
    (`--fix-hashes`); `module_firmware` declares a `min` per module type.
+   Optional, recommended: the **`power` block** (which charger the app recommends), computed from
+   the modules, never typed by hand. With the Ecosystem repo cloned next to poc, from the Ecosystem
+   root: `python software/tools/power_block.py --write ../poc/manifests/<product>.json`. Run it again
+   when the product's modules change. Spec: [`product-manifest.md`, `power`](product-manifest.md).
 4. **A `test_*` function** for the product in `poc/tools/sim/test_products.py`, passing
    (see [Logic test](#logic-test-a-new-product--a-test_-function)). The pull request check fails
    for a catalog product without one.

@@ -301,17 +301,24 @@ to reset from the app. The brain never reads this field.
 
 ---
 
-## `power` — what supply the product needs (planned, not in the schema yet)
+## `power` — what supply the product needs (optional, schema 1.1.0)
 
-> **Status: design decided 8 Nov 2026, not built.** The schema does not accept `power` yet
-> (`additionalProperties: false`): do not add it to a manifest until the schema change is released
-> (noknok ticket DEV-214). This section is the single home for the field's definition and the module
-> numbers it is computed from.
+> **Status: in the schema since 1.1.0 (DEV-214, 10 Dec 2026).** Optional: a manifest without `power`
+> stays valid. This section is the single home for the field's definition; the module numbers live in
+> [`modules.json`](modules.json). The brain does not read this block.
 
 A product declares the power supply it needs, so the app can tell the customer which charger to use
-("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: a small
-generator adds up the module values for the product's `modules_required`. The brain does not read this
-block; it reports what it measures, and the app compares the two.
+("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: the
+generator [`tools/power_block.py`](tools/power_block.py) adds up the module values for the product's
+`modules_required` (x `count`). The brain does not read this block; it reports what it measures, and
+the app compares the two.
+
+```
+python software/tools/power_block.py --write ../poc/manifests/my-product.json   # from the Ecosystem root
+python software/tools/power_block.py --check ../poc/manifests/*.json            # stale blocks -> exit 1
+```
+
+Run `--write` again whenever the product's modules change, and bump the product's `version`.
 
 ```json
 "power": {
@@ -328,13 +335,16 @@ block; it reports what it measures, and the app compares the two.
 |---|---|
 | `min_v` | lowest 5 V rail voltage at which every module of the product works: the highest module `min_v`, never below the USB floor of 4.75 V |
 | `typ_a` / `peak_a` | current at the 5 V input: sum of the modules' typical / peak current plus the brain base. Adding the peaks is deliberately conservative |
-| `supply` | the recommendation the app shows: `a` = `peak_a` x 1.25, rounded up to 1 / 1.5 / 2 / 3 A; `pd` = `required` / `recommended` / `no`. The app writes the words; no free text here |
-| `estimate` | `true` while any module value used is not measured yet. Estimated numbers only choose the recommended supply; the app never raises a warning from them |
-| `computed_from` | where the numbers came from |
+| `supply` | the recommendation the app shows: `v` = 5; `a` = `peak_a` x 1.25, rounded up to 1 / 1.5 / 2 / 3 A, and **at least 2 A when the product has a USB module** (`usb_*`: the PicoHub powers its USB port only from a 1.5 A charger, 2 A keeps a margin); above 3 A rounded up to 0.5 A steps. `pd` = `required` above 3 A, `recommended` with a USB module, else `no`. The app writes the words; no free text here |
+| `estimate` | `true` while any module value used is not measured yet, or a module has no values (it then counts as 0 mA and is named in `computed_from`). Estimated numbers only choose the recommended supply; the app never raises a warning from them |
+| `computed_from` | where the numbers came from: `modules.json power, registry <version>` |
 
-**Module values** will live in `modules.json` as an optional `power` entry per module
-(`{"min_v", "typ_ma", "peak_ma", "measured"}`, `measured` naming the evidence or `null`). Until that
-lands, these are the values to use:
+**Module values** live in [`modules.json`](modules.json) (registry 2.2.0+) as an optional `power`
+entry per module, `{"min_v", "typ_ma", "peak_ma", "measured"}` at the 5 V input: `min_v` in V or
+`null` (no limit above the USB floor), `typ_ma` / `peak_ma` in mA, `measured` naming the evidence when
+all three values are measured, else `null`. The brain base (Pico 2 W + PicoHub, WiFi on) is the
+top-level `brain_power`, added once per product. Third-party boards (DEV-251) can carry the same
+`power` entry in `thirdparty-boards.json`; none does yet. Current values:
 
 | Module | min_v | typ | peak | Measured? |
 |---|---|---|---|---|
@@ -344,6 +354,7 @@ lands, these are the values to use:
 | noknok LED Button | - | 20 mA | 50 mA | estimated |
 | noknok Knob | - | 10 mA | 10 mA | estimated |
 | noknok Buzzer | - | 5 mA | 100 mA (beep) | estimated |
+| noknok LEDs (8x) | - | ~150 mA | ~500 mA (8 LEDs full white) | estimated |
 
 **Worked example, Smart Lamp Maxi** (LEDs 16x, LED Button, Knob, Buzzer, Display): typical 0.05 + 0.35
 + 0.07 + 0.02 + 0.01 + 0.005 = **0.51 A**; peak 0.25 + 0.63 + 0.15 + 0.05 + 0.01 + 0.10 = **1.19 A**;
@@ -356,6 +367,16 @@ supply at all.
 Over USB-C it shows only a coarse class (0.5 / 1.5 / 3 A), and a USB-A-to-C cable always shows
 0.5 A. So the check on the device is based on what it measures (the 5 V rail sagging under load), not
 on the adapter's rating.
+
+### Schema versions
+
+The schema carries its version in `$comment`. Changes are additive within a major version: a manifest
+valid under an older 1.x schema stays valid.
+
+| Schema | Date | Change |
+|---|---|---|
+| 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
+| 1.0.0 | before 2026-12-10 | first versioned state (no `$comment` yet) |
 
 ## Validating a manifest
 

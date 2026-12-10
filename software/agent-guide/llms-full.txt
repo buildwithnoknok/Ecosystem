@@ -30,7 +30,7 @@ Or load the parts you need:
 Licence: this guide CC BY-SA 4.0, code MIT. Written by the noknok team with the help of AI.
 Safety and licence notes: https://buildwithnoknok.github.io/safety-and-license/
 
-Built from: noknok.py 1.40, noknok_usb.py 1.9, noknok_feeds.py 0.2.0, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
+Built from: noknok.py 1.43, noknok_usb.py 1.9, noknok_feeds.py 0.3.0, noknok_thirdparty.py 0.3.1, module registry 2.2.0, third-party registry 1.0.0, poc catalog 2.9.0.
 
 
 ==============================================================================
@@ -102,7 +102,7 @@ module or a module function that does not exist, stop and tell the maker.
    ```
    Copy a `test_*` function from `tools/sim/test_products.py` as a template; check what the
    product shows, plays and lights, not only that it runs. With brain-Pico cloned next to poc,
-   `c.clock` and the constants are the real library code. The simulator checks logic, not I2C
+   the constants (and `noknok_feeds`) are the real library code. The simulator checks logic, not I2C
    or real timing.
    **A product that goes into the catalog needs this test:** the pull request adds it as a
    `test_<name>` function to `tools/sim/test_products.py`, and the check fails without it.
@@ -587,8 +587,9 @@ Rules learned on a real Pico 2 W (bench 20 + 23 Nov 2026, weak Wi-Fi, so these a
 - **Show "loading..." before the first fetch** (`feeds.get()` is `None`), and keep showing the last good data when a fetch fails
   (the library keeps it and retries with a backoff; `poll()` never raises).
 - **Time:** `nf.clock_ok()` tells whether the brain's clock is set; the library converts to local time with `nf.local_hm(epoch)`.
-  Both use `c.clock` (noknok.py 1.40+): time zones and summer time, and the brain re-syncs the clock over NTP every 6 h.
-  A product that only shows the time uses `c.clock.local(zone=...)` directly (it returns `None` until NTP set the clock).
+  There is no `c.clock` on the brain at the moment: noknok.py 1.40 added it (DEV-296) and 1.41 took it out again (DEV-337, the brain
+  went deaf after power-up). Do not write a product on `c.clock`; use `nf.local_hm()` / `nf.clock_ok()`. Smart Alarm Maxi 1.0.3 still
+  looks for `c.clock` and shows UTC without it, until DEV-296 comes back.
 - Test the logic on your PC first (see [Logic test](#logic-test-a-new-product--a-test_-function)): the simulator serves recorded provider answers.
 
 The product still works when the network is away: it shows what it has and says so. A data product that needs the network
@@ -624,7 +625,7 @@ against a fake brain with a fake clock, in seconds:
   to the list at the bottom of the file.
 - Run it: `python tools/sim/test_products.py` from the poc repo root, with a brain-Pico clone next
   to poc (or `NK_BRAIN=<path>`). With brain-Pico the simulator uses the real library code where it
-  can: `c.clock` is the real `noknok.Clock`, the colour and rotation constants come from
+  can: the colour and rotation constants come from
   `noknok.py`, data products use the real `noknok_feeds` with recorded answers.
 - `python tools/sim/test_fakebrain_api.py` checks that the fake brain offers nothing the real
   `noknok.py` lacks. CI runs it before the product tests, on every pull request and daily.
@@ -648,11 +649,16 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
    `python tools/validate_product.py <product-id>` from the poc repo root (`--all` for every
    product; `--folder <dir>` for an upload folder with `manifest.json`, `product.py`,
    `image.webp`, `README.md`). It checks the manifest against `product-manifest.schema.json`,
-   the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets)
+   the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets /
+   dynamic imports or code from strings: `__import__`, `importlib`, `exec`, `eval`, `compile`)
    and the picture. Python 3 standard library only, works offline after the first run. The
    same check runs on every pull request; WARNINGs are for the human reviewer.
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
    (`--fix-hashes`); `module_firmware` declares a `min` per module type.
+   Optional, recommended: the **`power` block** (which charger the app recommends), computed from
+   the modules, never typed by hand. With the Ecosystem repo cloned next to poc, from the Ecosystem
+   root: `python software/tools/power_block.py --write ../poc/manifests/<product>.json`. Run it again
+   when the product's modules change. Spec: [`product-manifest.md`, `power`](product-manifest.md).
 4. **A `test_*` function** for the product in `poc/tools/sim/test_products.py`, passing
    (see [Logic test](#logic-test-a-new-product--a-test_-function)). The pull request check fails
    for a catalog product without one.
@@ -985,17 +991,24 @@ to reset from the app. The brain never reads this field.
 
 ---
 
-## `power` — what supply the product needs (planned, not in the schema yet)
+## `power` — what supply the product needs (optional, schema 1.1.0)
 
-> **Status: design decided 8 Nov 2026, not built.** The schema does not accept `power` yet
-> (`additionalProperties: false`): do not add it to a manifest until the schema change is released
-> (noknok ticket DEV-214). This section is the single home for the field's definition and the module
-> numbers it is computed from.
+> **Status: in the schema since 1.1.0 (DEV-214, 10 Dec 2026).** Optional: a manifest without `power`
+> stays valid. This section is the single home for the field's definition; the module numbers live in
+> [`modules.json`](modules.json). The brain does not read this block.
 
 A product declares the power supply it needs, so the app can tell the customer which charger to use
-("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: a small
-generator adds up the module values for the product's `modules_required`. The brain does not read this
-block; it reports what it measures, and the app compares the two.
+("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: the
+generator [`tools/power_block.py`](tools/power_block.py) adds up the module values for the product's
+`modules_required` (x `count`). The brain does not read this block; it reports what it measures, and
+the app compares the two.
+
+```
+python software/tools/power_block.py --write ../poc/manifests/my-product.json   # from the Ecosystem root
+python software/tools/power_block.py --check ../poc/manifests/*.json            # stale blocks -> exit 1
+```
+
+Run `--write` again whenever the product's modules change, and bump the product's `version`.
 
 ```json
 "power": {
@@ -1012,13 +1025,16 @@ block; it reports what it measures, and the app compares the two.
 |---|---|
 | `min_v` | lowest 5 V rail voltage at which every module of the product works: the highest module `min_v`, never below the USB floor of 4.75 V |
 | `typ_a` / `peak_a` | current at the 5 V input: sum of the modules' typical / peak current plus the brain base. Adding the peaks is deliberately conservative |
-| `supply` | the recommendation the app shows: `a` = `peak_a` x 1.25, rounded up to 1 / 1.5 / 2 / 3 A; `pd` = `required` / `recommended` / `no`. The app writes the words; no free text here |
-| `estimate` | `true` while any module value used is not measured yet. Estimated numbers only choose the recommended supply; the app never raises a warning from them |
-| `computed_from` | where the numbers came from |
+| `supply` | the recommendation the app shows: `v` = 5; `a` = `peak_a` x 1.25, rounded up to 1 / 1.5 / 2 / 3 A, and **at least 2 A when the product has a USB module** (`usb_*`: the PicoHub powers its USB port only from a 1.5 A charger, 2 A keeps a margin); above 3 A rounded up to 0.5 A steps. `pd` = `required` above 3 A, `recommended` with a USB module, else `no`. The app writes the words; no free text here |
+| `estimate` | `true` while any module value used is not measured yet, or a module has no values (it then counts as 0 mA and is named in `computed_from`). Estimated numbers only choose the recommended supply; the app never raises a warning from them |
+| `computed_from` | where the numbers came from: `modules.json power, registry <version>` |
 
-**Module values** will live in `modules.json` as an optional `power` entry per module
-(`{"min_v", "typ_ma", "peak_ma", "measured"}`, `measured` naming the evidence or `null`). Until that
-lands, these are the values to use:
+**Module values** live in [`modules.json`](modules.json) (registry 2.2.0+) as an optional `power`
+entry per module, `{"min_v", "typ_ma", "peak_ma", "measured"}` at the 5 V input: `min_v` in V or
+`null` (no limit above the USB floor), `typ_ma` / `peak_ma` in mA, `measured` naming the evidence when
+all three values are measured, else `null`. The brain base (Pico 2 W + PicoHub, WiFi on) is the
+top-level `brain_power`, added once per product. Third-party boards (DEV-251) can carry the same
+`power` entry in `thirdparty-boards.json`; none does yet. Current values:
 
 | Module | min_v | typ | peak | Measured? |
 |---|---|---|---|---|
@@ -1028,6 +1044,7 @@ lands, these are the values to use:
 | noknok LED Button | - | 20 mA | 50 mA | estimated |
 | noknok Knob | - | 10 mA | 10 mA | estimated |
 | noknok Buzzer | - | 5 mA | 100 mA (beep) | estimated |
+| noknok LEDs (8x) | - | ~150 mA | ~500 mA (8 LEDs full white) | estimated |
 
 **Worked example, Smart Lamp Maxi** (LEDs 16x, LED Button, Knob, Buzzer, Display): typical 0.05 + 0.35
 + 0.07 + 0.02 + 0.01 + 0.005 = **0.51 A**; peak 0.25 + 0.63 + 0.15 + 0.05 + 0.01 + 0.10 = **1.19 A**;
@@ -1040,6 +1057,16 @@ supply at all.
 Over USB-C it shows only a coarse class (0.5 / 1.5 / 3 A), and a USB-A-to-C cable always shows
 0.5 A. So the check on the device is based on what it measures (the 5 V rail sagging under load), not
 on the adapter's rating.
+
+### Schema versions
+
+The schema carries its version in `$comment`. Changes are additive within a major version: a manifest
+valid under an older 1.x schema stays valid.
+
+| Schema | Date | Change |
+|---|---|---|
+| 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
+| 1.0.0 | before 2026-12-10 | first versioned state (no `$comment` yet) |
 
 ## Validating a manifest
 
@@ -1078,7 +1105,7 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 GENERATED by `software/tools/build_agent_guide.py` from the docstrings in the brain library (brain-Pico `software/`). Do not edit by hand: fix the docstring and rebuild.
 
-Built from: noknok.py 1.40, noknok_usb.py 1.9, noknok_feeds.py 0.2.0, noknok_thirdparty.py 0.3.1, module registry 2.1.1, third-party registry 1.0.0, poc catalog 2.9.0.
+Built from: noknok.py 1.43, noknok_usb.py 1.9, noknok_feeds.py 0.3.0, noknok_thirdparty.py 0.3.1, module registry 2.2.0, third-party registry 1.0.0, poc catalog 2.9.0.
 
 A product never creates module objects itself. `Conductor.enumerate()` (I2C only) or `enumerate_all()` (I2C + USB) fills one list per module type on the Conductor; an empty list means none was found. Every `read()` can return `None` on a bus hiccup: guard it.
 
@@ -2082,7 +2109,8 @@ This is the exchange price (EUR/MWh / 10), NOT a consumer tariff.
 
 ### `clock_ok()`
 
-True once the RTC has been set (NTP). Same as c.clock.ok.
+True once the RTC has been set (NTP). Before that time.time() is near 2000. Loads the
+shared clock, so a feeds product gets the periodic NTP re-sync (DEV-296).
 
 ### `local_hm(epoch, std_hours=1, zone=None)`
 
@@ -2325,6 +2353,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
+  "$comment": "Schema version 1.1.0 (DEV-214: optional power block). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -2367,6 +2396,30 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
       "uniqueItems": true,
       "items": { "type": "string", "enum": ["internet"] },
       "description": "What the customer's home must provide that is not a module (DEV-281). 'internet' = the product reads public data over the home Wi-Fi (it imports noknok_feeds): the app tells the customer 'needs your home Wi-Fi' and the brain works offline-safe without it. Unlike `requires` this is information for people and the app, the brain never refuses a product because of it. validate_product.py requires 'internet' when the script imports noknok_feeds."
+    },
+    "power": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_v", "typ_a", "peak_a", "supply", "estimate"],
+      "description": "Optional (schema 1.1.0, DEV-214): the power supply the product needs, COMPUTED from modules.json by software/tools/power_block.py, never hand-written. The app uses it to recommend a charger; the brain does not read it. See product-manifest.md, section power.",
+      "properties": {
+        "min_v": { "type": "number", "minimum": 4.75, "maximum": 5.5, "description": "Lowest 5 V rail voltage at which every module works: the highest module min_v, never below the USB floor of 4.75 V." },
+        "typ_a": { "type": "number", "minimum": 0, "description": "Typical current at the 5 V input in A: brain base + every module's typical current (x count)." },
+        "peak_a": { "type": "number", "minimum": 0, "description": "Peak current at the 5 V input in A: brain base + every module's peak current (x count). Deliberately conservative." },
+        "supply": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["v", "a", "pd"],
+          "description": "The recommendation the app shows. The app writes the words.",
+          "properties": {
+            "v": { "type": "number", "enum": [5], "description": "Supply voltage in V (5: USB)." },
+            "a": { "type": "number", "minimum": 1, "description": "Recommended charger current in A: peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A (at least 2 A with a USB module); above 3 A rounded up to 0.5 A steps." },
+            "pd": { "type": "string", "enum": ["required", "recommended", "no"], "description": "USB Power Delivery: required above 3 A, recommended with a USB module, else no." }
+          }
+        },
+        "estimate": { "type": "boolean", "description": "true while any module value used is not measured. Estimated numbers only choose the recommended supply; the app never raises a warning from them." },
+        "computed_from": { "type": "string", "description": "Where the numbers came from, e.g. 'modules.json power, registry 2.2.0'." }
+      }
     },
     "price": {
       "type": "number",
@@ -3664,7 +3717,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
 {
   "id": "bus-stop-board-v1",
   "name": "Bus Stop Board",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "buildwithnoknok",
   "needs": ["internet"],
   "price": 0.0,
@@ -3692,10 +3745,10 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
     {
       "dest": "product.py",
       "url": "https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/bus_stop_board.py",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "required": true,
-      "size": 6569,
-      "sha256": "33b9b9ac0a4e5104c4baac2b99125b2755f377c3347816bbf66c9dfec05eaad8"
+      "size": 8996,
+      "sha256": "445625b5b76fe5d3fb2d0f7379d31baa586904f28f2bdfa5a1fcddb03e9e4a4b"
     }
   ],
   "3d_files": [],
@@ -3762,9 +3815,9 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
       "type": "slider",
       "label": "Departures shown",
       "min": 2,
-      "max": 4,
+      "max": 3,
       "step": 1,
-      "default": 4
+      "default": 3
     },
     {
       "id": "refresh_s",
@@ -3838,7 +3891,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/scripts/bus_s
 
 ```python
 # SPDX-License-Identifier: MIT
-# bus_stop_board.py - noknok Bus Stop Board  v1.0.0
+# bus_stop_board.py - noknok Bus Stop Board  v1.1.0
 #
 # The next departures of a Swiss bus / tram / train stop on a noknok Display.
 # Data: transport.opendata.ch (built on opentransportdata.swiss) through the brain library
@@ -3868,7 +3921,7 @@ if not (c.display and c.ledbutton):
 d, btn = c.display[0], c.ledbutton[0]
 
 s = c.settings
-s.defaults({"stop": "Bern, Bahnhof", "stop2": "", "line": "", "walk_min": 3, "rows": 4,
+s.defaults({"stop": "Bern, Bahnhof", "stop2": "", "line": "", "walk_min": 3, "rows": 3,
             "refresh_s": 30, "timezone": "cet", "brightness": 80})
 STD = {"cet": 1, "gmt": 0, "eet": 2}
 
@@ -3910,12 +3963,58 @@ s.info("next_min", lambda: nxt[0])
 s.info("status", lambda: status[0])
 s.info("source", lambda: nf.SRC_DEPARTURES)
 
+# Layout (landscape 160 x 80). The panel has rounded corners: everything stays inside a 5 px
+# margin, the same safe area as Smart Alarm Maxi (x 5..155, y 5..75).
+# Text is the Pico's 8x16 font drawn 1:1 (native_text off): crisp, 8 px per character.
+# Any other size gets scaled and looks uneven (size 12 did); the module's own 8x8 font at
+# 16 px is only 9 characters wide.
+d.native_text = False
+M = 5                                     # safe margin
+ROW_Y = (23, 41, 59)                      # 3 departure rows under the header
 d.clear(0)
-d.region("head", 0, 0, 112, 14, size=12, align="left")
-d.region("clock", 112, 0, 48, 14, size=12, align="right")
-for i in range(4):
-    d.region("r%d" % i, 0, 16 + i * 16, 160, 14, size=12, align="left")
+d.region("head", M, M, 104, 16, size=16, align="left")       # stop name, 13 characters
+d.region("clock", 115, M, 40, 16, size=16, align="right")    # "12:34"
+for i, y in enumerate(ROW_Y):
+    d.region("l%d" % i, M, y, 24, 16, size=16, align="left")      # line, 3 characters
+    d.region("t%d" % i, 31, y, 80, 16, size=16, align="left")     # destination, 10 characters
+    d.region("m%d" % i, 115, y, 40, 16, size=16, align="right")   # "12'" / "now" / "12:34"
+d.region("msg", M, ROW_Y[0], 150, 16, size=16, align="left")      # notice in place of row 0, 18 characters
 shown = {}
+mode = [None]                             # "msg" or "rows": which boxes own row 0 right now
+
+
+def row0_mode(m):
+    """Row 0 is either one notice box or three cells. On a switch, wipe it and forget what was drawn."""
+    if mode[0] != m:
+        mode[0] = m
+        d.set("msg")                      # wipes the full row-0 strip
+        for k in ("msg", "l0", "t0", "m0"):
+            shown.pop(k, None)
+
+
+DEST_W = 10                               # characters in the destination box
+
+
+def short_dest(dest, city):
+    """Destination in 10 characters, the part a rider recognises (stop in Bern):
+    'Bern Wankdorf, Bahnhof' -> 'Wankdorf'   (own city: the quarter)
+    'Koeniz, Weiermatt'      -> 'Koeniz'     (other town: the town)
+    'Bern, Zentrum Paul Klee'-> 'Zentrum'    (too long: cut at a word)"""
+    d = dest.strip()
+    low, c = d.lower(), city.lower()
+    if c and (low.startswith(c + ",") or low.startswith(c + " ")) and len(d) > len(c) + 1:
+        d = d[len(c) + 1:].strip()                # own city dropped, the rest is the quarter
+    d = d.split(",")[0].strip() or d              # 'Wankdorf, Bahnhof' -> 'Wankdorf'; 'Koeniz, ...' -> 'Koeniz'
+    if len(d) > DEST_W:
+        cut = d.rfind(" ", 0, DEST_W + 1)
+        d = d[:cut] if cut >= 4 else d[:DEST_W]
+    return d
+
+
+def put_row(i, line="", dest="", t="", col=WHITE):
+    put("l%d" % i, line, col)
+    put("t%d" % i, dest, col)
+    put("m%d" % i, t, col)
 
 
 def put(name, text, color=WHITE):
@@ -3939,11 +4038,12 @@ def render():
     std = STD.get(str(s.get("timezone")), 1)
     stale = data is not None and (err is not None or (age is not None and age > 150))
     if data is None:
-        put("head", (stop_name(which[0]) or "?")[:18], GREY)
+        put("head", (stop_name(which[0]) or "?")[:13], GREY)
         put("clock", "", GREY)
-        put("r0", "loading..." if err is None else "no data: " + str(err)[:15], GREY if err is None else RED)
-        for i in range(1, 4):
-            put("r%d" % i, "")
+        row0_mode("msg")
+        put("msg", "loading..." if err is None else ("no data: " + str(err))[:18], GREY if err is None else RED)
+        for i in range(1, len(ROW_Y)):
+            put_row(i)
         status[0] = "no data yet" if err is None else "error: %s" % err
         lamp((255, 0, 0), 0.3)
         nxt[0] = None
@@ -3953,10 +4053,11 @@ def render():
         put("clock", "%02d:%02d" % (h, m), GREY if stale else WHITE)
     else:
         put("clock", "--:--", GREY)
-    put("head", data["stop"][:18], GREY if stale else WHITE)
+    put("head", data["stop"][:13], GREY if stale else WHITE)
+    city = data["stop"].split(",")[0].strip()
     walk = clamp(s.get("walk_min"), 0, 30, 3)
     flt = line_filter()
-    nrows = clamp(s.get("rows"), 2, 4, 4)
+    nrows = clamp(s.get("rows"), 2, len(ROW_Y), len(ROW_Y))
     lines = []
     first_ok = None
     for r in data["rows"]:
@@ -3970,21 +4071,23 @@ def render():
             first_ok = mins
         if len(lines) >= nrows:
             break
-    for i in range(4):
-        if i >= nrows:
-            put("r%d" % i, "")
-        elif i < len(lines):
-            r, mins = lines[i]
-            if mins is None:
-                t, col = "--", GREY
-            else:
-                t = "now" if mins <= 0 else "%d'" % mins if mins < 60 else "%02d:%02d" % nf.local_hm(r["ts"] + r["delay"] * 60, std)
-                col = GREY if (stale or mins < walk) else YELLOW if mins < walk + 2 else GREEN
-            put("r%d" % i, "%-3s %-16.16s %4s" % (r["line"][:3], r["to"], t), col)
-        elif i == 0:
-            put("r0", "no matching departures", GREY)
+    if not lines:
+        row0_mode("msg")
+        put("msg", "no departures", GREY)
+    else:
+        row0_mode("rows")
+    for i in range(len(ROW_Y)):
+        if i >= nrows or i >= len(lines):
+            if i or lines:
+                put_row(i)
+            continue
+        r, mins = lines[i]
+        if mins is None:
+            t, col = "--", GREY
         else:
-            put("r%d" % i, "")
+            t = "now" if mins <= 0 else "%d'" % mins if mins < 60 else "%02d:%02d" % nf.local_hm(r["ts"] + r["delay"] * 60, std)
+            col = GREY if (stale or mins < walk) else YELLOW if mins < walk + 2 else GREEN
+        put_row(i, r["line"][:3], short_dest(r["to"], city), t, col)
     nxt[0] = first_ok
     if stale:
         status[0] = "stale: %s (%ds old)" % (err or "slow", age or 0)

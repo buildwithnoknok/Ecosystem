@@ -127,6 +127,9 @@ from type to index URL. That is [`modules.json`](modules.json) in this directory
 ```
 
 One file, one fetch, and the only place a module repo's location is written down.
+Since registry 2.2.0 an entry may also carry an optional `power` object (and the file a top-level
+`brain_power`): what the module draws, used to compute a product's recommended charger
+([product-manifest.md, `power`](product-manifest.md)). The brain ignores both.
 Adding a module type to the ecosystem is a line here — **not** a change to every
 product manifest, and not a Pico library update.
 

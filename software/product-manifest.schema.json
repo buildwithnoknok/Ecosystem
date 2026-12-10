@@ -2,6 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
+  "$comment": "Schema version 1.1.0 (DEV-214: optional power block). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -44,6 +45,30 @@
       "uniqueItems": true,
       "items": { "type": "string", "enum": ["internet"] },
       "description": "What the customer's home must provide that is not a module (DEV-281). 'internet' = the product reads public data over the home Wi-Fi (it imports noknok_feeds): the app tells the customer 'needs your home Wi-Fi' and the brain works offline-safe without it. Unlike `requires` this is information for people and the app, the brain never refuses a product because of it. validate_product.py requires 'internet' when the script imports noknok_feeds."
+    },
+    "power": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_v", "typ_a", "peak_a", "supply", "estimate"],
+      "description": "Optional (schema 1.1.0, DEV-214): the power supply the product needs, COMPUTED from modules.json by software/tools/power_block.py, never hand-written. The app uses it to recommend a charger; the brain does not read it. See product-manifest.md, section power.",
+      "properties": {
+        "min_v": { "type": "number", "minimum": 4.75, "maximum": 5.5, "description": "Lowest 5 V rail voltage at which every module works: the highest module min_v, never below the USB floor of 4.75 V." },
+        "typ_a": { "type": "number", "minimum": 0, "description": "Typical current at the 5 V input in A: brain base + every module's typical current (x count)." },
+        "peak_a": { "type": "number", "minimum": 0, "description": "Peak current at the 5 V input in A: brain base + every module's peak current (x count). Deliberately conservative." },
+        "supply": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["v", "a", "pd"],
+          "description": "The recommendation the app shows. The app writes the words.",
+          "properties": {
+            "v": { "type": "number", "enum": [5], "description": "Supply voltage in V (5: USB)." },
+            "a": { "type": "number", "minimum": 1, "description": "Recommended charger current in A: peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A (at least 2 A with a USB module); above 3 A rounded up to 0.5 A steps." },
+            "pd": { "type": "string", "enum": ["required", "recommended", "no"], "description": "USB Power Delivery: required above 3 A, recommended with a USB module, else no." }
+          }
+        },
+        "estimate": { "type": "boolean", "description": "true while any module value used is not measured. Estimated numbers only choose the recommended supply; the app never raises a warning from them." },
+        "computed_from": { "type": "string", "description": "Where the numbers came from, e.g. 'modules.json power, registry 2.2.0'." }
+      }
     },
     "price": {
       "type": "number",
