@@ -1091,6 +1091,12 @@ valid under an older 1.x schema stays valid.
 | 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
 | 1.0.0 | before 2026-12-10 | first versioned state (no `$comment` yet) |
 
+## Size limit
+
+Keep the manifest file under **5500 bytes** (`validate_product.py` refuses more, DEV-360). The brain reads it in one piece
+during setup, next to the memory HTTPS needs; a 6.2 KB manifest ended in a MemoryError and the product did not install.
+If yours is too big, write one entry per line without indentation and shorten the texts.
+
 ## Validating a manifest
 
 ```bash
