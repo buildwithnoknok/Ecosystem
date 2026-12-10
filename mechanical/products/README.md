@@ -18,6 +18,7 @@ Made first by the exploration account (20 Nov 2026), reviewed and merged by Theo
 | Bus Stop Board (poc `bus-stop-board-v1`) | 150 mm bus stop: base with PicoHub + weight pocket, pole, Display as the sign, LED Button on top (DEV-329) | [bus-stop-board/](bus-stop-board/README.md): base, top (lid + pole), sign, sign cover, cap, ballast block |
 | Bus Stop Board v2 "slim" (same product) | 140 mm, base 86 x 52 x 30: pole in the middle, Display sign on the right, LED Button on the base (DEV-329) | [bus-stop-board-slim/](bus-stop-board-slim/README.md): base, top (lid + pole), sign, sign cover, button pod |
 | Bus Stop Board v3 "totem" (same product) | 140 mm, like a Geneva tpg stop: one flat panel from the base to the top, Display behind a window in it (no sign frame), cable inside the panel, LED Button in a press-fit cup centred in front; no screws at all (grip pins, friction fits, lid latches); v2's tray (DEV-329) | [bus-stop-board-totem/](bus-stop-board-totem/README.md): base, lid, totem, cover, button cup, keycap |
+| Desk Guard (poc `desk-guard-v1`) | 108 x 90 x 40 box for desk or wall: PicoHub upright inside, MSA311 on the back wall, LED Button on shell columns; Display, PIR, VEML7700, TMP102, Buzzer on the front cover; no screws (grip pins, 4 cover latches, slide-and-click wall plate) | [desk-guard/](desk-guard/README.md): shell, cover, wall plate |
 
 The same wedge generator (`lib/wedge.py`) serves every product with a Display and a row of controls (Metronome, Stopwatch,
 Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class), not a new design.
@@ -41,6 +42,7 @@ Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class),
 | Bus Stop Board (all 6 parts) | **NOT printed** (3 Dec 2026). Computer checks only; open points in [bus-stop-board/README.md](bus-stop-board/README.md). |
 | Bus Stop Board v2 "slim" (5 parts) | **NOT printed** (3 Dec 2026). Computer checks only; open points in [bus-stop-board-slim/README.md](bus-stop-board-slim/README.md). |
 | Bus Stop Board v3 "totem" (6 parts) | **NOT printed** (4 Dec 2026). Computer checks only; open points in [bus-stop-board-totem/README.md](bus-stop-board-totem/README.md). |
+| Desk Guard (3 parts) | **NOT printed** (10 Dec 2026). Computer checks only; open points in [desk-guard/README.md](desk-guard/README.md). |
 
 Do not describe any housing as "fit-tested" except the knob cap and the coupon.
 
