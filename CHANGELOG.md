@@ -10,7 +10,11 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
-Nothing yet.
+- Housing configurator: optional **vents**, **feet** (with a pocket for a felt glider), **screw ears**, **inner
+  walls** on the grid lines (they can carry vents, a cable notch or a cable opening) and countersunk
+  **wall-mount screw holes** in the bottom cover. The noknok logo now comes in four sizes (square 1x1 and 2x2 cm,
+  one-line wordmark 2x1 and 3x1 cm) and turns in 90 degree steps. Boxes that use none of it are unchanged.
+  Not test-printed yet.
 
 ## v1.6.0 - 2026-12-10
 

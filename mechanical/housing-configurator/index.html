@@ -88,7 +88,7 @@
     </div>
 
     <div>
-      <label>Selected module</label>
+      <label>Selected module or logo</label>
       <div class="row">
         <button id="rotate" disabled>⟳ rotate 90°</button>
         <button id="remove" disabled>🗑 remove</button>
@@ -122,7 +122,14 @@
       <div class="seg" id="cellMode">
         <button data-mode="box" class="on">⬚ box</button>
         <button data-mode="hook">🪝 hook</button>
-        <button data-mode="logo">✳ noknok logo</button>
+        <button data-mode="logo">✳ logo</button>
+        <button data-mode="mount">🔩 wall screw</button>
+      </div>
+      <div class="seg4" id="logoKind" style="margin-top:6px;display:none;">
+        <button data-kind="sq10" class="on" title="square nok/nok mark, 1×1 cm">□ 1×1</button>
+        <button data-kind="sq20" title="square nok/nok mark, 2×2 cm">□ 2×2</button>
+        <button data-kind="h20" title="one-line noknok wordmark, 2×1 cm">▭ 2×1</button>
+        <button data-kind="h30" title="one-line noknok wordmark, 3×1 cm">▭ 3×1</button>
       </div>
       <div class="note" id="cellModeNote"><b>Reshape box:</b> click empty cells to hug, notch, or bridge
         modules into one box.</div>
@@ -153,6 +160,23 @@
         A female fills its tile (no module there) — add an empty cell with <b>Reshape box</b> if no wall
         tile is free. Keep joins off the power/latch walls. You design each box separately and match the
         positions yourself.</div>
+    </div>
+
+    <div>
+      <label>Extras on a wall (optional)</label>
+      <div class="seg4" id="extraMode">
+        <button data-mode="vent" title="upright vent slots">≡ vents</button>
+        <button data-mode="foot" title="foot rail with a felt-glider pocket">▬ foot</button>
+        <button data-mode="ear" title="screw ear for wall mounting">⊙ ear</button>
+        <button data-mode="inner" title="inner wall on a grid line">┃ inner wall</button>
+      </div>
+      <div class="note"><span style="color:#a3e635">Vents</span>: three upright slots through the wall.
+        <span style="color:#d6d3d1">Foot</span>: a rail on the outside with a pocket for an 8&nbsp;mm felt
+        glider — put feet on one side to stand the box on that side. <span style="color:#fde047">Ear</span>: a
+        screw tab on the bottom cover, flush with the back, to mount the box on a wall from outside.
+        <b>Inner wall</b>: click a dashed grid line inside the box to split it into air chambers (e.g. a
+        temperature sensor away from the PicoHub); not through a board. An inner wall can carry vents, a
+        power slot (cable notch) or a cable opening.</div>
     </div>
 
     <div>

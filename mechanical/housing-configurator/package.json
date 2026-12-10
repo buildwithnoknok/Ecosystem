@@ -7,7 +7,7 @@
   "description": "Browser-based 3D-printable housing generator for noknok modules (buzzer POC).",
   "scripts": {
     "list": "node housing-list.gen.mjs",
-    "test": "node test/run.mjs",
+    "test": "node test/run.mjs && node test/extras.mjs",
     "build": "node housing-list.gen.mjs && esbuild main.js --bundle --format=esm --outfile=app.js --minify",
     "dev": "esbuild main.js --bundle --format=esm --outfile=app.js --servedir=. --watch"
   },

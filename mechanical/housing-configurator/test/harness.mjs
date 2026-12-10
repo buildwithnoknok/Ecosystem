@@ -13,7 +13,7 @@ const stub = () => { const own = {}; const p = new Proxy(function () {}, {
   set: (_, k, v) => { own[k] = v; return true; }, apply: () => stub(), construct: () => stub() }); return p; };
 
 const EXPORTS = ['MODULES', 'BOX', 'GRID', 'loadDesign', 'buildBox', 'printLayout', 'toSTL', 'boardModels', 'findCollisions',
-  'boundaryWalls', 'applyList', 'loadList', 'meshIndex', 'insideMesh', 'loc'];
+  'boundaryWalls', 'applyList', 'loadList', 'meshIndex', 'insideMesh', 'loc', 'innerBlocked', 'mountProblem'];
 // ref = a git revision of main.js to load instead of the working copy (for before/after comparison)
 // fetchStub = what the page's fetch() does; default: no internet, so the built-in list is used
 export async function loadTool(ref, fetchStub = async () => { throw new Error('offline'); }) {

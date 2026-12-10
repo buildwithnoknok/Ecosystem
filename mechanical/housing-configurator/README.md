@@ -46,15 +46,49 @@ A single monolithic box of uniform height:
   along a chosen module edge; the labelled tiles are reserved so no module can sit under the text.
   Mirrored in the print build so they read correctly on the face-down-printed cover.
 
-- **noknok branding** — the noknok square logo (two-line "nok/nok") is **debossed** on the top cover in a
-  1×1 tile. It's **on by default** (dropped into a spare tile) but **opt-out** — click an empty in-box tile
-  in *noknok logo* mode to move it, or click it again to remove it. Not a hard gate: a design with no free
-  tile just goes un-branded. The mark is a flattened vector of `brand/logo/noknok-square-blackpurple.svg`
-  (baked into `logo-data.js`, regenerated via `logo-data.gen.mjs`).
+- **noknok branding** — the noknok logo is **debossed** on the top cover. One square 1×1 logo is **on by
+  default** (dropped into a spare tile) but **opt-out**. In *logo* mode pick a field size and click an empty
+  tile (the field grows up and to the right): the square "nok/nok" mark at **1×1 or 2×2 cm**, or the one-line
+  "noknok" wordmark at **2×1 or 3×1 cm**. Drag a logo to move it; click it to select it, then **rotate**
+  (90° steps, the field turns with it) or **remove** it with the *Selected* buttons. Not a hard gate: a
+  design with no free tile just goes un-branded. The marks are flattened vectors of
+  `brand/logo/noknok-square-blackpurple.svg` and `noknok-horizontal-blackpurple.svg` (`LOGO` / `LOGO_H` in
+  `logo-data.js`, regenerated via `logo-data.gen.mjs` with the brand repo next to this one). Sizes: `LOGO_KINDS`.
 - **Save / load** — the 2D layout can be saved to a `.json` file (plain text: modules, box shape,
-  power/latch, dovetails, cable openings, labels, cable mushrooms) and loaded back later to keep editing
-  or to share a design. Loading is tolerant — it rejects non-noknok files and skips any module key the
-  build doesn't recognise.
+  power/latch, dovetails, cable openings, labels, cable mushrooms, logos, the extras below) and loaded back
+  later to keep editing or to share a design. Loading is tolerant — it rejects non-noknok files and skips
+  any module key the build doesn't recognise. Files from before the extras load as they were.
+
+## Extras (optional, 2026-12-10)
+
+Ideas from the Desk Guard housing. None of them changes a box that doesn't use them (`test/compare.mjs`).
+Not print-validated yet. Tuning constants in `main.js`: `VENT`, `FOOT`, `EAR`, `INNER`, `MOUNT`.
+
+- **Vents** (wall click, *Extras*) — three upright slots with round ends per 10 mm wall segment, 1.6 mm
+  wide at 2.8 mm pitch, from above the bottom cover's locating wall to 1 mm under the front plate. Upright
+  so the face-down print only bridges the 1.6 mm slot ends.
+- **Foot** (wall click) — a rail on the outside of the wall, 9 mm wide, 2.5 mm deep, full box height (it
+  prints like the dovetail rail), with a 1 mm deep round pocket for an 8 mm self-adhesive felt glider. Put
+  feet on one side to stand the box on that side.
+- **Ear** (wall click) — a screw tab on the **bottom cover**, flush with the back face, 10 mm out from the
+  wall, 3.2 mm thick, hole 3.6 mm countersunk from the top (3.5 mm screws). Above the bottom plate it keeps
+  0.3 mm off the top cover's wall. Screw the bottom cover to the wall from outside, then click the top
+  cover on.
+- **Inner wall** (wall mode *inner wall*, click a dashed grid line inside the box) — 1.2 mm thick, hangs
+  from the top cover down to 0.3 mm above the bottom plate, to split the box into air chambers (e.g. a
+  temperature sensor away from the PicoHub). Refused where it would cut through a board or a module (board
+  + 0.3 mm). Where its line reaches a straight outer wall it runs on into that wall, and the bottom
+  cover's locating wall is gapped there; where it meets another inner wall the two overlap. At an inside
+  corner of an L-shaped box it stops at the grid point (a ~2 mm gap). An inner wall carries **vents**, a
+  **power slot** (a 5 mm cable notch from the bottom edge) or a **cable opening** (most of the segment).
+  Latches, dovetails, feet and ears only work on the outside walls. A wall that a later module move puts
+  in the way of a board turns red and blocks Generate until it is removed.
+- **Wall screw** (cell mode, *🔩 wall screw*) — a countersunk hole in the **bottom plate**, 3.5 mm, head
+  6.8 mm, countersunk from the INSIDE so the head sits flush under the boards. Anywhere in the box on a
+  5 mm snap, also under a module, but not under anything standing on the bottom plate (posts, socket
+  columns, cable hooks, latch arms; 0.6 mm margin) and not within 0.4 mm of the box edge (`mountProblem()`).
+  Screw the empty bottom cover to the wall, press the boards on, click the top cover on. A hole that
+  becomes invalid later turns red and blocks Generate.
 
 Modules can't overlap. The **Download STL** button exports both covers; **top cover** / **bottom
 cover** buttons export each on its own (they're also separate disconnected bodies in the combined
@@ -187,7 +221,9 @@ is wired in, and still pulls off by hand.
 - `main.js` — app code + parametric geometry (**edit this**).
 - `profile.js` — checks a profile and turns it into a module entry.
 - `housing-list-data.js` — GENERATED by `housing-list.gen.mjs`: the built-in copy of the list and the profiles.
-- `test/` — `run.mjs` (boards, layouts, live list) and `compare.mjs` (before/after), in plain Node.
+- `test/` — `run.mjs` (boards, layouts, live list), `extras.mjs` (vents, feet, ears, inner walls, wall
+  screws, logo sizes; probes the solids at known points) and `compare.mjs` (before/after), in plain Node.
+- `logo-data.js` — GENERATED by `logo-data.gen.mjs` from the brand repo's logo SVGs.
 - `app.js` — the **built bundle** (three.js + JSCAD + app), committed so the tool is self-contained.
 - `package.json` — deps + build script.
 - `V1/ … V7/` — frozen version snapshots (also `git tag housing-configurator-v1 … -v7`).
@@ -200,7 +236,7 @@ After changing `main.js`:
 ```
 npm install      # first time only
 npm run build    # refreshes housing-list-data.js (needs internet) and regenerates app.js (minified)
-npm test         # third-party boards, sample layouts, live list
+npm test         # third-party boards, sample layouts, live list, extras
 node test/compare.mjs <git-ref>   # every module of that version must still give byte-identical STLs
 ```
 
