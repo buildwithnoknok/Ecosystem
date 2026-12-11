@@ -2,22 +2,22 @@
 // Builds one box with all of them and probes the solids at known points.   node test/extras.mjs [stl-out-dir]
 // SPDX-License-Identifier: MIT
 import { writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { loadTool } from './harness.mjs';
 let fails = 0; const ok = (c, name, extra = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', name, c ? '' : extra); };
 const T = await loadTool(), G = T.GRID, B0 = T.BOX;
 
-// PicoHub (cells x 5-12, y 5-8) and TMP102 (x 14-16, y 5-7); box = x 4-17, y 4-9; empty column 13 between them.
-const cells = []; for (let x = 4; x <= 17; x++) for (let y = 4; y <= 9; y++) cells.push(`${x},${y}`);
-const design = (extra = {}) => ({ type:'noknok-housing-configurator', version:1, autoBox:false, region:cells, edgeR:3, logoDismissed:true,
+// 5 mm cells. PicoHub (x 50-110, y 50-90) and TMP102 (x 140-170, y 50-80); box = x 40-180, y 40-100 mm, an empty
+// 1 cm column at x 130-140 between them. Wall keys = the first of a feature's 2 segments.
+const cells = []; for (let x = 8; x <= 35; x++) for (let y = 8; y <= 19; y++) cells.push(`${x},${y}`);
+const design = (extra = {}) => ({ type:'noknok-housing-configurator', version:2, autoBox:false, region:cells, edgeR:3, logoDismissed:true,
   placed:[{ id:1, key:'picohub', x:50, y:50, rot:0 }, { id:2, key:'tmp102', x:140, y:50, rot:0 }],
-  holes:['4,4,S'], latches:['4,9,N', '4,5,W', '17,5,E', '11,9,N'], ...extra });
+  holes:['8,8,S'], latches:['8,19,N', '8,10,W', '35,10,E', '22,19,N'], ...extra });
 
 // --- rules that need no geometry
 T.loadDesign(design());
-ok(T.innerBlocked(12, 5, 'E') !== '', 'inner wall refused on the PicoHub board edge', T.innerBlocked(12, 5, 'E'));
-ok(T.innerBlocked(13, 5, 'E') === '', 'inner wall allowed next to the TMP102 (board 2.3 mm in from its tile)', T.innerBlocked(13, 5, 'E'));
-ok(T.innerBlocked(6, 6, 'E') !== '', 'inner wall refused through a module');
+ok(T.innerBlocked(25, 10, 'E') !== '', 'inner wall refused on the PicoHub board edge', T.innerBlocked(25, 10, 'E'));
+ok(T.innerBlocked(27, 10, 'E') === '', 'inner wall allowed next to the TMP102 (board 2.3 mm in from its tile)', T.innerBlocked(27, 10, 'E'));
+ok(T.innerBlocked(13, 12, 'E') !== '', 'inner wall refused through a module');
 const hub = T.MODULES.picohub, post = T.loc({ key:'picohub', x:50, y:50, rot:0 }, hub.holes[0][0], hub.holes[0][1]);
 ok(T.mountProblem({ x:post.x, y:post.y }) !== '', 'screw hole refused under a PicoHub column', T.mountProblem({ x:post.x, y:post.y }));
 ok(T.mountProblem({ x:40, y:70 }) !== '', 'screw hole refused at the box edge');
@@ -26,14 +26,14 @@ ok(cand.length > 3, `screw holes possible under the PicoHub (${cand.length} spot
 const mount = cand[Math.floor(cand.length/2)];
 
 // --- the full box
-const inner = ['13,4,E','13,5,E','13,6,E','13,7,E','13,8,E','13,9,E'];
-T.loadDesign(design({ inner, vents:['13,6,E', '8,4,S', '15,9,N'], openings:['13,5,E'], holes:['4,4,S', '13,8,E'],
-  feet:['6,4,S', '10,4,S', '14,4,S'], ears:['4,7,W', '17,7,E'], mounts:[mount],
-  logos:[{ gx:5, gy:9, kind:'h30', rot:0 }, { gx:14, gy:8, kind:'sq20', rot:0 }, { gx:13, gy:4, kind:'h20', rot:90 }, { gx:17, gy:9, kind:'sq10', rot:180 }] }));
+const inner = []; for (let y = 8; y <= 19; y++) inner.push(`27,${y},E`);   // the line x = 140
+T.loadDesign(design({ inner, vents:['27,12,E', '16,8,S', '30,19,N'], openings:['27,10,E'], holes:['8,8,S', '27,16,E'],
+  feet:['12,8,S', '20,8,S', '28,8,S'], ears:['8,14,W', '35,14,E'], mounts:[mount],
+  logos:[{ gx:10, gy:18, kind:'h30', rot:0 }, { gx:28, gy:16, kind:'sq20', rot:0 }, { gx:26, gy:8, kind:'h20', rot:90 }, { gx:34, gy:18, kind:'sq10', rot:180 }] }));
 const b = await T.buildBox(), H = b.H, F = T.meshIndex(b.front), Bk = T.meshIndex(b.back);
 const inF = (x, y, z) => T.insideMesh(F, [x + 0.0013, y + 0.0029, z + 0.0007]), inB = (x, y, z) => T.insideMesh(Bk, [x + 0.0013, y + 0.0029, z + 0.0007]);
 const zm = (B0.backT + H - B0.frontT)/2;
-console.log(`box ${(14*G)} x ${(6*G)} x ${H.toFixed(1)} mm`);
+console.log(`box ${(28*G)} x ${(12*G)} x ${H.toFixed(1)} mm`);
 // inner wall at x = 140
 ok(inF(140, 75, zm) && inF(140.5, 75, zm) && !inF(141, 75, zm), 'inner wall stands on the grid line, 1.2 mm thick');
 ok(!inF(140, 75, B0.backT + 0.15), 'inner wall stops above the bottom plate');
@@ -64,11 +64,4 @@ const red = models.filter(c => c.kind === 'conn' && c.hits.length); ok(!red.leng
 if (process.argv[2]) { const pl = T.printLayout(b);
   writeFileSync(process.argv[2] + '/extras_front.stl', Buffer.from(T.toSTL(pl.front))); writeFileSync(process.argv[2] + '/extras_back.stl', Buffer.from(T.toSTL(pl.back))); }
 
-// --- an old design file with the default logo builds exactly as before (logo kind/rot are new fields)
-const old = await loadTool('HEAD~0').catch(() => null);
-if (old && !old.loadDesign.toString().includes('LOGO_KINDS')) {
-  const d = { ...design(), logoDismissed:false, logos:[{ gx:13, gy:9 }] };
-  const sha = async (X) => { X.loadDesign(d); const bb = await X.buildBox(); return createHash('sha256').update(Buffer.from(X.toSTL(bb.front, bb.back))).digest('hex'); };
-  ok(await sha(old) === await sha(T), 'old design with the 1x1 logo: byte-identical to the previous version');
-}
 console.log(fails ? `\nFAIL: ${fails}` : '\nPASS'); process.exit(fails ? 1 : 0);

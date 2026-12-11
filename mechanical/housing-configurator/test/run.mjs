@@ -60,7 +60,7 @@ async function inspect(name, mods, opts) {
 const o = 50, M = (key, x, y, rot = 0) => ({ key, x:x + o, y:y + o, rot });
 const base = [M('picohub', 0, 0), M('ledbutton', 10, 60), M('buzzer', 40, 60)];
 const S = { soldered_pir:M('soldered_pir', 10, 90), msa311:M('msa311', 70, 60), veml7700:M('veml7700', 60, 90), tmp102:M('tmp102', 100, 90) };
-const power = `${(60 + o)/10},${o/10 - 1},S`, opt = { pad:1, power };
+const G = T.GRID, power = `${(60 + o)/G},${(o - 10)/G},S`, opt = { pad:10/G, power };   // 1 cm of box around the modules
 await inspect('Desk Guard, 4 sensors', [...base, ...Object.values(S)], opt);
 await inspect('Desk Guard, 4 sensors + Display', [...base, ...Object.values(S), M('display', 100, 30)], opt);
 await inspect('Desk Guard, no sensor', base, opt);

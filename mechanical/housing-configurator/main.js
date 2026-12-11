@@ -19,6 +19,7 @@ const { vectorText } = jscad.text;   // built-in single-stroke font for engraved
 import { BUNDLED } from './housing-list-data.js';                             // built-in copy of the housing list
 import { LIST_URL, checkList, profileUrl, toModule } from './profile.js';
 import { LOGO, LOGO_H } from './logo-data.js';
+import keycapLib from '../keycaps/keycap.js';   // the noknok LED Button keycap (JSCAD source, CC BY-SA)
 const LOGO_SQ = LOGO;   // logoEngraving() shadows LOGO with the mark it engraves   // noknok square logo (2-line "nok/nok") + one-line wordmark, flattened contours
 const TAU = Math.PI * 2;
 // "noknok Dome Mount" — a 3-lug BAYONET (twist 30° clockwise to lock) for the screw-on tops over the LED
@@ -117,27 +118,35 @@ const USBC_PLUG = { w:12.5, h:7.0, zc:1.6 };
 // Is there a top-side USB-C (module with connTop) facing wall (gx,gy,s), inside that wall segment?
 // Returns its world x/y and the plug-axis z, else null. The connector arrow direction rotates with the
 // module exactly like the 2D arrows.
-function topUsbFacing(gx, gy, s, H) {
-  for (const p of placed) { const m = MODULES[p.key]; if (!m.connTop) continue;
+function topUsbFacing(key, H) {
+  const [ , , s] = key.split(','), c = featMid(key), ns = s === 'N' || s === 'S';
+  for (const p of placed) { const m = modOf(p); if (!m.connTop) continue;
     for (const [dir, cx, cy, kind] of m.conn || []) { if (kind !== 'usb') continue;
       const D = { N:[0,1], S:[0,-1], E:[1,0], W:[-1,0] }[dir]; let dx, dy;
       switch (p.rot) { case 90: dx=-D[1]; dy=D[0]; break; case 180: dx=-D[0]; dy=-D[1]; break;
         case 270: dx=D[1]; dy=-D[0]; break; default: dx=D[0]; dy=D[1]; }
       const wdir = dx>0 ? 'E' : dx<0 ? 'W' : dy>0 ? 'N' : 'S'; if (wdir !== s) continue;
-      const w = loc(p, cx, cy), cgx = Math.floor(w.x / GRID), cgy = Math.floor(w.y / GRID);
-      // the wall must be in line with the socket and at most ONE cell beyond it (a plug overmold is ~15 mm
-      // long, so it still reaches the socket through the opening)
-      const ahead = s==='N' ? gy-cgy : s==='S' ? cgy-gy : s==='E' ? gx-cgx : cgx-gx;
-      const inLine = (s==='N'||s==='S') ? cgx === gx : cgy === gy;
-      if (!inLine || ahead < 0 || ahead > 1) continue;
+      const w = loc(p, cx, cy);
+      // the socket must face the opening (within its 10 mm width) and the wall must be at most 20 mm beyond it
+      // (a plug overmold is ~15 mm long, so it still reaches the socket through the opening)
+      const across = ns ? Math.abs(w.x - c.x) : Math.abs(w.y - c.y);
+      const ahead = s==='N' ? c.y - w.y : s==='S' ? w.y - c.y : s==='E' ? c.x - w.x : w.x - c.x;
+      if (across > SPAN*GRID/2 || ahead <= 0 || ahead > 20) continue;
       const pcbFrontZ = (H - BOX.frontT) - m.clearance_top;
       return { x:w.x, y:w.y, z:pcbFrontZ + USBC_PLUG.zc };
     } }
   return null;
 }
-const GRID = 10;         // mm per cell
+// 5 mm GRID (DEV-371, Christopher 2026-12-11; the 10 mm version is frozen as V8). Box outline, modules, wall
+// features, logos and cable hooks all sit on 5 mm. Module tiles stay whole cm (profile.js), so they are 2, 4, 6...
+// cells. Every WALL FEATURE spans SPAN wall segments (10 mm: USB-C slot 9, latch 6.8, dovetail 6, ear 10, vent set
+// 8.4, foot 9, cable opening 8) and is centred on the grid point between them. Its KEY is the first segment
+// ("gx,gy,side"); the second one is the next segment along the wall (+x on N/S walls, +y on E/W walls).
+const GRID = 5;          // mm per cell
+const SPAN = 2;          // wall segments per wall feature
+const LABEL_CELLS = 2;   // a label strip is 10 mm deep (2 cells), as on the old 10 mm grid
 const WALL_GAP = 2;      // clearance between a module and the outer wall (so it's easy to drop in)
-const LOGO_SIZE = 9.5;   // mm, the noknok logo's larger axis — nearly fills the 10 mm tile (~0.25 mm margin)
+const LOGO_SIZE = 9.5;   // mm, the noknok logo's larger axis — nearly fills its 10 x 10 mm (2 x 2 cell) field
 const LOGO_DEPTH = 0.6;  // mm, deboss depth into the top cover
 
 const statusEl = document.getElementById('status');
@@ -170,15 +179,15 @@ let inner = new Set();     // "gx,gy,E|N" (canonical) interior grid edges carryi
 let mounts = [];           // { x, y } mm: countersunk wall-mount screw holes in the bottom plate (5 mm snap)
 let selLogo = null;        // the selected logo object (the Selected buttons rotate / remove it)
 let logoKind = 'sq10';     // which logo a click in logo mode adds (LOGO_KINDS)
-// Logo fields. w/h in cells (before rotation), size = the mark's larger axis in mm. sq10 is the original default.
+// Logo fields. w/h in mm (before rotation), size = the mark's larger axis in mm. sq10 is the original default.
 const LOGO_KINDS = {
-  sq10: { w:1, h:1, wordmark:false, size:LOGO_SIZE },   // square "nok/nok", 1x1 cm
-  sq20: { w:2, h:2, wordmark:false, size:19.5 },        // square "nok/nok", 2x2 cm
-  h20:  { w:2, h:1, wordmark:true,  size:19.0 },        // one-line "noknok", 2x1 cm
-  h30:  { w:3, h:1, wordmark:true,  size:29.0 },        // one-line "noknok", 3x1 cm
+  sq10: { w:10, h:10, wordmark:false, size:LOGO_SIZE },   // square "nok/nok", 1x1 cm
+  sq20: { w:20, h:20, wordmark:false, size:19.5 },        // square "nok/nok", 2x2 cm
+  h20:  { w:20, h:10, wordmark:true,  size:19.0 },        // one-line "noknok", 2x1 cm
+  h30:  { w:30, h:10, wordmark:true,  size:29.0 },        // one-line "noknok", 3x1 cm
 };
 const logoKindOf = (lo) => LOGO_KINDS[lo.kind] || LOGO_KINDS.sq10;
-function logoDims(lo) { const K = logoKindOf(lo); return (lo.rot || 0) % 180 ? [K.h, K.w] : [K.w, K.h]; }   // cells, rotated
+function logoDims(lo) { const K = logoKindOf(lo), w = K.w/GRID, h = K.h/GRID; return (lo.rot || 0) % 180 ? [h, w] : [w, h]; }   // cells, rotated
 function logoCells(lo) { const [w, h] = logoDims(lo), out = [];
   for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) out.push([lo.gx + x, lo.gy + y]); return out; }
 // normalized logo point -> world mm (rotation CCW in 90 deg steps about the field centre)
@@ -192,15 +201,43 @@ function logoXY(lo, p) { const K = logoKindOf(lo), [w, h] = logoDims(lo), cx = (
 // VENT = upright slots through a wall. INNER = inner wall thickness and its gap to the bottom plate.
 const MOUNT = { hole:3.5, head:6.8, snap:5 };
 const FOOT  = { w:9.0, depth:2.5, pocket:8.4, pocketD:1.0 };
-const EAR   = { len:10.0, t:3.2, hole:3.6, head:7.4, gap:0.3 };
+const EAR   = { len:10.0, w:10.0, t:3.2, hole:3.6, head:7.4, gap:0.3 };
 const VENT  = { n:3, w:1.6, pitch:2.8, margin:1.0 };
 const INNER = { t:1.2, gapBottom:0.3, clr:0.3 };
 
+// ---- SUNK LED BUTTON (DEV-371, Christopher 2026-12-11) ----
+// A module whose payload is an MX switch (top_feature type "button": the LED Button) can sit `sink` mm deeper
+// in the box (p.sink, 0 = the normal housing). The keycap then grows out of the box instead of floating above a
+// visible switch. A sunk button gets a 25 x 25 tile (board centred), a 20.2 x 20.2 opening in the cover and a
+// WELL: a 1.2 mm tube that hangs from the cover around the opening down to WELL.below under the keycap skirt at
+// full press, then steps in at 45 deg to the old collar, which still presses the board's border onto the back
+// posts. The noknok keycap envelope (Ecosystem mechanical/keycap-envelope.md): skirt at most 18.8 x 18.8 below the
+// cover line, 0.7 mm gap per side to the opening. Heights come from the keycap source (../keycaps/keycap.js).
+const KEYCAP = (() => { const k = keycapLib.plan(keycapLib.defaults());
+  return { skirtRest: k.skirtZ, skirtPressed: k.skirtZ - keycapLib.PCB.travel, travel: keycapLib.PCB.travel }; })();   // mm above the PCB front
+const WELL = { open:20.2, envelope:18.8, wall:1.2, below:1.0, tile:25, sinkMin:2, sinkMax:8 };
+const canSink = (m) => !!m && m.top && m.top.type === 'button';
+const sunkCache = new Map();
+// the module entry a placed instance really uses (the sunk variant of its profile when p.sink > 0)
+function modOf(p) {
+  const m = MODULES[p.key], s = +p.sink || 0;
+  if (!(s > 0) || !canSink(m)) return m;
+  const ck2 = p.key + '|' + s; if (sunkCache.has(ck2) && sunkCache.get(ck2).base === m) return sunkCache.get(ck2).v;
+  const ox = (WELL.tile - m.w)/2, oy = (WELL.tile - m.h)/2;
+  const v = { ...m, w:WELL.tile, h:WELL.tile, clearance_top: m.clearance_top + s, sink: s,
+    board: m.board ? { ...m.board, x:m.board.x + ox, y:m.board.y + oy } : { x:ox, y:oy, w:m.w, h:m.h },
+    holes: m.holes.map(([x, y, ...r]) => [x + ox, y + oy, ...r]),
+    conn: (m.conn || []).map(([d, x, y, ...r]) => [d, x + ox, y + oy, ...r]),
+    top: { type:'well', x:m.top.x + ox, y:m.top.y + oy, w:WELL.open, h:WELL.open, sw:m.top.w, sh:m.top.h },
+    short: `${m.short || m.name} ↓${s}` };
+  if (m.keepouts) v.keepouts = m.keepouts.map(k => ({ ...k, x:k.x + ox, y:k.y + oy }));
+  sunkCache.set(ck2, { base:m, v }); return v;
+}
 // footprint accounting for rotation (90/270 swaps w/h)
-function footprint(p) { const m = MODULES[p.key]; return (p.rot % 180 === 0) ? { w:m.w, h:m.h } : { w:m.h, h:m.w }; }
+function footprint(p) { const m = modOf(p); return (p.rot % 180 === 0) ? { w:m.w, h:m.h } : { w:m.h, h:m.w }; }
 // a module-local point (mx,my) -> world (bottom-left origin), applying rotation + placement
 function loc(p, mx, my) {
-  const m = MODULES[p.key]; let rx, ry;
+  const m = modOf(p); let rx, ry;
   switch (p.rot) { case 90: rx=m.h-my; ry=mx; break; case 180: rx=m.w-mx; ry=m.h-my; break;
     case 270: rx=my; ry=m.w-mx; break; default: rx=mx; ry=my; }
   return { x: p.x + rx, y: p.y + ry };
@@ -215,20 +252,43 @@ function moduleCells() {
       for (let cy = p.y/GRID; cy < (p.y+fp.h)/GRID; cy++) s.add(ck(cx,cy)); }
   return s;
 }
-// tiles reserved by female dovetail sockets (the in-box cell that owns each female wall)
-function femaleCells() { const s = new Set(); for (const k of dtFemale) { const [gx,gy] = k.split(','); s.add(ck(+gx,+gy)); } return s; }
-// cells occupied by a label's reserved strip (the tiles adjacent to a module edge)
+// ---- wall features on the 5 mm grid: a feature covers SPAN segments, its key is the first one (see GRID) ----
+const ALONG = { N:[1,0], S:[1,0], E:[0,1], W:[0,1] };
+function featSegs(key, n = SPAN) {   // the segment keys a feature covers
+  const [gx, gy, s] = key.split(','), [ax, ay] = ALONG[s], out = [];
+  for (let i = 0; i < n; i++) out.push(`${+gx + ax*i},${+gy + ay*i},${s}`); return out;
+}
+function featMid(key) {              // world point the feature is centred on: the grid point between its segments
+  const [gx, gy, s] = key.split(','), x = +gx, y = +gy, h = SPAN*GRID/2, [ax, ay] = ALONG[s], m = wallMid(x, y, s);
+  return { x: m.x + ax*(h - GRID/2), y: m.y + ay*(h - GRID/2) };
+}
+// every wall-feature set by its UI mode (one feature per segment)
+const featureSets = () => ({ hole:holes, latch:latches, maleDT:dtMale, femaleDT:dtFemale, opening:openings, vent:vents, foot:feet, ear:ears });
+function segOwners() {               // segment key -> { mode, key } of the feature that covers it
+  const map = new Map(); const sets = featureSets();
+  for (const mode in sets) for (const k of sets[mode]) for (const sk of featSegs(k)) map.set(sk, { mode, key:k });
+  return map;
+}
+// tiles reserved by female dovetail sockets (the in-box cells behind both segments of each female wall)
+function femaleCells() { const s = new Set();
+  for (const k of dtFemale) for (const sk of featSegs(k)) { const [gx,gy] = sk.split(','); s.add(ck(+gx,+gy)); } return s; }
+// cells occupied by a label's reserved strip (LABEL_CELLS deep, along a module edge)
 function cellBox(p) { const fp = footprint(p);
   return { x0:p.x/GRID, x1:(p.x+fp.w)/GRID-1, y0:p.y/GRID, y1:(p.y+fp.h)/GRID-1 }; }
 function labelCells(l) {
   const p = placed.find(q=>q.id===l.modId); if (!p) return [];
   const b = cellBox(p), out = [];
-  if (l.side==='N')      for (let gx=b.x0; gx<=b.x1; gx++) out.push([gx, b.y1+1]);
-  else if (l.side==='S') for (let gx=b.x0; gx<=b.x1; gx++) out.push([gx, b.y0-1]);
-  else if (l.side==='E') for (let gy=b.y0; gy<=b.y1; gy++) out.push([b.x1+1, gy]);
-  else                   for (let gy=b.y0; gy<=b.y1; gy++) out.push([b.x0-1, gy]);
+  for (let d = 1; d <= LABEL_CELLS; d++) {
+    if (l.side==='N')      for (let gx=b.x0; gx<=b.x1; gx++) out.push([gx, b.y1+d]);
+    else if (l.side==='S') for (let gx=b.x0; gx<=b.x1; gx++) out.push([gx, b.y0-d]);
+    else if (l.side==='E') for (let gy=b.y0; gy<=b.y1; gy++) out.push([b.x1+d, gy]);
+    else                   for (let gy=b.y0; gy<=b.y1; gy++) out.push([b.x0-d, gy]); }
   return out;
 }
+// cable hooks: { gx, gy } = bottom-left cell of a 2 x 2 cell field (10 x 10 mm), the mushroom stands in its centre
+const hookCells = (h) => [[h.gx, h.gy], [h.gx+1, h.gy], [h.gx, h.gy+1], [h.gx+1, h.gy+1]];
+const hookCentre = (h) => ({ x:(h.gx+1)*GRID, y:(h.gy+1)*GRID });
+function allHookCells() { const s = new Set(); for (const h of hooks) for (const [x,y] of hookCells(h)) s.add(ck(x,y)); return s; }
 function allLabelCells() { const s=new Set(); for (const l of labels) for (const [gx,gy] of labelCells(l)) s.add(ck(gx,gy)); return s; }
 // (No automatic room in front of top-side JST sockets: the designer adds an empty cell with "box" mode
 // where a plug needs it — Christopher, 2026-10-30.)
@@ -266,19 +326,17 @@ function recomputeBox() {          // auto box = bounding rectangle of the modul
 // won't come back. Not mandatory — a design with no free tile just goes un-branded (with a gentle nudge).
 function ensureDefaultLogo() {
   if (logoDismissed || logos.length || !placed.length) return;
-  const mc = moduleCells(), lc = allLabelCells(), hc = new Set(hooks.map(h => ck(h.gx,h.gy)));
-  const free = [...region].map(c => c.split(',').map(Number))
-    .filter(([gx,gy]) => !mc.has(ck(gx,gy)) && !lc.has(ck(gx,gy)) && !hc.has(ck(gx,gy)));
-  if (!free.length) return;
-  free.sort((a,b) => b[1]-a[1] || b[0]-a[0]);   // top-most then right-most = a quiet corner
-  logos.push({ gx: free[0][0], gy: free[0][1], kind:'sq10', rot:0 });
+  const hc = allHookCells(), [w, h] = logoDims({ kind:'sq10' });
+  const corners = [...region].map(c => c.split(',').map(Number)).sort((a,b) => b[1]-a[1] || b[0]-a[0]);   // top-most then right-most = a quiet corner
+  for (const [gx, gy] of corners) { const lo = { gx: gx - w + 1, gy: gy - h + 1, kind:'sq10', rot:0 };   // that cell = the field's top-right
+    if (logoFits(lo) && logoCells(lo).every(([x,y]) => !hc.has(ck(x,y)))) { logos.push(lo); return; } }
 }
 const update = () => { if (autoBox) recomputeBox(); render(); };
 // The box has ONE uniform interior height, set by the tallest board's stack. Mixing a very tall module
 // (the PicoHub, ~20 mm because a Pico is always plugged into it) with flat ones therefore
 // inflates the whole housing. We don't forbid it — a single box is sometimes exactly what the designer
 // wants — but we say what it costs and point at the alternative (separate boxes, joined by a dovetail).
-const stackOf = (p) => { const m = MODULES[p.key]; return m.clearance_top + m.pcb + m.clearance_bottom; };
+const stackOf = (p) => { const m = modOf(p); return m.clearance_top + m.pcb + m.clearance_bottom; };
 const MIX_WARN = 8;   // mm of stack difference before it's worth mentioning (knob-over-display is ~6.8 = normal)
 // A profile can ask for distance to a warm neighbour (keep_away: the TMP102 next to the PicoHub). A hint, not a ban.
 function renderAwayNote() {
@@ -324,12 +382,14 @@ function innerBlocked(gx, gy, s) {
   const L = alongY ? { x0:(gx+1)*GRID - half, x1:(gx+1)*GRID + half, y0:gy*GRID, y1:(gy+1)*GRID }
                    : { x0:gx*GRID, x1:(gx+1)*GRID, y0:(gy+1)*GRID - half, y1:(gy+1)*GRID + half };
   const other = alongY ? ck(gx+1,gy) : ck(gx,gy+1);
-  for (const p of placed) { const m = MODULES[p.key], fp = footprint(p);
+  for (const p of placed) { const m = modOf(p), fp = footprint(p);
     const inTile = (c) => { const [x,y] = c.split(',').map(Number); return x >= p.x/GRID && x < (p.x+fp.w)/GRID && y >= p.y/GRID && y < (p.y+fp.h)/GRID; };
     if (inTile(ck(gx,gy)) && inTile(other)) return `it would cut through the ${m.name}`;
     if (m.round) { const c = loc(p, m.round.x, m.round.y), r = m.round.d/2;
       const dx = Math.max(L.x0 - c.x, 0, c.x - L.x1), dy = Math.max(L.y0 - c.y, 0, c.y - L.y1);
       if (Math.hypot(dx, dy) < r) return `the ${m.name} board is in the way`; continue; }
+    if (m.top.type === 'well') { const c = loc(p, m.top.x, m.top.y), h = WELL.open/2 + WELL.wall;   // the keycap well hangs here
+      if (L.x0 < c.x + h && L.x1 > c.x - h && L.y0 < c.y + h && L.y1 > c.y - h) return `the keycap well of the ${m.name} is in the way`; }
     const b = m.board || { x:0, y:0, w:m.w, h:m.h }, a = loc(p, b.x, b.y), c = loc(p, b.x + b.w, b.y + b.h);
     const bx0 = Math.min(a.x,c.x), bx1 = Math.max(a.x,c.x), by0 = Math.min(a.y,c.y), by1 = Math.max(a.y,c.y);
     if (L.x0 < bx1 - 1e-6 && L.x1 > bx0 + 1e-6 && L.y0 < by1 - 1e-6 && L.y1 > by0 + 1e-6) return `the ${m.name} board is in the way`;
@@ -354,11 +414,11 @@ function innerWallSegs() {
 // everything that rises from the bottom plate: posts, socket columns, cable hooks ({ x, y, r, what })
 function backColumns() {
   const out = [];
-  for (const p of placed) { const m = MODULES[p.key];
+  for (const p of placed) { const m = modOf(p);
     for (const [hx,hy,dia] of m.holes) { const w = loc(p,hx,hy); out.push({ x:w.x, y:w.y, r:holeFit(dia).postR, what:`${m.name} column` }); }
     for (const [ , cx, cy, kind, , support] of m.conn || []) { if (kind === 'usb' || m.connTop || support === false) continue;
       const w = loc(p,cx,cy); out.push({ x:w.x, y:w.y, r:BOX.socketR, what:`${m.name} socket column` }); } }
-  for (const h of hooks) out.push({ x:(h.gx+0.5)*GRID, y:(h.gy+0.5)*GRID, r:MUSH.baseR, what:'cable hook' });
+  for (const h of hooks) out.push({ ...hookCentre(h), r:MUSH.baseR, what:'cable hook' });
   return out;
 }
 // why a wall-mount screw hole can't go here ('' = it can). It may sit under a module (the head is flush),
@@ -369,7 +429,7 @@ function mountProblem(mt) {
     if (!region.has(ck(Math.floor(x/GRID), Math.floor(y/GRID)))) return 'too close to the box edge'; }
   for (const c of backColumns()) if (Math.hypot(c.x - mt.x, c.y - mt.y) < r + c.r + 0.6) return `it would sit under the ${c.what}`;
   const IN = { E:[-1,0], W:[1,0], N:[0,-1], S:[0,1] };
-  for (const key of latches) { const [gx,gy,s] = key.split(','), wm = wallMid(+gx,+gy,s), [ix,iy] = IN[s];
+  for (const key of latches) { const [ , , s] = key.split(','), wm = featMid(key), [ix,iy] = IN[s];
     const mx = wm.x - ix*WALL_GAP, my = wm.y - iy*WALL_GAP, dn = (mt.x - mx)*ix + (mt.y - my)*iy, dt = Math.abs((mt.x - mx)*iy - (mt.y - my)*ix);
     if (Math.hypot(Math.max(0, dt - 3), Math.max(0, dn - 3.95, 0.35 - dn)) < r + 0.6) return 'it would sit under a latch arm'; }
   for (const o of mounts) if (o !== mt && Math.hypot(o.x - mt.x, o.y - mt.y) < 2*r + 1) return 'too close to another screw hole';
@@ -387,19 +447,20 @@ function pruneWalls() {
   const valid = new Set(boundaryWalls().map(([gx,gy,s]) => `${gx},${gy},${s}`));
   const interior = new Set(innerEdges().map(([gx,gy,s]) => `${gx},${gy},${s}`));
   for (const k of [...inner])    if (!interior.has(k)) inner.delete(k);   // a board in the way is flagged, not dropped
-  const through = (k) => valid.has(k) || inner.has(k);                    // features an inner wall can carry too
+  const outer = (k) => featSegs(k).every(sk => valid.has(sk));            // every segment still a straight outer wall
+  const through = (k) => outer(k) || featSegs(k).every(sk => inner.has(sk));   // features an inner wall can carry too
   for (const k of [...holes])    if (!through(k)) holes.delete(k);
-  for (const k of [...latches])  if (!valid.has(k)) latches.delete(k);
-  for (const k of [...dtMale])   if (!valid.has(k)) dtMale.delete(k);
-  for (const k of [...dtFemale]) if (!valid.has(k)) dtFemale.delete(k);
+  for (const k of [...latches])  if (!outer(k)) latches.delete(k);
+  for (const k of [...dtMale])   if (!outer(k)) dtMale.delete(k);
+  for (const k of [...dtFemale]) if (!outer(k)) dtFemale.delete(k);
   for (const k of [...openings]) if (!through(k)) openings.delete(k);
   for (const k of [...vents])    if (!through(k)) vents.delete(k);
-  for (const k of [...feet])     if (!valid.has(k)) feet.delete(k);
-  for (const k of [...ears])     if (!valid.has(k)) ears.delete(k);
-  // drop cable hooks / logos whose tile is no longer an empty in-box cell (module moved onto it, tile removed)
+  for (const k of [...feet])     if (!outer(k)) feet.delete(k);
+  for (const k of [...ears])     if (!outer(k)) ears.delete(k);
+  // drop cable hooks / logos whose cells are no longer empty in-box cells (module moved onto them, cells removed)
   const mc = moduleCells(), lc = allLabelCells();
   const free = (gx, gy) => region.has(ck(gx,gy)) && !mc.has(ck(gx,gy)) && !lc.has(ck(gx,gy));
-  hooks = hooks.filter(o => free(o.gx, o.gy));
+  hooks = hooks.filter(o => hookCells(o).every(([x,y]) => free(x, y)));
   logos = logos.filter(o => logoCells(o).every(([x,y]) => free(x, y)));
   if (selLogo && !logos.includes(selLogo)) selLogo = null;
 }
@@ -437,9 +498,9 @@ function drawExtras(g, mx, my, oS, tS, vent, foot, ear, innerWall) {
   if (foot) { const a = P(-FOOT.w/2, 0.4), b = P(FOOT.w/2, 0.4 + FOOT.depth);
     el('rect', { x:Math.min(a[0],b[0]), y:Math.min(a[1],b[1]), width:Math.abs(b[0]-a[0]), height:Math.abs(b[1]-a[1]), rx:0.6,
       fill:FOOT_COL, 'fill-opacity':0.8, 'pointer-events':'none' }, g); }
-  if (ear) { const a = P(-GRID/2, 0.4), b = P(GRID/2, EAR.len - GRID/2), [cx, cy] = P(0, EAR.len - GRID/2);
+  if (ear) { const R = EAR.w/2, a = P(-R, 0.4), b = P(R, EAR.len - R), [cx, cy] = P(0, EAR.len - R);
     el('rect', { x:Math.min(a[0],b[0]), y:Math.min(a[1],b[1]), width:Math.abs(b[0]-a[0]), height:Math.abs(b[1]-a[1]), fill:EAR_COL, 'fill-opacity':0.35, 'pointer-events':'none' }, g);
-    el('circle', { cx, cy, r:GRID/2, fill:EAR_COL, 'fill-opacity':0.35, 'pointer-events':'none' }, g);
+    el('circle', { cx, cy, r:R, fill:EAR_COL, 'fill-opacity':0.35, 'pointer-events':'none' }, g);
     el('circle', { cx, cy, r:EAR.hole/2, fill:'none', stroke:EAR_COL, 'stroke-width':0.6, 'pointer-events':'none' }, g); }
 }
 let pendingWarn = '';   // a refusal message (e.g. "no room here"); render() shows it instead of the normal status once
@@ -450,9 +511,9 @@ function render() {
   pruneWalls();          // keep power slots / latches only on walls that still exist
   ensureDefaultLogo();   // default-on branding: drop a logo in a free tile unless the user removed it
   // grid lines
-  const g = el('g', { stroke:'var(--grid)', 'stroke-width':0.25 }, svg);
-  for (let x=0; x<=VBW; x+=GRID) el('line', {x1:x,y1:0,x2:x,y2:VBH}, g);
-  for (let y=0; y<=VBH; y+=GRID) el('line', {x1:0,y1:y,x2:VBW,y2:y}, g);
+  const g = el('g', { stroke:'var(--grid)' }, svg);   // 5 mm lines thin, every cm a little stronger
+  for (let x=0; x<=VBW; x+=GRID) el('line', {x1:x,y1:0,x2:x,y2:VBH, 'stroke-width': x % 10 ? 0.12 : 0.3}, g);
+  for (let y=0; y<=VBH; y+=GRID) el('line', {x1:0,y1:y,x2:VBW,y2:y, 'stroke-width': y % 10 ? 0.12 : 0.3}, g);
   // box region fill
   const rg = el('g', {}, svg);
   for (const c of region) { const [gx,gy]=c.split(',').map(Number);
@@ -460,7 +521,7 @@ function render() {
       fill:'var(--accent)', 'fill-opacity':0.07, 'pointer-events':'none'}, rg); }
   // modules + markers
   for (const p of placed) {
-    const fp = footprint(p), m = MODULES[p.key];
+    const fp = footprint(p), m = modOf(p);
     const sx = p.x, sy = VBH - (p.y + fp.h);
     const grp = el('g', { 'data-id':p.id, style:'cursor:grab' }, svg);
     const sel = p.id === selId;
@@ -469,7 +530,7 @@ function render() {
     if (m.round) { const c = loc(p, m.round.x, m.round.y);   // round board: show its real outline in the tile
       el('circle', { cx:c.x, cy:VBH-c.y, r:m.round.d/2, fill:'none', stroke:'#5c3d08', 'stroke-width':0.5,
         'stroke-dasharray':'2 1.2', 'pointer-events':'none' }, grp); }
-    if (m.board && m.group) { const a = loc(p, m.board.x, m.board.y), b = loc(p, m.board.x + m.board.w, m.board.y + m.board.h);   // board smaller than its tile
+    if (m.board && (m.group || m.sink)) { const a = loc(p, m.board.x, m.board.y), b = loc(p, m.board.x + m.board.w, m.board.y + m.board.h);   // board smaller than its tile
       el('rect', { x:Math.min(a.x,b.x), y:VBH-Math.max(a.y,b.y), width:Math.abs(b.x-a.x), height:Math.abs(b.y-a.y), rx:1.5, fill:'none',
         stroke:'#5c3d08', 'stroke-width':0.4, 'pointer-events':'none' }, grp); }
     for (const k of m.keepouts || []) {   // dotted outline of a part that sits on the board (the PicoHub's Pico)
@@ -479,6 +540,10 @@ function render() {
         'stroke-dasharray':'2 1.2', 'pointer-events':'none' }, grp);
       if (k.text) el('text', { x:kx+kw/2, y:VBH-ky+kh-1.5, 'font-size':2.6, fill:'#5c3d08', 'text-anchor':'middle',
         'pointer-events':'none' }, grp).textContent = k.text; }
+    if (m.top.type === 'well') { const c = loc(p, m.top.x, m.top.y), o = WELL.open/2, e = WELL.envelope/2;   // sunk: opening + keycap envelope
+      el('rect', { x:c.x-o, y:VBH-c.y-o, width:2*o, height:2*o, rx:0.6, fill:'none', stroke:'#5c3d08', 'stroke-width':0.5, 'pointer-events':'none' }, grp);
+      el('rect', { x:c.x-e, y:VBH-c.y-e, width:2*e, height:2*e, rx:2.2, fill:'#ffffff', 'fill-opacity':0.25, stroke:'#5c3d08',
+        'stroke-width':0.3, 'stroke-dasharray':'1 0.8', 'pointer-events':'none' }, grp); }
     el('text',{ x:sx+fp.w/2, y:sy+fp.h/2, 'font-size':4.2, fill:'#1a1205',
       'text-anchor':'middle', 'dominant-baseline':'central', 'pointer-events':'none' }, grp).textContent = m.short || m.name;
     for (const [hx,hy,hd] of m.holes) { const w = loc(p,hx,hy);
@@ -519,30 +584,34 @@ function render() {
     if (!s.horizontal) t.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
     t.textContent = l.text;
   }
-  // box walls (clickable). Each wall carries at most one feature: power slot (blue), latch (orange),
-  // male/female dovetail (sky) or a cable opening (coral) — the last three join two boxes together.
+  // box walls (clickable). Every 5 mm wall segment is a click target; a feature covers SPAN segments (10 mm) and is
+  // drawn once, centred on the grid point between them: power slot (blue), latch (orange), male/female dovetail (sky),
+  // cable opening (coral), vents, foot, ear.
   const DT_COL = '#38bdf8', OPEN_COL = '#fb7185';
-  const wg = el('g', {}, svg);
+  const COL = { hole:'#2b7fd0', latch:'#e8912f', maleDT:DT_COL, femaleDT:DT_COL, opening:OPEN_COL, vent:VENT_COL, foot:FOOT_COL, ear:EAR_COL };
+  const wg = el('g', {}, svg), owners = segOwners();
   for (const [gx,gy,s] of boundaryWalls()) {
-    const [x1,y1,x2,y2] = wallXY(gx,gy,s), key = `${gx},${gy},${s}`;
-    const hole=holes.has(key), latch=latches.has(key), male=dtMale.has(key), female=dtFemale.has(key), open=openings.has(key);
-    const vent=vents.has(key), foot=feet.has(key), ear=ears.has(key);
-    const feat = hole||latch||male||female||open||vent||foot||ear;
-    const col = hole?'#2b7fd0': latch?'#e8912f': (male||female)?DT_COL: open?OPEN_COL: vent?VENT_COL: foot?FOOT_COL: ear?EAR_COL:'var(--accent)';
+    const [x1,y1,x2,y2] = wallXY(gx,gy,s), key = `${gx},${gy},${s}`, own = owners.get(key);
     el('line', { x1,y1,x2,y2, stroke:'transparent', 'stroke-width':3.5, 'data-wall':key, style:'cursor:pointer' }, wg);
-    el('line', { x1,y1,x2,y2, stroke:col, 'stroke-width': feat?1.9:0.9, 'pointer-events':'none' }, wg);
-    const mx=(x1+x2)/2, my=(y1+y2)/2;
-    const oS = { N:[0,-1], S:[0,1], E:[1,0], W:[-1,0] }[s], tS = [-oS[1], oS[0]];
-    drawExtras(wg, mx, my, oS, tS, vent, foot, ear);
-    if (hole)  el('rect', { x:mx-USBC_W/2, y:my-2, width:USBC_W, height:4, rx:1.2, fill:'#2b7fd0', 'fill-opacity':0.3, stroke:'#2b7fd0', 'stroke-width':0.5, 'pointer-events':'none' }, wg);
-    if (latch) el('rect', { x:mx-2, y:my-2, width:4, height:4, rx:0.8, fill:'#e8912f', 'fill-opacity':0.35, stroke:'#e8912f', 'stroke-width':0.5, 'pointer-events':'none' }, wg);
-    if (male)  el('polygon', { points: svgDovetail(mx,my,oS,tS,DT.neck,DT.tip,DT.depth,false), fill:DT_COL, 'fill-opacity':0.85, 'pointer-events':'none' }, wg);
-    if (female) {
-      el('rect', { x:gx*GRID, y:VBH-(gy+1)*GRID, width:GRID, height:GRID, fill:DT_COL, 'fill-opacity':0.12, 'pointer-events':'none' }, wg);
-      el('polygon', { points: svgDovetail(mx,my,oS,tS,DT.neck,DT.tip,DT.depth,true), fill:'none', stroke:DT_COL, 'stroke-width':0.7, 'pointer-events':'none' }, wg);
-    }
-    if (open)  el('rect', { x:mx-(oS[0]?2:4), y:my-(oS[1]?2:4), width:oS[0]?4:8, height:oS[1]?4:8, rx:1, fill:OPEN_COL, 'fill-opacity':0.25, stroke:OPEN_COL, 'stroke-width':0.6, 'pointer-events':'none' }, wg);
+    el('line', { x1,y1,x2,y2, stroke: own ? COL[own.mode] : 'var(--accent)', 'stroke-width': own ? 1.9 : 0.9, 'pointer-events':'none' }, wg);
   }
+  const outerMark = (key, fn) => { if (inner.has(key)) return; const [ , , s] = key.split(','), c = featMid(key);
+    const oS = { N:[0,-1], S:[0,1], E:[1,0], W:[-1,0] }[s]; fn(c.x, VBH - c.y, oS, [-oS[1], oS[0]]); };
+  for (const k of vents) outerMark(k, (mx,my,oS,tS) => drawExtras(wg, mx, my, oS, tS, true, false, false));
+  for (const k of feet)  outerMark(k, (mx,my,oS,tS) => drawExtras(wg, mx, my, oS, tS, false, true, false));
+  for (const k of ears)  outerMark(k, (mx,my,oS,tS) => drawExtras(wg, mx, my, oS, tS, false, false, true));
+  for (const k of holes) outerMark(k, (mx,my) =>
+    el('rect', { x:mx-USBC_W/2, y:my-2, width:USBC_W, height:4, rx:1.2, fill:'#2b7fd0', 'fill-opacity':0.3, stroke:'#2b7fd0', 'stroke-width':0.5, 'pointer-events':'none' }, wg));
+  for (const k of latches) outerMark(k, (mx,my) =>
+    el('rect', { x:mx-2, y:my-2, width:4, height:4, rx:0.8, fill:'#e8912f', 'fill-opacity':0.35, stroke:'#e8912f', 'stroke-width':0.5, 'pointer-events':'none' }, wg));
+  for (const k of dtMale) outerMark(k, (mx,my,oS,tS) =>
+    el('polygon', { points: svgDovetail(mx,my,oS,tS,DT.neck,DT.tip,DT.depth,false), fill:DT_COL, 'fill-opacity':0.85, 'pointer-events':'none' }, wg));
+  for (const k of dtFemale) outerMark(k, (mx,my,oS,tS) => {
+    for (const sk of featSegs(k)) { const [gx,gy] = sk.split(',').map(Number);
+      el('rect', { x:gx*GRID, y:VBH-(gy+1)*GRID, width:GRID, height:GRID, fill:DT_COL, 'fill-opacity':0.12, 'pointer-events':'none' }, wg); }
+    el('polygon', { points: svgDovetail(mx,my,oS,tS,DT.neck,DT.tip,DT.depth,true), fill:'none', stroke:DT_COL, 'stroke-width':0.7, 'pointer-events':'none' }, wg); });
+  for (const k of openings) outerMark(k, (mx,my,oS) =>
+    el('rect', { x:mx-(oS[0]?2:4), y:my-(oS[1]?2:4), width:oS[0]?4:8, height:oS[1]?4:8, rx:1, fill:OPEN_COL, 'fill-opacity':0.25, stroke:OPEN_COL, 'stroke-width':0.6, 'pointer-events':'none' }, wg));
   // inner walls: interior grid lines. Shown (and clickable) in inner-wall mode, or once they carry a wall.
   for (const [gx,gy,s] of innerEdges()) {
     const key = `${gx},${gy},${s}`, has = inner.has(key);
@@ -550,12 +619,13 @@ function render() {
     const [x1,y1,x2,y2] = wallXY(gx,gy,s), bad = has && innerBlocked(gx,gy,s);
     el('line', { x1,y1,x2,y2, stroke:'transparent', 'stroke-width':3.0, 'data-wall':key, 'data-inner':'1', style:'cursor:pointer' }, wg);
     if (!has) { el('line', { x1,y1,x2,y2, stroke:'var(--accent)', 'stroke-opacity':0.45, 'stroke-width':0.5, 'stroke-dasharray':'1.5 1.2', 'pointer-events':'none' }, wg); continue; }
-    const hole=holes.has(key), open=openings.has(key), vent=vents.has(key);
     el('line', { x1,y1,x2,y2, stroke: bad ? '#ff2a2a' : INNER_COL, 'stroke-width':1.6, 'pointer-events':'none' }, wg);
-    const mx=(x1+x2)/2, my=(y1+y2)/2, oS = s === 'E' ? [1,0] : [0,-1], tS = [-oS[1], oS[0]];
-    if (hole) el('rect', { x:mx-(oS[0]?1.5:2.5), y:my-(oS[1]?1.5:2.5), width:oS[0]?3:5, height:oS[1]?3:5, rx:1, fill:'#2b7fd0', 'fill-opacity':0.5, 'pointer-events':'none' }, wg);
-    if (open) el('rect', { x:mx-(oS[0]?1.5:4), y:my-(oS[1]?1.5:4), width:oS[0]?3:8, height:oS[1]?3:8, rx:1, fill:OPEN_COL, 'fill-opacity':0.45, 'pointer-events':'none' }, wg);
-    drawExtras(wg, mx, my, oS, tS, vent, false, false, true);
+  }
+  for (const k of [...holes, ...openings, ...vents]) { if (!inner.has(k)) continue;   // features on inner walls (2 segments)
+    const [ , , s] = k.split(','), c = featMid(k), mx = c.x, my = VBH - c.y, oS = s === 'E' ? [1,0] : [0,-1], tS = [-oS[1], oS[0]];
+    if (holes.has(k)) el('rect', { x:mx-(oS[0]?1.5:2.5), y:my-(oS[1]?1.5:2.5), width:oS[0]?3:5, height:oS[1]?3:5, rx:1, fill:'#2b7fd0', 'fill-opacity':0.5, 'pointer-events':'none' }, wg);
+    if (openings.has(k)) el('rect', { x:mx-(oS[0]?1.5:4), y:my-(oS[1]?1.5:4), width:oS[0]?3:8, height:oS[1]?3:8, rx:1, fill:OPEN_COL, 'fill-opacity':0.45, 'pointer-events':'none' }, wg);
+    if (vents.has(k)) drawExtras(wg, mx, my, oS, tS, true, false, false, true);
   }
   // wall-mount screw holes in the bottom plate (red = under a column / too close to the edge)
   for (const mt of mounts) {
@@ -567,7 +637,7 @@ function render() {
   }
   // cable retainers (on empty in-box tiles): a mushroom, drawn top-down as cap + stem (radially symmetric)
   for (const h of hooks) {
-    const cx=(h.gx+0.5)*GRID, cy=VBH-(h.gy+0.5)*GRID, col='#c07be0';
+    const cx = hookCentre(h).x, cy = VBH - hookCentre(h).y, col='#c07be0';
     const hg = el('g', { 'pointer-events':'none' }, svg);
     el('circle', { cx, cy, r:MUSH.capR, fill:col, 'fill-opacity':0.30, stroke:col, 'stroke-width':0.6 }, hg);   // cap
     el('circle', { cx, cy, r:MUSH.stemR, fill:col }, hg);                                                       // stem
@@ -597,13 +667,22 @@ function render() {
     : !nl ? `${mods} module${mods>1?'s':''} · ${nh} power · ⚠ switch to Latch and click walls to add latches`
     : badMount ? `⚠ a wall-mount screw hole (red) can't stay there: ${badMount} — click it in 🔩 mode to remove it`
     : badInner ? `⚠ an inner wall (red) can't stay there: ${badInner} — click it in inner-wall mode to remove it`
-    : `${mods} module${mods>1?'s':''} · ${nh} power · ${nl} latch${nl>1?'es':''} · box = ${region.size} cells`);
+    : `${mods} module${mods>1?'s':''} · ${nh} power · ${nl} latch${nl>1?'es':''} · box ${boxSizeText()}`);
   pendingWarn = '';
   document.getElementById('generate').disabled = !(mods && nh && nl && !uncovered && !badMount && !badInner);
   document.getElementById('rotate').disabled = selId===null && !selLogo;
+  { const p = placed.find(q => q.id === selId), on = !!p && canSink(MODULES[p.key]);   // sink slider: LED Button selected
+    document.getElementById('sinkBox').style.display = on ? 'block' : 'none';
+    if (on) { const v = +p.sink || 0; document.getElementById('sink').value = v; document.getElementById('sinkVal').textContent = v ? `${v} mm` : '0 mm (normal)'; } }
   document.getElementById('remove').disabled = selId===null && !selLogo;
 }
 
+function boxSizeText() {   // outer size of the box's bounding rectangle (5 mm cells + gap + wall on each side)
+  const c = [...region].map(k => k.split(',').map(Number)); if (!c.length) return '';
+  const e = 2*(WALL_GAP + BOX.wallT), w = (Math.max(...c.map(q => q[0])) - Math.min(...c.map(q => q[0])) + 1)*GRID + e,
+        d = (Math.max(...c.map(q => q[1])) - Math.min(...c.map(q => q[1])) + 1)*GRID + e;
+  return `${w} x ${d} mm`;
+}
 // screen point -> SVG mm coordinates (bottom-left origin)
 function toMM(evt) {
   const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
@@ -615,7 +694,7 @@ const snap = (v) => Math.round(v / GRID) * GRID;
 function addModule(key) {
   const m = MODULES[key], wc = m.w/GRID, hc = m.h/GRID, NX = VBW/GRID, NY = VBH/GRID;
   const blocked = occupiedBy(null);                 // every existing module + label
-  let gx0 = 2, gy0 = Math.floor((NY - hc) * 0.55);  // default landing spot (upper-middle)
+  let gx0 = 20/GRID, gy0 = Math.floor((NY - hc) * 0.55);  // default landing spot (upper-middle)
   if (!fits(gx0, gy0, wc, hc, blocked)) {           // occupied -> scan for the first free spot
     let found = false;
     for (let gy = NY-hc; gy >= 0 && !found; gy--) for (let gx = 0; gx <= NX-wc; gx++)
@@ -625,41 +704,49 @@ function addModule(key) {
   selId = nextId; nextId++; update();
 }
 
-// A wall carries exactly one feature. Toggle the active wallMode's feature on this wall, clearing any
-// other feature there. A female dovetail also reserves the tile behind it, so that tile must be empty.
-function toggleWallFeature(k) {
-  const byMode = { hole:holes, latch:latches, maleDT:dtMale, femaleDT:dtFemale, opening:openings, vent:vents, foot:feet, ear:ears };
-  if (wallMode === 'inner') { warn('⚠ inner walls go on the grid lines INSIDE the box (the dashed lines)'); return; }
-  const active = byMode[wallMode]; if (!active) return;
-  if (wallMode === 'femaleDT' && !active.has(k)) {
-    const [gx,gy] = k.split(',').map(Number);
-    if (moduleCells().has(ck(gx,gy)) || allLabelCells().has(ck(gx,gy))) {
-      warn('⚠ a female dovetail fills its tile — free that cell first (move the module, or add an empty cell with Reshape box)'); return; }
+// Click on a wall segment `seg` at fraction t (0..1 along +x / +y) in wall mode `mode`. A feature covers SPAN
+// segments of one straight wall: the clicked one and the neighbour on the side of the click (else the other side).
+// Clicking a feature of the same mode removes it; a feature of another mode on those segments is replaced.
+// Returns '' or a plain refusal message. Inner walls (grid lines inside the box) take vents, a cable notch or a
+// cable opening; inner-wall mode adds / removes the 5 mm inner wall segment itself.
+const FEAT_NAME = { hole:'a USB-C slot', latch:'a latch', maleDT:'a dovetail', femaleDT:'a dovetail socket', opening:'a cable opening',
+  vent:'a vent', foot:'a foot', ear:'a screw ear' };
+function placeWallFeature(seg, t = 0.5, mode = wallMode) {
+  const isInner = innerEdges().some(([gx,gy,s]) => `${gx},${gy},${s}` === seg);
+  if (mode === 'inner') {
+    if (!isInner) return '⚠ inner walls go on the grid lines INSIDE the box (the dashed lines)';
+    if (inner.has(seg)) { inner.delete(seg); return ''; }               // features that lose a segment are pruned
+    const [gx,gy,s] = seg.split(','), why = innerBlocked(+gx,+gy,s);
+    if (why) return `⚠ no inner wall here: ${why}`;
+    inner.add(seg); return '';
   }
-  for (const m in byMode) if (byMode[m] !== active) byMode[m].delete(k);   // one feature per wall
-  active.has(k) ? active.delete(k) : active.add(k);
-}
-// An inner wall: inner-wall mode adds / removes the wall itself; the other modes add what can pass through
-// a wall inside the box (vents, a cable notch, a cable opening). Outside-only features are refused.
-function toggleInnerFeature(k) {
-  if (wallMode === 'inner') {
-    if (inner.has(k)) { inner.delete(k); holes.delete(k); openings.delete(k); vents.delete(k); return; }
-    const [gx,gy,s] = k.split(','), why = innerBlocked(+gx,+gy,s);
-    if (why) { warn(`⚠ no inner wall here: ${why}`); return; }
-    inner.add(k); return;
+  const sets = featureSets(), active = sets[mode]; if (!active) return '';
+  if (isInner && !inner.has(seg)) return '';
+  if (isInner && !['hole','opening','vent'].includes(mode))
+    return '⚠ an inner wall takes vents, a cable notch (power slot) or a cable opening — latches, dovetails, feet and ears go on the outside walls';
+  const own = segOwners().get(seg);
+  if (own && own.mode === mode) { active.delete(own.key); return ''; }  // click on it again = remove
+  const ok = isInner ? (k) => featSegs(k).every(sk => inner.has(sk))
+                     : (() => { const v = new Set(boundaryWalls().map(([gx,gy,s]) => `${gx},${gy},${s}`)); return (k) => featSegs(k).every(sk => v.has(sk)); })();
+  const [gx, gy, s] = seg.split(','), [ax, ay] = ALONG[s], prev = `${+gx - ax},${+gy - ay},${s}`;
+  for (const k of t < 0.5 ? [prev, seg] : [seg, prev]) {
+    if (!ok(k)) continue;
+    if (mode === 'femaleDT') { const mc = moduleCells(), lc = allLabelCells();
+      if (featSegs(k).some(sk => { const [x,y] = sk.split(','); return mc.has(ck(+x,+y)) || lc.has(ck(+x,+y)); }))
+        return '⚠ a female dovetail fills the two cells behind it — free them first (move the module, or add empty cells with Reshape box)'; }
+    const owners = segOwners();
+    for (const sk of featSegs(k)) { const o = owners.get(sk); if (o) sets[o.mode].delete(o.key); }   // one feature per segment
+    active.add(k); return '';
   }
-  if (!inner.has(k)) return;
-  const byMode = { hole:holes, opening:openings, vent:vents }, active = byMode[wallMode];
-  if (!active) { warn('⚠ an inner wall takes vents, a cable notch (power slot) or a cable opening — latches, dovetails, feet and ears go on the outside walls'); return; }
-  for (const m in byMode) if (byMode[m] !== active) byMode[m].delete(k);
-  active.has(k) ? active.delete(k) : active.add(k);
+  return `⚠ ${FEAT_NAME[mode]} needs ${SPAN*GRID} mm of straight wall (${SPAN} segments of ${GRID} mm) — this wall is too short here`;
 }
-
 // ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell ----
 let drag = null;
 svg.addEventListener('pointerdown', (e) => {
   const wl = e.target.closest('[data-wall]');
-  if (wl) { wl.dataset.inner ? toggleInnerFeature(wl.dataset.wall) : toggleWallFeature(wl.dataset.wall); render(); return; }
+  if (wl) { const seg = wl.dataset.wall, [gx,gy,s] = seg.split(',').map((v, i) => i < 2 ? +v : v), mm = toMM(e);
+    const t = (s === 'N' || s === 'S') ? mm.x/GRID - gx : mm.y/GRID - gy;   // where along the 5 mm segment the click landed
+    const why = placeWallFeature(seg, t); if (why) warn(why); render(); return; }
   if (cellMode === 'mount') {                       // wall-mount screw hole: anywhere in the box, also under modules
     const mm = toMM(e), x = Math.round(mm.x/MOUNT.snap)*MOUNT.snap, y = Math.round(mm.y/MOUNT.snap)*MOUNT.snap;
     const hit = mounts.find(o => Math.hypot(o.x - mm.x, o.y - mm.y) < MOUNT.head/2 + 0.5);
@@ -678,11 +765,13 @@ svg.addEventListener('pointerdown', (e) => {
     return; }
   const mm = toMM(e); const gx = Math.floor(mm.x/GRID), gy = Math.floor(mm.y/GRID); selId = null; selLogo = null;
   if (gx<0 || gy<0 || gx>=VBW/GRID || gy>=VBH/GRID) { render(); return; }
-  if (cellMode === 'hook') {                                    // place / remove a mushroom cable retainer
-    const h = hooks.find(q => q.gx===gx && q.gy===gy);
-    if (h) hooks = hooks.filter(q => q !== h);                   // click again to remove (it's symmetric, no rotation)
-    else if (region.has(ck(gx,gy)) && !moduleCells().has(ck(gx,gy)) && !allLabelCells().has(ck(gx,gy)))
-      hooks.push({ gx, gy });                                    // only on an empty in-box tile
+  if (cellMode === 'hook') {                                    // place / remove a mushroom cable retainer (2 x 2 cells)
+    const h = hooks.find(q => hookCells(q).some(([x,y]) => x===gx && y===gy));
+    if (h) { hooks = hooks.filter(q => q !== h); render(); return; }   // click again to remove (it's symmetric, no rotation)
+    const nh = { gx: Math.round(mm.x/GRID) - 1, gy: Math.round(mm.y/GRID) - 1 };   // centred on the grid point nearest the click
+    const mc = moduleCells(), lc = allLabelCells(), hc = allHookCells();
+    if (hookCells(nh).every(([x,y]) => { const k = ck(x,y); return region.has(k) && !mc.has(k) && !lc.has(k) && !hc.has(k); })) hooks.push(nh);
+    else warn('⚠ a cable hook needs 10 x 10 mm (2 x 2 cells) of empty box around the click');
     render(); return;
   }
   if (cellMode === 'logo') {                                    // add a noknok logo of the chosen size (top cover)
@@ -746,7 +835,7 @@ function grilleCut(f, cx, cy, z, hh, rot90) {
   return union(...parts);
 }
 function topCut(p, H) {                                  // front-plate opening (rotates with the module)
-  const m = MODULES[p.key], f = m.top; if (f.type === 'none') return null;   // closed lid
+  const m = modOf(p), f = m.top; if (f.type === 'none') return null;   // closed lid
   const w = loc(p, f.x, f.y);
   const z = H - BOX.frontT/2, hh = BOX.frontT + 1.2;
   if (f.type === 'grille')     return grilleCut(f, w.x, w.y, z, hh, p.rot % 180 !== 0);
@@ -780,6 +869,30 @@ function recessCollar(p, m, H, pcbFrontZ) {
   let solid = translate([0,0,z0], extrudeLinear({ height:h }, translate([f.x, f.y], subtract(outer, inner))));
   const rad = p.rot*Math.PI/180;                        // place into world = same map as loc()
   const T = p.rot===90 ? [m.h,0] : p.rot===180 ? [m.w,m.h] : p.rot===270 ? [0,m.w] : [0,0];
+  return translate([p.x+T[0], p.y+T[1], 0], rotate([0,0,rad], solid));
+}
+
+// KEYCAP WELL of a sunk button (see WELL / modOf). Module-local, then placed like recessCollar. From the plate down:
+//  - TUBE: inside WELL.open (20.2 square = the cover opening), wall WELL.wall, down to zW = WELL.below under the
+//    keycap skirt at full press, so the skirt never leaves the tube and never reaches its floor;
+//  - FUNNEL: 45 deg in from the tube to the old collar (prints fine: the cover prints plate-down, so it is an
+//    inward 45 deg step at the far end);
+//  - COLLAR: around the switch opening (sw x sh), down onto the PCB border, clamping the board on its back posts
+//    (the mount holes sit inside the well, so there are no front posts) - the same collar as an unsunk button.
+// Below zW nothing moves: the skirt stops 1.0 mm above it, the switch body (15.9 x 15.7) is inside the collar.
+function keycapWell(p, m, H, pcbFrontZ) {
+  const f = m.top, t = WELL.wall, plate = H - BOX.frontT, zW = pcbFrontZ + KEYCAP.skirtPressed - WELL.below;
+  const sw = f.sw, sh = f.sh, ins = Math.max((f.w - sw)/2, (f.h - sh)/2), zF = zW - ins, zC = pcbFrontZ;
+  const slab = (w, h, z) => translate([f.x, f.y, z], extrudeLinear({ height:0.01 }, rectangle({ size:[w, h] })));
+  const ring = (w, h, z0, z1) => translate([f.x, f.y, z0], extrudeLinear({ height:z1 - z0 },
+    subtract(rectangle({ size:[w + 2*t, h + 2*t] }), rectangle({ size:[w, h] }))));
+  const parts = [];
+  if (plate > zW) parts.push(ring(f.w, f.h, zW, plate + 0.1));                                          // tube (0.1 into the plate)
+  parts.push(subtract(hull(slab(f.w + 2*t, f.h + 2*t, zW), slab(sw + 2*t, sh + 2*t, zF)),                 // funnel
+                      hull(slab(f.w, f.h, zW + 0.02), slab(sw, sh, zF - 0.02))));
+  if (zF > pcbFrontZ + 0.3) parts.push(ring(sw, sh, zC, zF + 0.01));                                     // collar onto the PCB
+  const solid = union(...parts);
+  const rad = p.rot*Math.PI/180, T = p.rot===90 ? [m.h,0] : p.rot===180 ? [m.w,m.h] : p.rot===270 ? [0,m.w] : [0,0];   // = loc()
   return translate([p.x+T[0], p.y+T[1], 0], rotate([0,0,rad], solid));
 }
 
@@ -1368,8 +1481,8 @@ function logoEngraving(lo, H, flipX) {
 // the only overhang is the cap's underside, a ~45° cone. It's an ASSEMBLY AID (hold cable slack while you
 // close the box); the cable can be looser afterwards. Profile points are [radius, height] (mm above plate).
 const MUSH = { baseR:4.0, stemR:1.9, capR:3.6, baseH:1.3, stemTop:5.0, capUnder:6.7, capRim:7.9, domeR:2.2, domeZ:8.6, apex:8.8 };
-function cableHook(gx, gy, z0) {
-  const cx=(gx+0.5)*GRID, cy=(gy+0.5)*GRID, m=MUSH;
+function cableHook(h, z0) {
+  const { x:cx, y:cy } = hookCentre(h), m=MUSH;
   // right-half silhouette (r>=0), revolved 360°. Order: base bottom -> up the outside -> over the cap -> axis.
   const prof = polygon({ points: [
     [0,0], [m.baseR,0], [m.stemR,m.baseH], [m.stemR,m.stemTop],   // wide base narrowing to the stem, then straight stem
@@ -1381,9 +1494,9 @@ function cableHook(gx, gy, z0) {
 
 // --- box-joining features: geometry helpers (all fuse to the FRONT cover, which carries the walls) ---
 // world frame of a wall segment: outward normal, tangent, wall midpoint, outer wall face point.
-function wallFrame(gx, gy, side) {
-  const on = { N:[0,1], S:[0,-1], E:[1,0], W:[-1,0] }[side], tan = [-on[1], on[0]];
-  const wm = wallMid(gx, gy, side);
+function wallFrame(key) {             // key = a wall feature (its SPAN segments), centred on featMid()
+  const side = key.split(',')[2], on = { N:[0,1], S:[0,-1], E:[1,0], W:[-1,0] }[side], tan = [-on[1], on[0]];
+  const wm = featMid(key);
   const outFace = { x: wm.x + on[0]*(WALL_GAP+BOX.wallT), y: wm.y + on[1]*(WALL_GAP+BOX.wallT) };
   return { on, tan, wm, outFace, alongY:(side==='E'||side==='W') };
 }
@@ -1438,7 +1551,7 @@ async function breathe() {
 // The latch arm is clipped by it, so only the foot's flare is trimmed (the thin arm reaches 1.55 mm in,
 // a board edge sits WALL_GAP = 2 mm from the wall). Boards that sit above the arm are not touched at all.
 function boardKeepout(p, H, clr) {
-  const m = MODULES[p.key], pcbBackZ = (H - BOX.frontT) - m.clearance_top - m.pcb, z0 = pcbBackZ - clr;
+  const m = modOf(p), pcbBackZ = (H - BOX.frontT) - m.clearance_top - m.pcb, z0 = pcbBackZ - clr;
   let fp2d;
   if (m.round) { const c = loc(p, m.round.x, m.round.y); fp2d = circle({ radius: m.round.d/2 + clr, segments:48, center:[c.x, c.y] }); }
   else { const b = m.board || { x:0, y:0, w:m.w, h:m.h }, a = loc(p, b.x, b.y), c = loc(p, b.x + b.w, b.y + b.h);
@@ -1495,15 +1608,15 @@ function roundedSlab(foot2d, z0, z1, e, top) {
 // printLayout() turns that into the print layout, so generate() builds the geometry only once.
 async function buildBox() {
   const { frontT, backT, wallT, socketR } = BOX;
-  const stacks = placed.map(p => { const m=MODULES[p.key]; return m.clearance_top + m.pcb + m.clearance_bottom; });
+  const stacks = placed.map(p => { const m=modOf(p); return m.clearance_top + m.pcb + m.clearance_bottom; });
   // SEAT lifts even the TALLEST board off the floor, so its JST-socket support columns stay a
   // printable height (otherwise a socket whose body nearly fills clearance_bottom rests ~on the floor
   // and the column would be ~0). +5 keeps cable space for shorter boards.
   // Boards with all connectors on TOP (connTop, the PicoHub) have no sockets or cables underneath, so they
   // need neither: their back posts are just clearance_bottom (print 2026-10-30: the columns were too tall).
   const SEAT = 1.2;
-  const under = placed.filter(p => !MODULES[p.key].connTop).map(stackOf);
-  const interior = Math.max(...placed.map(p => stackOf(p) + (MODULES[p.key].connTop ? 0 : SEAT)),
+  const under = placed.filter(p => !modOf(p).connTop).map(stackOf);
+  const interior = Math.max(...placed.map(p => stackOf(p) + (modOf(p).connTop ? 0 : SEAT)),
                             under.length ? Math.min(...under) + 5 : 0);
   const H = frontT + backT + interior;
 
@@ -1524,13 +1637,13 @@ async function buildBox() {
   for (const key of holes) {                                                // USB-C cable slots
     if (inner.has(key)) continue;                                           // a notch in an INNER wall: see innerWalls below
     await breathe();
-    const [gx,gy,s] = key.split(','); const alongY = (s==='E'||s==='W');
+    const [ , , s] = key.split(','); const alongY = (s==='E'||s==='W');
     const on = { N:[0,1], S:[0,-1], E:[1,0], W:[-1,0] }[s];                  // outward normal
-    const wm = wallMid(+gx,+gy,s), mid = { x: wm.x + on[0]*WALL_GAP, y: wm.y + on[1]*WALL_GAP };  // out to the wall
+    const wm = featMid(key), mid = { x: wm.x + on[0]*WALL_GAP, y: wm.y + on[1]*WALL_GAP };  // out to the wall
     // A TOP-side USB-C (PicoHub) sits ~14 mm up, far above the low cable notch below. There the slot is a
     // PLUG opening instead: centred on the socket, open from the seam up to the plug's top edge, so the
     // cable plugs in from outside. (Prints fine: the cover prints face-down, so the notch's end is a floor.)
-    const tp = topUsbFacing(+gx, +gy, s, H);
+    const tp = topUsbFacing(key, H);
     if (tp) {
       const ox = alongY ? mid.x : tp.x, oy = alongY ? tp.y : mid.y, z0 = backT - 1.4, z1 = tp.z + USBC_PLUG.h/2;
       front = subtract(front, cuboid({ size: alongY ? [wallT+6, USBC_PLUG.w, z1-z0] : [USBC_PLUG.w, wallT+6, z1-z0],
@@ -1556,7 +1669,7 @@ async function buildBox() {
   // per-module M2.5 columns — these ONLY clamp the PCB (front post presses the front, back post
   // presses the back, a peg locates the board through the hole). They do NOT join the covers, so
   // nothing internal is trapped. pcbFrontZ is set so the payload reaches the front plate.
-  for (const p of placed) { const m = MODULES[p.key]; await breathe();
+  for (const p of placed) { const m = modOf(p); await breathe();
     const pcbFrontZ = (H-frontT) - m.clearance_top, pcbBackZ = pcbFrontZ - m.pcb;
     const frontLen = (H-frontT) - pcbFrontZ, backLen = Math.max(0.4, pcbBackZ - backT);
     for (const [hx,hy,dia,frontPost] of m.holes) { const w = loc(p,hx,hy), { postR } = holeFit(dia); await breathe();
@@ -1585,7 +1698,8 @@ async function buildBox() {
     // recessed board with mount holes under the opening: retain it with a collar (well-wall) around
     // the payload opening instead of posts that would block it. (Skip for dome_mount — the board is
     // smaller than the big opening, so a collar can't reach it; it rests on the back posts.)
-    if (frontLen > 1.0 && m.top.type !== 'dome_mount' && m.holes.some(([hx,hy]) => holeInOpening(m, hx, hy))) {
+    if (m.top.type === 'well') front = union(front, keycapWell(p, m, H, pcbFrontZ));   // sunk LED Button
+    else if (frontLen > 1.0 && m.top.type !== 'dome_mount' && m.holes.some(([hx,hy]) => holeInOpening(m, hx, hy))) {
       const collar = recessCollar(p, m, H, pcbFrontZ);
       if (collar) front = union(front, collar);
     }
@@ -1605,7 +1719,7 @@ async function buildBox() {
   }
 
   // user-placed cable hooks rise from the bottom cover in empty tiles
-  for (const h of hooks) { back = union(back, cableHook(h.gx, h.gy, backT)); await breathe(); }
+  for (const h of hooks) { back = union(back, cableHook(h, backT)); await breathe(); }
 
   // LOCATING WALL (Christopher, 2026-10-03): a low 1.4 mm wall around the bottom cover's edge that drops
   // INSIDE the top cover's walls (0.25 mm clearance). It self-centres the halves, stiffens the flat
@@ -1619,13 +1733,13 @@ async function buildBox() {
     let rim = subtract(roundConvex(offset({ delta: -LW.clr, corners:'edge' }, cavSq), Math.max(0, ri - LW.clr)),
                        roundConvex(offset({ delta: -(LW.clr + LW.t), corners:'edge' }, cavSq), Math.max(0, ri - LW.clr - LW.t)));
     rim = translate([0,0,backT], extrudeLinear({ height: LW.h }, rim));
-    const gap = (key, w) => { const [gx,gy,s] = key.split(','); const f = wallFrame(+gx,+gy,s);
+    const gap = (key, w) => { const f = wallFrame(key);
       const c = { x: f.wm.x + f.on[0]*(WALL_GAP - 2), y: f.wm.y + f.on[1]*(WALL_GAP - 2) };   // straddles the rim, inside the wall
       rim = subtract(rim, cuboid({ size: f.alongY ? [6, w, 3*LW.h] : [w, 6, 3*LW.h], center:[c.x, c.y, backT + LW.h/2] })); };
     for (const k of latches)  gap(k, 6 + 3);          // arm width + room to flex
     for (const k of holes)    if (!inner.has(k)) gap(k, 5 + 2);    // cable notch (slotW 5)
-    for (const k of openings) if (!inner.has(k)) gap(k, GRID);     // whole wall segment is open there
-    for (const k of dtFemale) gap(k, GRID);           // the boss fills that tile down to the floor
+    for (const k of openings) if (!inner.has(k)) gap(k, SPAN*GRID);   // the whole feature length is open there
+    for (const k of dtFemale) gap(k, SPAN*GRID);      // the boss fills those cells down to the floor
     for (const s of innerWallSegs()) for (const e of s.ends) if (e.toWall) {   // an inner wall runs out to the outer wall over the rim
       const w = INNER.t + 2*0.3, L = WALL_GAP + 1.5, cx = e.x + e.dir[0]*L/2, cy = e.y + e.dir[1]*L/2;
       rim = subtract(rim, cuboid({ size: s.alongY ? [w, L + 1, 3*LW.h] : [L + 1, w, 3*LW.h], center:[cx, cy, backT + LW.h/2] })); }
@@ -1641,7 +1755,7 @@ async function buildBox() {
       if (H <= zDet + 2) continue;
       await breathe();
       const [gx,gy,side] = key.split(','), [ix,iy] = IN[side], alongY = (side==='E'||side==='W');
-      const wm = wallMid(+gx,+gy,side), mid = { x: wm.x - ix*WALL_GAP, y: wm.y - iy*WALL_GAP };   // out to the wall (−IN = outward)
+      const wm = featMid(key), mid = { x: wm.x - ix*WALL_GAP, y: wm.y - iy*WALL_GAP };   // out to the wall (−IN = outward)
       const armT=1.2, armW=6, flare=2.4, off = 0.35 + armT/2, ax = mid.x + ix*off, ay = mid.y + iy*off;
       const armH = Math.min((zDet-backT)+1.6, (H-backT)-1);       // tip just above the detent
       // TAPERED "pyramid" base: hull a thin tip block to a wider base block that flares toward the
@@ -1663,13 +1777,13 @@ async function buildBox() {
   // ---- box-joining features (all on the FRONT cover, which carries the walls) ----
   // MALE dovetail rails: a trapezoid fused to the OUTSIDE of the chosen wall, full wall height. Prints as
   // a clean vertical rail (undercut is horizontal => no supports); slides down into another box's groove.
-  for (const key of dtMale) { const [gx,gy,s] = key.split(','); const f = wallFrame(+gx,+gy,s); await breathe();
+  for (const key of dtMale) { const f = wallFrame(key); await breathe();
     front = union(front, translate([0,0,backT], extrudeLinear({ height: H-backT }, dovetailPoly(f, DT.neck, DT.tip, DT.depth, false)))); }
   // FEMALE dovetail sockets: a solid boss grown inward from the wall (fills the reserved tile), with the
   // matching groove carved into it and cut up THROUGH the top plate, so the other box's rail drops in from
   // above. Slot bottoms out on the back plate; both boxes rest on the same surface -> aligned.
-  for (const key of dtFemale) { const [gx,gy,s] = key.split(','); const f = wallFrame(+gx,+gy,s); await breathe();
-    const Ld = BOX.wallT + WALL_GAP + DT.bossDepth, bw = DT.tip + 2*DT.clr + 3.0;   // boss reach & tangential width (fits inside the 10 mm tile)
+  for (const key of dtFemale) { const f = wallFrame(key); await breathe();
+    const Ld = BOX.wallT + WALL_GAP + DT.bossDepth, bw = DT.tip + 2*DT.clr + 3.0;   // boss reach & tangential width (fits inside its 2 reserved cells, 10 mm)
     const bcx = f.outFace.x - f.on[0]*Ld/2, bcy = f.outFace.y - f.on[1]*Ld/2;
     front = union(front, intersect(cuboid({ size: f.alongY?[Ld,bw,H-backT]:[bw,Ld,H-backT], center:[bcx, bcy, backT+(H-backT)/2] }),
       translate([0,0,backT-1], extrudeLinear({ height: H-backT+2 }, foot2d))));   // a corner tile's boss must not poke out of a rounded corner
@@ -1686,9 +1800,9 @@ async function buildBox() {
     } }
   // CABLE openings: remove most of a wall segment, open at the floor line (front plate left as a lintel),
   // so a cable passes between two joined boxes. Lay the cable in, then close the covers.
-  for (const key of openings) { if (inner.has(key)) continue; const [gx,gy,s] = key.split(','); const f = wallFrame(+gx,+gy,s); await breathe();
+  for (const key of openings) { if (inner.has(key)) continue; const f = wallFrame(key); await breathe();
     const wc = { x: f.wm.x + f.on[0]*(WALL_GAP+BOX.wallT/2), y: f.wm.y + f.on[1]*(WALL_GAP+BOX.wallT/2) };
-    const owW = GRID - 2.0, thick = BOX.wallT + 4, owB = backT - 0.5, owT = Math.min(H - frontT, OPEN_TOP_Z);
+    const owW = SPAN*GRID - 2.0, thick = BOX.wallT + 4, owB = backT - 0.5, owT = Math.min(H - frontT, OPEN_TOP_Z);
     front = subtract(front, cuboid({ size: f.alongY?[thick,owW,owT-owB]:[owW,thick,owT-owB], center:[wc.x, wc.y, (owB+owT)/2] })); }
 
   // ---- optional extras (2026-12-10). Each loop is empty unless the user placed the feature, so a design
@@ -1696,27 +1810,28 @@ async function buildBox() {
   // INNER WALLS hang from the front plate along a grid line, down to INNER.gapBottom above the bottom plate,
   // to split the box into air chambers (e.g. a temperature sensor away from the PicoHub). Where a line ends at
   // the box edge the wall runs on into the outer wall; where it meets another inner wall the two overlap.
-  for (const s of innerWallSegs()) { await breathe();
-    const z0 = backT + INNER.gapBottom, z1 = H - frontT + 0.2;
-    const [a, b] = s.ends, ext = (e) => e.toWall ? WALL_GAP + wallT/2 : e.joint ? INNER.t/2 : 0;
-    const p0 = [a.x + a.dir[0]*ext(a), a.y + a.dir[1]*ext(a)], p1 = [b.x + b.dir[0]*ext(b), b.y + b.dir[1]*ext(b)];
-    const cx = (p0[0] + p1[0])/2, cy = (p0[1] + p1[1])/2, len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-    let wall = cuboid({ size: s.alongY ? [INNER.t, len, z1 - z0] : [len, INNER.t, z1 - z0], center:[cx, cy, (z0 + z1)/2] });
-    const m = wallMid(s.gx, s.gy, s.side), th = INNER.t + 2;
-    if (holes.has(s.key)) {                         // cable notch, open at the bottom edge of the wall
-      const top = Math.min(z0 + 6, z1 - 2), r = 2.5;
-      wall = subtract(wall, cuboid({ size: s.alongY ? [th, 2*r, top - r - z0 + 1] : [2*r, th, top - r - z0 + 1], center:[m.x, m.y, (z0 - 1 + top - r)/2] }),
-        translate([m.x, m.y, top - r], s.alongY ? rotate([0,Math.PI/2,0], cylinder({ radius:r, height:th, segments:24 }))
+  { const z0 = backT + INNER.gapBottom, z1 = H - frontT + 0.2, walls = [];
+    for (const s of innerWallSegs()) { await breathe();
+      const [a, b] = s.ends, ext = (e) => e.toWall ? WALL_GAP + wallT/2 : e.joint ? INNER.t/2 : 0;
+      const p0 = [a.x + a.dir[0]*ext(a), a.y + a.dir[1]*ext(a)], p1 = [b.x + b.dir[0]*ext(b), b.y + b.dir[1]*ext(b)];
+      const cx = (p0[0] + p1[0])/2, cy = (p0[1] + p1[1])/2, len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      walls.push(cuboid({ size: s.alongY ? [INNER.t, len, z1 - z0] : [len, INNER.t, z1 - z0], center:[cx, cy, (z0 + z1)/2] })); }
+    if (walls.length) {
+      let wall = union(...walls); const th = INNER.t + 2;
+      // features on an inner wall span SPAN segments too, centred on the grid point between them
+      for (const key of holes) { if (!inner.has(key)) continue; const m = featMid(key), alongY = key.endsWith('E');   // cable notch, open at the bottom
+        const top = Math.min(z0 + 6, z1 - 2), r = 2.5;
+        wall = subtract(wall, cuboid({ size: alongY ? [th, 2*r, top - r - z0 + 1] : [2*r, th, top - r - z0 + 1], center:[m.x, m.y, (z0 - 1 + top - r)/2] }),
+          translate([m.x, m.y, top - r], alongY ? rotate([0,Math.PI/2,0], cylinder({ radius:r, height:th, segments:24 }))
                                                 : rotate([Math.PI/2,0,0], cylinder({ radius:r, height:th, segments:24 })))); }
-    if (openings.has(s.key)) {                      // cable opening: most of the segment, from the bottom up
-      const top = z1 - 2.2, w = GRID - 2.0;
-      if (top > z0 + 1) wall = subtract(wall, cuboid({ size: s.alongY ? [th, w, top - z0 + 1] : [w, th, top - z0 + 1], center:[m.x, m.y, (z0 - 1 + top)/2] })); }
-    front = union(front, wall);
-  }
+      for (const key of openings) { if (!inner.has(key)) continue; const m = featMid(key), alongY = key.endsWith('E');   // cable opening, from the bottom up
+        const top = z1 - 2.2, w = SPAN*GRID - 2.0;
+        if (top > z0 + 1) wall = subtract(wall, cuboid({ size: alongY ? [th, w, top - z0 + 1] : [w, th, top - z0 + 1], center:[m.x, m.y, (z0 - 1 + top)/2] })); }
+      front = union(front, wall); } }
   // VENTS: VENT.n upright slots with round ends through a wall (outer or inner). Upright, so the printed
   // (face-down) cover only bridges the 1.6 mm slot ends. They start above the bottom cover's locating wall.
   for (const key of vents) { await breathe();
-    const [gx,gy,s] = key.split(','), inn = inner.has(key), f = wallFrame(+gx,+gy,s);
+    const inn = inner.has(key), f = wallFrame(key);
     const c = inn ? f.wm : { x: f.wm.x + f.on[0]*(WALL_GAP + wallT/2), y: f.wm.y + f.on[1]*(WALL_GAP + wallT/2) };
     const r = VENT.w/2, z0 = backT + (inn ? INNER.gapBottom + 1.5 : BOX.locWall.h + 0.8) + r, z1 = H - frontT - VENT.margin - r;
     if (z1 - z0 < 1) continue;                      // box too low for slots
@@ -1728,7 +1843,7 @@ async function buildBox() {
   // FEET: a square rail on the outside of a wall, full height (prints like the dovetail rail), with a round
   // pocket for a self-adhesive 8 mm felt glider. Put feet on one wall side to stand the box on that side.
   for (const key of feet) { await breathe();
-    const [gx,gy,s] = key.split(','), f = wallFrame(+gx,+gy,s), d = FOOT.depth + 0.6;
+    const f = wallFrame(key), d = FOOT.depth + 0.6;
     const c = { x: f.outFace.x + f.on[0]*(FOOT.depth - d/2), y: f.outFace.y + f.on[1]*(FOOT.depth - d/2) };
     front = union(front, cuboid({ size: f.alongY ? [d, FOOT.w, H - backT] : [FOOT.w, d, H - backT], center:[c.x, c.y, (backT + H)/2] }));
     const pd = Math.min(FOOT.pocket, (H - backT) - 1.6);
@@ -1739,11 +1854,11 @@ async function buildBox() {
   // countersunk from the top. Screw the bottom cover to the wall, then click the top cover on. The part of
   // the tab above the bottom plate keeps EAR.gap off the top cover's wall.
   for (const key of ears) { await breathe();
-    const [gx,gy,s] = key.split(','), f = wallFrame(+gx,+gy,s), R = GRID/2;
+    const f = wallFrame(key), R = EAR.w/2;
     const hc = { x: f.outFace.x + f.on[0]*(EAR.len - R), y: f.outFace.y + f.on[1]*(EAR.len - R) };
     const tab = (from, z0, z1) => { const L = EAR.len - R - from, mc = { x: f.outFace.x + f.on[0]*(from + L/2), y: f.outFace.y + f.on[1]*(from + L/2) };
       return translate([0, 0, z0], extrudeLinear({ height: z1 - z0 }, union(
-        rectangle({ size: f.alongY ? [L, GRID] : [GRID, L], center:[mc.x, mc.y] }), circle({ radius:R, segments:40, center:[hc.x, hc.y] })))); };
+        rectangle({ size: f.alongY ? [L, EAR.w] : [EAR.w, L], center:[mc.x, mc.y] }), circle({ radius:R, segments:40, center:[hc.x, hc.y] })))); };
     let ear = union(tab(-0.6, 0, backT), tab(EAR.gap, backT - 0.01, EAR.t));
     const sink = (EAR.head - EAR.hole)/2;
     ear = subtract(ear, cylinder({ radius:EAR.hole/2, height:EAR.t + 2, segments:24, center:[hc.x, hc.y, EAR.t/2] }),
@@ -1760,7 +1875,7 @@ async function buildBox() {
 
   // dome-mount variant: the bayonet socket (collar + lugs + seat) hangs from the plate into the box, so the
   // outer face stays flat and the cover prints plate-down without supports.
-  for (const p of placed) { const f = MODULES[p.key].top;
+  for (const p of placed) { const f = modOf(p).top;
     if (f && f.type === 'dome_mount') { const w = loc(p, f.x, f.y), D = DOMES[f.dome];
       front = union(front, translate([w.x, w.y, H], domeSocket(D))); await breathe(); } }
 
@@ -1860,7 +1975,7 @@ function rotDir(p, dir) { const D = { N:[0,1], S:[0,-1], E:[1,0], W:[-1,0] }[dir
 const aabb = (x0,y0,z0,x1,y1,z1) => ({ box:[[x0,y0,z0],[x1,y1,z1]], geom: cuboid({ size:[x1-x0,y1-y0,z1-z0], center:[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2] }) });
 function boardModels(H) {
   const out = [];   // { geom, box?, kind:'pcb'|'zone'|'conn'|'plug', mod, cid?, name }
-  placed.forEach((p, i) => { const m = MODULES[p.key];
+  placed.forEach((p, i) => { const m = modOf(p);
     const pcbFrontZ = (H - BOX.frontT) - m.clearance_top, pcbBackZ = pcbFrontZ - m.pcb;
     let pcb2d;
     if (m.round) { const c = loc(p, m.round.x, m.round.y); pcb2d = circle({ radius:m.round.d/2, segments:64, center:[c.x, c.y] }); }
@@ -1885,9 +2000,16 @@ function boardModels(H) {
                          alongX ? Math.max(mx,ex) : mx + pw, alongX ? my + pw : Math.max(my,ey), zc + ph),
         kind:'plug', mod:i, cid:`${i}.${j}`, name:`${nm} cable lane` });
     });
+    // the default noknok keycap (flat) on every MX-switch button, at rest, normal and sunk (DEV-371). It is also an
+    // obstacle for other modules' cable lanes.
+    if (m.top.type === 'button' || m.top.type === 'well') { const c = loc(p, m.top.x, m.top.y);
+      out.push({ geom: translate([c.x, c.y, pcbFrontZ + KEYCAP.skirtRest], rotate([0, 0, p.rot*Math.PI/180], keycapGeom())),
+        kind:'cap', mod:i, name:`${m.name} keycap` }); }
   });
   return out;
 }
+let _keycap = null;   // the flat keycap, upright, z = 0 at the skirt bottom (../keycaps/keycap.js)
+function keycapGeom() { return _keycap ||= keycapLib.main(keycapLib.defaults()); }
 // Point-in-solid test by ray casting (+z) against a triangle soup, with an xy grid index. Used instead of
 // CSG intersect(), which rebuilds a BSP of the whole cover for every test (seconds each).
 function meshIndex(g) {
@@ -1944,6 +2066,7 @@ const BOARD_MAT = {
   lane: new THREE.MeshStandardMaterial({ color:0xffd000, transparent:true, opacity:0.6, depthWrite:false }),   // lane that runs into something: judge it
   zone: new THREE.MeshStandardMaterial({ color:0x6f8cff, transparent:true, opacity:0.25, depthWrite:false }),
   hit:  new THREE.MeshStandardMaterial({ color:0xff2a2a, roughness:0.6 }),
+  cap:  new THREE.MeshStandardMaterial({ color:0xf4f1ea, roughness:0.45 }),   // the noknok keycap (print white / translucent)
 };
 function renderBoards() {
   if (boardGroup) { scene.remove(boardGroup); boardGroup.traverse(o => o.geometry && o.geometry.dispose()); boardGroup = null; }
@@ -2025,6 +2148,24 @@ document.getElementById('rotate').addEventListener('click', () => {
   }
   update();
 });
+// Sink a button module by s mm (0 = normal, else WELL.sinkMin..sinkMax). The tile grows from 20 to 25 mm toward
+// +x / +y, so it needs room there. Returns '' or a plain refusal.
+function setSink(p, s) {
+  s = Math.round((+s || 0)*2)/2;
+  if (!canSink(MODULES[p.key])) return '⚠ only the LED Button (an MX switch) can be sunk';
+  if (s && (s < WELL.sinkMin || s > WELL.sinkMax)) return `⚠ sink the button 0 or ${WELL.sinkMin} to ${WELL.sinkMax} mm`;
+  const old = p.sink; p.sink = s; const fp = footprint(p);
+  if (!fits(p.x/GRID, p.y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) { p.sink = old; return `⚠ no room to sink it here: it needs ${WELL.tile} x ${WELL.tile} mm — move it or its neighbour first`; }
+  if (!s) delete p.sink;
+  return '';
+}
+document.getElementById('sink').addEventListener('change', (e) => {
+  const p = placed.find(q => q.id === selId); if (!p) return;
+  let v = +e.target.value; if (v > 0 && v < WELL.sinkMin) v = WELL.sinkMin;
+  const why = setSink(p, v); if (why) warn(why); update();
+});
+document.getElementById('sink').addEventListener('input', (e) => {
+  document.getElementById('sinkVal').textContent = +e.target.value ? `${e.target.value} mm` : '0 mm (normal)'; });
 document.getElementById('remove').addEventListener('click', () => {
   if (selLogo) { logos = logos.filter(l => l !== selLogo); selLogo = null; logoDismissed = true; render(); return; }   // removing = opt out of the default logo
   labels = labels.filter(l=>l.modId!==selId);   // drop that module's labels too
@@ -2095,9 +2236,9 @@ document.querySelectorAll('#cellMode button').forEach(b => b.addEventListener('c
   document.querySelectorAll('#cellMode button').forEach(x => x.classList.toggle('on', x === b));
   document.getElementById('logoKind').style.display = cellMode === 'logo' ? 'flex' : 'none';
   document.getElementById('cellModeNote').innerHTML = cellMode === 'hook'
-    ? '<b>Cable hook:</b> click an empty in-box tile to add a mushroom; click it again to remove it. It prints on the bottom cover as a support-free mushroom (wide base, strong stem, thick cap) — an assembly aid: wrap or tuck cable slack under the cap while you close the box.'
+    ? '<b>Cable hook:</b> click in an empty part of the box to add a mushroom (it takes 2×2 cells around the nearest grid point); click it again to remove it. It prints on the bottom cover as a support-free mushroom (wide base, strong stem, thick cap) — an assembly aid: wrap or tuck cable slack under the cap while you close the box.'
     : cellMode === 'logo'
-    ? '<b>noknok logo:</b> debossed on the top cover, one 1×1 added by default in a spare tile. Pick a size above (square mark 1×1 or 2×2 cm, one-line wordmark 2×1 or 3×1 cm), then click an empty tile: the field grows up and to the right. <b>Drag</b> a logo to move it (any mode); <b>click</b> it to select it, then use <b>rotate</b> / <b>remove</b> under “Selected”. Show you’re part of the noknok ecosystem 💜'
+    ? '<b>noknok logo:</b> debossed on the top cover, one 1×1 added by default in a spare tile. Pick a size above (square mark 1×1 or 2×2 cm, one-line wordmark 2×1 or 3×1 cm), then click an empty cell: the field grows up and to the right from it. <b>Drag</b> a logo to move it (any mode); <b>click</b> it to select it, then use <b>rotate</b> / <b>remove</b> under “Selected”. Show you’re part of the noknok ecosystem 💜'
     : cellMode === 'mount'
     ? '<b>Wall screw:</b> click anywhere in the box, also under a module, to add a countersunk screw hole in the bottom cover (5 mm steps); click it again to remove it. Not possible under a column or next to the box edge (it turns red). Screw the empty bottom cover to the wall, press the boards on, then click the top cover on. For 3–3.5 mm countersunk wood screws.'
     : '<b>Reshape box:</b> click empty cells to hug, notch, or bridge modules into one box.';
@@ -2166,7 +2307,7 @@ shadeBtn('dlFacet', 'Building facet globe… (a few seconds)', 'noknok_shade_fac
 // label-editor fields) is intentionally left out.
 function serializeDesign() {
   return {
-    type: 'noknok-housing-configurator', version: 1,
+    type: 'noknok-housing-configurator', version: 2,   // 2 = 5 mm grid (DEV-371); version 1 files belong to V8
     placed, edgeR, autoBox, labels, hooks, logos, logoDismissed,
     region: [...region],
     holes: [...holes], latches: [...latches],
@@ -2187,8 +2328,10 @@ function loadDesign(data) {
   if (!data || data.type !== 'noknok-housing-configurator' || !Array.isArray(data.placed)) {
     setStatus('⚠ not a noknok design file'); return;
   }
+  if (data.version !== 2) { setStatus('⚠ this design file is from the 10 mm grid version: open it in V8 (housing-configurator/V8/)'); return; }
   const unknown = [...new Set(data.placed.filter(p => !MODULES[p.key]).map(p => p.key))];
-  placed  = data.placed.filter(p => MODULES[p.key]).map(p => ({ id:+p.id, key:p.key, x:+p.x, y:+p.y, rot:+p.rot||0 }));
+  placed  = data.placed.filter(p => MODULES[p.key]).map(p => ({ id:+p.id, key:p.key, x:+p.x, y:+p.y, rot:+p.rot||0,
+    ...(+p.sink > 0 && canSink(MODULES[p.key]) ? { sink: Math.min(WELL.sinkMax, Math.max(WELL.sinkMin, +p.sink)) } : {}) }));
   const keptIds = new Set(placed.map(p => p.id));
   labels  = (data.labels || []).filter(l => keptIds.has(l.modId)).map(l => ({ id:+l.id, modId:+l.modId, side:l.side, text:String(l.text), size:+l.size }));
   hooks   = (data.hooks || []).map(h => ({ gx:+h.gx, gy:+h.gy }));

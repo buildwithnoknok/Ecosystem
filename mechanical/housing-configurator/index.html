@@ -94,6 +94,14 @@
         <button id="remove" disabled>🗑 remove</button>
       </div>
       <div class="note" id="selNote">click a placed module to select it, then drag to move.</div>
+      <div id="sinkBox" style="display:none;margin-top:8px;">
+        <label for="sink">Sink the LED Button: <span id="sinkVal">0 mm</span></label>
+        <input type="range" id="sink" min="0" max="8" step="0.5" value="0" style="width:100%;">
+        <div class="note">0 = normal. From 2 mm the button sits deeper in the box: it takes a 25&nbsp;×&nbsp;25&nbsp;mm
+          tile and the cover gets a 20.2&nbsp;mm opening with a <b>well</b> around the keycap. About 5&nbsp;mm = keycap
+          edge level with the box, 7&nbsp;mm = switch hidden. Any keycap that fits the noknok keycap envelope
+          (18.8&nbsp;×&nbsp;18.8&nbsp;mm skirt) works.</div>
+      </div>
     </div>
 
     <div>
@@ -157,8 +165,8 @@
       <div class="note">Click a wall to add a <span style="color:#38bdf8">dovetail</span> or a
         <span style="color:#fb7185">cable opening</span>. Put the <b>male</b> rail on one box and the
         <b>female</b> groove at the mirror position on the other, then slide the boxes together top-down.
-        A female fills its tile (no module there) — add an empty cell with <b>Reshape box</b> if no wall
-        tile is free. Keep joins off the power/latch walls. You design each box separately and match the
+        A female fills the two cells behind it (no module there) — add empty cells with <b>Reshape box</b> if
+        none are free. Keep joins off the power/latch walls. You design each box separately and match the
         positions yourself.</div>
     </div>
 
@@ -219,7 +227,10 @@
     <div class="note">Both covers are separate bodies in the file — in your slicer use “Split to
       objects/parts” to print or colour them independently, or grab each cover on its own above.</div>
     <div class="note">
-      Each cell = <b>10&nbsp;mm</b>. On each module: <span style="color:#c98a3a">○</span> = M2.5
+      Each cell = <b>5&nbsp;mm</b> (stronger lines every cm). Wall features (power slot, latch, dovetail,
+      vents, foot, ear, cable opening) take <b>2 wall segments</b> (10&nbsp;mm) and centre on the grid point
+      nearest your click; on a wall shorter than that they are refused. Logos and cable hooks take
+      2&nbsp;×&nbsp;2 cells. On each module: <span style="color:#c98a3a">○</span> = M2.5
       hole (holding column), <span style="color:#3d2a08">→</span> = JST socket &amp; plug-in direction,
       <span style="color:#2b7fd0">→</span> = USB-C. The arrow points the way the plug goes in — plan
       your cable routing around it. <span style="color:#e0b15a">Step 1 of 3:</span> placement.
