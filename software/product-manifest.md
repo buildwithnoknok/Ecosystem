@@ -286,12 +286,16 @@ changed and only after 5 s without further changes.
 
 `time` caveat: the brain has no battery clock. Online products get the time via NTP
 (brain `noknok_clock`: time zones + summer time, re-sync every 6 h, DEV-296). Without
-internet the clock can be set by hand (DEV-370, noknok_clock 1.1.0): the app's
-"Set time from this phone" (`/rpc clock.set`) or the product's own menu
-(`clk.set_local(h, m, zone)`). A hand-set time is a fallback: refused while NTP time is
-there, replaced by the next NTP sync, lost at power-off. `clk.source` (`ntp` / `manual` /
-`none`) lets a product show it differently (Smart Alarm Maxi: amber digits). The app
-shows its clock card for any product whose brain offers `clock.get` / `clock.set`.
+internet, or on purpose (some set a clock a few minutes ahead), the clock can be set by
+hand (DEV-370, noknok_clock 1.2.0): the app's clock card (`/rpc clock.set`) or the
+product's own menu (`clk.set_local(h, m, zone)`). A time set by hand is always accepted and
+kept as an offset to internet time: it survives NTP syncs and, with WiFi, power cuts
+(saved in the brain's Store). Without WiFi there is no time after a power cut until it is
+set again. Setting the clock back to internet time (or the app's "Use internet time")
+clears it. `clk.source` (`ntp` / `manual` / `none`) lets a product show it differently
+(Smart Alarm Maxi: amber digits). Set `clk.zone` to the product's time zone so the app's
+"Set time" uses it too. The app shows its clock card for any product whose brain offers
+`clock.get` / `clock.set`.
 
 ## `controls` — the user manual (optional)
 
