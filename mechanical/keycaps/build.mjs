@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Exports keycap.js to out/ (flat + dome version) and prints the height plan.
 // The STLs are written in PRINT orientation: flipped, flat top face on the bed (z = 0), skirt up.
-// Needs @jscad/modeling + @jscad/stl-serializer; the Housing Configurator already has them:
-//   $env:NODE_PATH = "$HOME\noknok\repos\Ecosystem\mechanical\housing-configurator\node_modules"
-//   node build.mjs
+// Needs @jscad/modeling + @jscad/stl-serializer; the Housing Configurator (../housing-configurator) already has them.
+// From this folder (Ecosystem/mechanical/keycaps):
+//   $env:NODE_PATH = "..\housing-configurator\node_modules"; node build.mjs
 import { createRequire } from 'module'
 import { mkdirSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'

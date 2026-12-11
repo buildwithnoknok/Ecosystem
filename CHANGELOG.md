@@ -10,6 +10,10 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
+- Housing configurator V9 (DEV-371): **5 mm grid**, so modules can sit 5 mm apart; wall features span two 5 mm
+  segments. The **LED Button can be sunk** 2 to 8 mm into the box: the keycap grows out of a keycap well and hides
+  the switch. New open spec [keycap envelope](mechanical/keycap-envelope.md) (skirt max 18.8 x 18.8 mm) and the
+  default keycaps in `mechanical/keycaps/`. Breaking: yes (design files version 2; open old files in V8).
 - Housing configurator: optional **vents**, **feet** (with a pocket for a felt glider), **screw ears**, **inner
   walls** on the grid lines (they can carry vents, a cable notch or a cable opening) and countersunk
   **wall-mount screw holes** in the bottom cover. The noknok logo now comes in four sizes (square 1x1 and 2x2 cm,

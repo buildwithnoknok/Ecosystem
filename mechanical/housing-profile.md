@@ -40,7 +40,7 @@ This document is the authoritative spec for the file format.
 | `module` | string | ✔ | Official module name, lowercase-kebab (e.g. `noknok-buzzer`). |
 | `repo` | string | ✔ (noknok) | GitHub repo name the module lives in. Not used for third-party boards. |
 | `bus` | string | ✔ | `"I2C"` or `"USB"`. Drives which cable-channel type is routed. |
-| `footprint` | object | ✔ | `{ "w": <mm>, "h": <mm> }`. The real board size. noknok modules must be whole-cm per the PCB guideline; a third-party board may be any size and is centred in the next full-cm tile (25.4 × 17.78 → 30 × 20). |
+| `footprint` | object | ✔ | `{ "w": <mm>, "h": <mm> }`. The real board size. noknok modules must be whole-cm per the PCB guideline (the configurator places them on a 5 mm grid, the tiles stay whole cm); a third-party board may be any size and is centred in the next full-cm tile (25.4 × 17.78 → 30 × 20). |
 | `pcb_thickness` | number | ✔ | Board thickness in mm (standard noknok board = `1.6`). |
 | `clearance_top` | number \| null | ✔ | Height of the tallest component **above** the PCB → pocket/lid depth. `null` = not yet measured. |
 | `clearance_bottom` | number \| null | ✔ | Height of anything **below** the PCB (bottom connectors, etc.) → standoff height. `null` = not yet measured. |
@@ -123,7 +123,7 @@ What the housing lid must open up over the module so the user can interact with 
 | `none` | closed modules | nothing (solid lid) |
 | `round_hole` | knob | round shaft hole |
 | `window` | display | rectangular window / recess |
-| `button` | LED Button | press opening (or thin flex membrane) |
+| `button` | LED Button | press opening (or thin flex membrane). The configurator can **sink** a `button` module (see below). |
 | `light_window` | LEDs | light-transmissive window / diffuser slot |
 | `grille` | buzzer | pattern of sound holes |
 | `port` | USB hubs, PowerHub | edge cut-out for external ports (not supported by the configurator) |
@@ -133,6 +133,13 @@ What the housing lid must open up over the module so the user can interact with 
 `"shield": { "wall": 1.0, "gap": 0.3 }`: a ring of inner diameter `dia` that hangs from
 the lid down to `gap` above the board, so the sensor under it sees room air instead of
 the warm air inside the box (TMP102).
+
+**Sunk `button` (configurator V9).** A module whose `top_feature` is `button` (an MX switch) can be placed
+2 to 8 mm deeper in the box. This is a per-placement setting in the configurator, not a profile field: the profile
+stays as it is. The configurator then uses a 25 x 25 mm tile (the board centred), a 20.2 x 20.2 mm cover opening and
+a keycap well, and adds the sink to `clearance_top`. The keycap must stay inside the
+[noknok keycap envelope](keycap-envelope.md). All other modules keep their whole-cm tiles; the configurator places
+them on a 5 mm grid.
 
 ---
 
