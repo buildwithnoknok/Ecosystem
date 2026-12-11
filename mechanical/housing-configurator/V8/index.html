@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<!--
+  noknok Housing Configurator — V5 (monolithic box, 2D placement)
+  ---------------------------------------------------------------
+  Place modules freely on a 2D grid (bird's-eye), then generate a single uniform box:
+  front + back covers, per-module M2.5 holding columns, payload openings in the front.
+  100% client-side (three.js + JSCAD bundled into app.js by esbuild). Build: npm run build.
+  License: MIT (code).  SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>noknok Housing Configurator — 2D placement</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --ink:#e7e9ee; --muted:#9aa3b2; --accent:#59d3a4;
+          --grid:#262b35; --mod:#e8912f; --modEdge:#b96f16; --sel:#59d3a4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--bg); color:var(--ink); display:flex; height:100vh; overflow:hidden; }
+  #sidebar { width:290px; background:var(--panel); padding:18px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
+  #view { flex:1; position:relative; }
+  #grid { width:100%; height:100%; display:block; touch-action:none; }
+  h1 { font-size:16px; margin:0; } h1 small { display:block; color:var(--muted); font-weight:400; font-size:12px; margin-top:4px; }
+  label { font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+  .palette { display:flex; flex-direction:column; gap:6px; }
+  .palette button { text-align:left; background:#0d0f13; color:var(--ink); border:1px solid #2a2f3a;
+    border-radius:8px; padding:9px 12px; cursor:pointer; font-size:13px; display:flex; justify-content:space-between; }
+  .palette button:hover { border-color:var(--accent); }
+  .palette button span { color:var(--muted); font-size:11px; }
+  .palette .group { color:var(--muted); font-size:11px; margin-top:6px; }
+  .row { display:flex; gap:8px; }
+  .row button { flex:1; background:#0d0f13; color:var(--ink); border:1px solid #2a2f3a; border-radius:8px; padding:8px; cursor:pointer; font-size:12px; }
+  .row button:disabled { opacity:.4; cursor:default; }
+  .row button:hover:not(:disabled) { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#04150f; border:0; border-radius:8px; padding:12px; font-weight:700; cursor:pointer; font-size:14px; }
+  button.primary:disabled { opacity:.5; cursor:default; }
+  .note { font-size:11px; color:var(--muted); line-height:1.5; }
+  .seg2 { display:flex; border:1px solid #2a2f3a; border-radius:8px; overflow:hidden; margin-top:6px; }
+  .seg2 button { flex:1; background:#0d0f13; color:var(--muted); border:0; padding:8px; cursor:pointer; font-size:12px; }
+  .seg2 button.on { background:var(--accent); color:#04150f; font-weight:600; }
+  .seg { display:flex; border:1px solid #2a2f3a; border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; background:#0d0f13; color:var(--muted); border:0; padding:7px; cursor:pointer; font-size:12px; }
+  .seg button.on { background:var(--accent); color:#04150f; font-weight:600; }
+  input[type=text] { width:100%; background:#0d0f13; color:var(--ink); border:1px solid #2a2f3a;
+    border-radius:8px; padding:8px 10px; font-size:13px; }
+  input[type=text]:focus { outline:none; border-color:var(--accent); }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .seg4 { display:flex; border:1px solid #2a2f3a; border-radius:8px; overflow:hidden; }
+  .seg4 button { flex:1; background:#0d0f13; color:var(--muted); border:0; padding:7px 2px; cursor:pointer; font-size:11px; }
+  .seg4 button.on { background:var(--accent); color:#04150f; font-weight:600; }
+  #labelList { display:flex; flex-direction:column; gap:4px; margin-top:8px; }
+  .labelChip { display:flex; justify-content:space-between; align-items:center; background:#0d0f13;
+    border:1px solid #2a2f3a; border-radius:6px; padding:5px 4px 5px 9px; font-size:12px; }
+  .labelChip button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:13px; padding:0 4px; }
+  .labelChip button:hover { color:var(--accent); }
+  hr { border:0; border-top:1px solid #262b35; margin:2px 0; }
+  #status { position:absolute; top:12px; left:12px; background:#000a; padding:6px 10px; border-radius:6px; font-size:12px; }
+  #busy { display:none; position:fixed; inset:0; z-index:6; background:rgba(15,17,21,0.72); align-items:center; justify-content:center; }
+  #busy > div { display:flex; gap:12px; align-items:center; background:var(--panel); border:1px solid #2a2f3a;
+    border-radius:12px; padding:18px 24px; font-size:15px; color:var(--ink); box-shadow:0 8px 30px #0008; }
+  .spin { width:18px; height:18px; border:3px solid #3a4050; border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div id="sidebar">
+    <h1>noknok housing configurator
+      <small>2D placement · monolithic box</small>
+    </h1>
+
+    <div>
+      <label>Design file</label>
+      <div class="row">
+        <button id="saveDesign">💾 save</button>
+        <button id="loadDesign">📂 load</button>
+      </div>
+      <input type="file" id="designFile" accept="application/json,.json" style="display:none" />
+      <div class="note">Save the current 2D layout to a <b>.json</b> file (plain text), and load it back
+        later to keep editing. Shares a design with someone else, too.</div>
+    </div>
+
+    <div>
+      <label>Add a module</label>
+      <div class="palette" id="palette"></div>
+      <div class="note" id="mixNote" hidden></div>
+      <div class="note" id="awayNote" hidden></div>
+    </div>
+
+    <div>
+      <label>Selected module or logo</label>
+      <div class="row">
+        <button id="rotate" disabled>⟳ rotate 90°</button>
+        <button id="remove" disabled>🗑 remove</button>
+      </div>
+      <div class="note" id="selNote">click a placed module to select it, then drag to move.</div>
+    </div>
+
+    <div>
+      <label>Label the selected module</label>
+      <input id="labelText" type="text" placeholder="e.g. Volume" maxlength="18" />
+      <div class="seg4" id="labelSide" style="margin-top:6px;">
+        <button data-side="N" class="on">▲ top</button>
+        <button data-side="E">▶ right</button>
+        <button data-side="S">▼ bottom</button>
+        <button data-side="W">◀ left</button>
+      </div>
+      <div class="row" style="margin-top:8px;align-items:center;gap:10px;">
+        <span class="note" style="white-space:nowrap;margin:0;">size <b id="labelSizeVal">5.0</b> mm</span>
+        <input id="labelSize" type="range" min="3" max="9" step="0.5" value="5" />
+      </div>
+      <div class="row" style="margin-top:8px;"><button class="primary" id="addLabel" disabled
+        style="padding:9px;font-size:13px;">＋ add / update label</button></div>
+      <div class="note">Text is engraved on the top cover in the tiles next to the chosen edge — no
+        module can be placed there.</div>
+      <div id="labelList"></div>
+    </div>
+
+    <hr/>
+    <div>
+      <label>Click an empty cell to…</label>
+      <div class="seg" id="cellMode">
+        <button data-mode="box" class="on">⬚ box</button>
+        <button data-mode="hook">🪝 hook</button>
+        <button data-mode="logo">✳ logo</button>
+        <button data-mode="mount">🔩 wall screw</button>
+      </div>
+      <div class="seg4" id="logoKind" style="margin-top:6px;display:none;">
+        <button data-kind="sq10" class="on" title="square nok/nok mark, 1×1 cm">□ 1×1</button>
+        <button data-kind="sq20" title="square nok/nok mark, 2×2 cm">□ 2×2</button>
+        <button data-kind="h20" title="one-line noknok wordmark, 2×1 cm">▭ 2×1</button>
+        <button data-kind="h30" title="one-line noknok wordmark, 3×1 cm">▭ 3×1</button>
+      </div>
+      <div class="note" id="cellModeNote"><b>Reshape box:</b> click empty cells to hug, notch, or bridge
+        modules into one box.</div>
+      <div class="row" style="margin-top:6px;"><button id="resetBox">↺ reset to rectangle</button></div>
+    </div>
+
+    <div>
+      <label>Click a wall to add a…</label>
+      <div class="seg2" id="wallMode">
+        <button data-mode="hole" class="on">🔌 power slot</button>
+        <button data-mode="latch">🔒 latch</button>
+      </div>
+      <div class="note">Both are required. Place <span style="color:#2b7fd0">power slots</span> for
+        the cable and <span style="color:#e8912f">latches</span> around the box to hold the covers
+        shut — keep them on separate walls.</div>
+    </div>
+
+    <div>
+      <label>Join to another box (optional)</label>
+      <div class="seg" id="joinMode">
+        <button data-mode="maleDT">◤ male</button>
+        <button data-mode="femaleDT">◣ female</button>
+        <button data-mode="opening">▭ cable</button>
+      </div>
+      <div class="note">Click a wall to add a <span style="color:#38bdf8">dovetail</span> or a
+        <span style="color:#fb7185">cable opening</span>. Put the <b>male</b> rail on one box and the
+        <b>female</b> groove at the mirror position on the other, then slide the boxes together top-down.
+        A female fills its tile (no module there) — add an empty cell with <b>Reshape box</b> if no wall
+        tile is free. Keep joins off the power/latch walls. You design each box separately and match the
+        positions yourself.</div>
+    </div>
+
+    <div>
+      <label>Extras on a wall (optional)</label>
+      <div class="seg4" id="extraMode">
+        <button data-mode="vent" title="upright vent slots">≡ vents</button>
+        <button data-mode="foot" title="foot rail with a felt-glider pocket">▬ foot</button>
+        <button data-mode="ear" title="screw ear for wall mounting">⊙ ear</button>
+        <button data-mode="inner" title="inner wall on a grid line">┃ inner wall</button>
+      </div>
+      <div class="note"><span style="color:#a3e635">Vents</span>: three upright slots through the wall.
+        <span style="color:#d6d3d1">Foot</span>: a rail on the outside with a pocket for an 8&nbsp;mm felt
+        glider — put feet on one side to stand the box on that side. <span style="color:#fde047">Ear</span>: a
+        screw tab on the bottom cover, flush with the back, to mount the box on a wall from outside.
+        <b>Inner wall</b>: click a dashed grid line inside the box to split it into air chambers (e.g. a
+        temperature sensor away from the PicoHub); not through a board. An inner wall can carry vents, a
+        power slot (cable notch) or a cable opening.</div>
+    </div>
+
+    <div>
+      <label>Edge rounding</label>
+      <div class="row" style="align-items:center;gap:10px;">
+        <span class="note" style="white-space:nowrap;margin:0;min-width:84px;"><b id="edgeRVal">3.0 mm</b></span>
+        <input id="edgeR" type="range" min="0" max="5" step="0.5" value="3" />
+      </div>
+      <div class="note">Rounds the box's outer corners (0 = square). The front and back face edges get a
+        smaller round, up to 1.5 mm. Up to 5 mm keeps latches, power slots and dovetails on the straight
+        wall. Joining two boxes? Use the same value on both.</div>
+    </div>
+
+    <hr/>
+    <button class="primary" id="generate" disabled>Generate 3D box</button>
+    <button class="primary" id="download" disabled style="background:#3a4050;color:var(--ink);">Download STL (both covers)</button>
+    <div class="row" style="margin-top:6px;">
+      <button id="dlTop" disabled>⬇ top cover</button>
+      <button id="dlBottom" disabled>⬇ bottom cover</button>
+    </div>
+    <button id="dlDome" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ reference dome lid (print translucent)</button>
+    <button id="dlDomeHoney" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ honeycomb dome lid (any filament)</button>
+    <button id="dlDiffuser" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ inner diffuser (optional, thin white)</button>
+<button id="dlMushStem" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: mushroom stem (white)</button>
+<button id="dlMushCap" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: mushroom cap (red)</button>
+<button id="dlMushDiff" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: mushroom diffuser (optional, thin white)</button>
+<button id="dlFlute" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: flute lamp (one print)</button>
+<button id="dlFluteDiff" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: flute tall diffuser (optional, thin white)</button>
+<button id="dlFacet" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: facet globe (one print)</button>
+<button id="dlFacetDiff" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: facet globe diffuser (optional, thin white)</button>
+<button id="dlRocketBody" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: kids rocket body (with fins)</button>
+<button id="dlRocketNose" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: kids rocket nose cone</button>
+<button id="dlStars" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: moon and stars lantern</button>
+<button id="dlCar" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: police car</button>
+<button id="dlHeroHead" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: hero lamp head</button>
+<button id="dlHeroFace" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: hero lamp face plate (thin white)</button>
+<button id="dlHeroBody" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: hero lamp body</button>
+<button id="dlHeroAsm" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: hero lamp ASSEMBLED (preview only)</button>
+<button id="dlEgg" disabled style="display:none;width:100%;margin-top:6px;background:#0d0f13;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;">⬇ shade: red egg (voronoi)</button>
+    <div class="note">Both covers are separate bodies in the file — in your slicer use “Split to
+      objects/parts” to print or colour them independently, or grab each cover on its own above.</div>
+    <div class="note">
+      Each cell = <b>10&nbsp;mm</b>. On each module: <span style="color:#c98a3a">○</span> = M2.5
+      hole (holding column), <span style="color:#3d2a08">→</span> = JST socket &amp; plug-in direction,
+      <span style="color:#2b7fd0">→</span> = USB-C. The arrow points the way the plug goes in — plan
+      your cable routing around it. <span style="color:#e0b15a">Step 1 of 3:</span> placement.
+    </div>
+  </div>
+
+  <div id="view">
+    <div id="status">loading…</div>
+    <div id="busy"><div><span class="spin"></span> <span id="busyMsg">Generating 3D box… please wait</span></div></div>
+    <div id="viewToggle" style="display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;border:1px solid #2a2f3a;border-radius:8px;overflow:hidden;">
+      <button data-mode="assembled" class="on" style="background:var(--accent);color:#04150f;border:0;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600;">Assembled</button>
+      <button data-mode="print" style="background:var(--panel);color:var(--muted);border:0;padding:8px 14px;cursor:pointer;font-size:13px;">Print layout</button>
+    </div>
+    <button id="boardsBtn" title="Show the boards: PCB (green), sockets at their real height (grey; RED = touches the box or another module), cable lanes (orange; AMBER = runs into something, judge whether your cable fits)" style="display:none;position:absolute;top:12px;left:12px;background:var(--panel);color:var(--muted);border:1px solid #2a2f3a;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;z-index:2;">Boards + cables</button>
+    <button id="backTo2d" style="display:none;position:absolute;top:12px;right:12px;background:var(--panel);color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;z-index:2;">← edit layout</button>
+    <svg id="grid"></svg>
+  </div>
+
+  <script>
+    // Load app.js with a unique query each visit so GitHub Pages / the browser can never serve a stale
+    // build (this repeatedly bit us — users kept seeing old versions). Costs a re-download per visit,
+    // which is fine while the tool is under active development.
+    (function(){
+      var s = document.createElement('script');
+      s.type = 'module';
+      s.src = 'app.js?t=' + Date.now();
+      s.onerror = function(){ document.getElementById('status').textContent = '⚠ could not load app.js — open via http://localhost or http://Brain/, not the file directly.'; };
+      document.body.appendChild(s);
+    })();
+  </script>
+  <script>
+    setTimeout(function(){ var s=document.getElementById('status');
+      if (s && /^(loading…)?$/.test(s.textContent.trim())) s.textContent='⚠ app didn’t start — open http://Brain/ (not the file) and hard-refresh.'; }, 5000);
+  </script>
+</body>
+</html>
