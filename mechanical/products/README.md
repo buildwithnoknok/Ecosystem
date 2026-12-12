@@ -18,7 +18,7 @@ Made first by the exploration account (20 Nov 2026), reviewed and merged by Theo
 | Bus Stop Board (poc `bus-stop-board-v1`) | 150 mm bus stop: base with PicoHub + weight pocket, pole, Display as the sign, LED Button on top (DEV-329) | [bus-stop-board/](bus-stop-board/README.md): base, top (lid + pole), sign, sign cover, cap, ballast block |
 | Bus Stop Board v2 "slim" (same product) | 140 mm, base 86 x 52 x 30: pole in the middle, Display sign on the right, LED Button on the base (DEV-329) | [bus-stop-board-slim/](bus-stop-board-slim/README.md): base, top (lid + pole), sign, sign cover, button pod |
 | Bus Stop Board v3 "totem" (same product) | 140 mm, like a Geneva tpg stop: one flat panel from the base to the top, Display behind a window in it (no sign frame), cable inside the panel, LED Button in a press-fit cup centred in front; no screws at all (grip pins, friction fits, lid latches); v2's tray (DEV-329) | [bus-stop-board-totem/](bus-stop-board-totem/README.md): base, lid, totem, cover, button cup, keycap |
-| Desk Guard (poc `desk-guard-v1`) | no custom housing: the box comes from the [housing configurator](../housing-configurator/README.md) (vents, feet, ears, inner walls and wall screws were added for it on 10 Dec 2026) | - |
+| Room Guard (poc `desk-guard-v1`) | no custom housing: the box comes from the [housing configurator](../housing-configurator/README.md) (vents, feet, ears, inner walls and wall screws were added for it on 10 Dec 2026) | - |
 
 The same wedge generator (`lib/wedge.py`) serves every product with a Display and a row of controls (Metronome, Stopwatch,
 Dice Roller, Morse Tapper): a new face layout is about 10 lines (`Wedge` class), not a new design.

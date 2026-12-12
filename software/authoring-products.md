@@ -305,7 +305,7 @@ schema checks both). Third-party boards have no firmware minimum: leave them out
 **Optional boards and modules:** list what the product can do without in `modules_optional` (same entries), check for
 each one in `product.py` (`light = c.veml7700[0] if c.veml7700 else None`) and never stop the product because one is
 missing. State a board's fixed address with `"address": "0x30"` (no bus: the customer may use any port). Both fields:
-[`product-manifest.md`](product-manifest.md). Example: Desk Guard (`desk-guard-v1` in the poc repo).
+[`product-manifest.md`](product-manifest.md). Example: Room Guard (`desk-guard-v1` in the poc repo).
 
 **Supported boards (registry 1.0.0):**
 
