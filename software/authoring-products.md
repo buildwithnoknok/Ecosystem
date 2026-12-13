@@ -28,7 +28,7 @@ rather than duplicating them (duplication drifts out of date).
 
 | # | File | What it is |
 |---|------|-----------|
-| 1 | `poc/scripts/<product>.py` | The product logic. Runs on the Pico as `product.py`. |
+| 1 | `poc/scripts/src/<product>.py` | The product logic, with comments. The only script you write: the poc tools turn it into the precompiled file the Pico runs (below). |
 | 2 | `poc/manifests/<product>.json` | The manifest. Validate it against [`product-manifest.schema.json`](product-manifest.schema.json). |
 | 3 | `poc/manifests/catalog.json` | Add one `{ id, manifest-url }` line so the app lists the product. Bump `catalog_version` + `updated`. |
 | 4 | *(optional)* housing files + `README` | 3D housing (Theo) and docs, added when the physical product is designed. |
@@ -39,6 +39,15 @@ pushed to `main` for the product to install. Each entry also carries the file's 
 `sha256`, written by `python tools/validate_product.py --fix-hashes <id>` (run it after every
 change to a file). A product may ship helper modules and data files next to `product.py`
 (DEV-120): see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain).
+
+**Every catalog product ships precompiled** (ADR-015, DEV-364). From your source
+`scripts/src/<product>.py`, `python tools/build_product_mpy.py --all` (poc repo, mpy-cross 10.3.1)
+makes `scripts/<product>_core.py` (a compact copy), `scripts/<product>_core.mpy` (that copy as
+CircuitPython bytecode, what the brain runs) and `scripts/<product>.py`, the one-line stub
+`import <product>_core` installed as `product.py`. The manifest's `files[]` lists the stub and the
+`.mpy`, with `requires: ["files"]`. The pull request check rebuilds every `.mpy` and fails if one
+byte differs, so the shipped file is always the open source. A maker may submit the source only;
+the reviewer then builds the rest before merging. Details: the poc README, *Precompiled products*.
 
 ---
 
@@ -244,14 +253,11 @@ while True:
   a limited number of physical ports, so high module counts need Qwiic
   branches / a hub to fan out. Electrically fine (that's what enumeration is
   for) — but it needs a wiring plan.
-- **Product code has little RAM: keep the script under ~30 KB.** The brain
-  reads the whole `product.py` into RAM to run it and keeps that text there, next
-  to everything the brain itself needs. A 45 KB product (comments included) stopped
-  with `MemoryError` on a Pico 2 W, and right after setup even a 37 KB one can
-  (DEV-236). Comments count, because the source text is what sits in RAM. For a
-  big product, keep the readable source in `poc/scripts/src/` and publish the
-  comment-free copy made by `poc/tools/compact_product.py` (see the poc README).
-  More room for makers is planned (roadmap RDM-21).
+- **Product code has little RAM.** A `.py` the brain compiles itself needs its whole text plus
+  the compiler in RAM: a 45 KB product stopped with `MemoryError` on a Pico 2 W (DEV-236). That
+  is why every catalog product ships as a precompiled `.mpy` (above): comments cost nothing
+  there. The code itself still takes RAM, so keep products lean; the validator limits a script to
+  45 KB. More room for makers is planned (roadmap RDM-21).
 - **Not every module has a library driver yet.** Check `noknok.py` for a
   `Noknok<Module>` class before you rely on a module.
 - **File header.** Start scripts with the SPDX header
@@ -462,7 +468,8 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
 
 ## Publish checklist
 
-1. Script in `poc/scripts/`, manifest in `poc/manifests/`, picture (optional) in
+1. Source in `poc/scripts/src/` (then `tools/build_product_mpy.py --all`, or leave that to the
+   reviewer), manifest in `poc/manifests/`, picture (optional) in
    `poc/images/<product-id>.webp`: WebP, 640 x 640 px, transparent background, max 60 KB,
    a real photo (CC BY-SA 4.0). Point the manifest's `image` at its raw `main` URL; without
    one the app shows a placeholder. See `product-manifest.md`.

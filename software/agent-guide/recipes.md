@@ -125,7 +125,9 @@ Everything about noknok products is open. A product reaches the noknok app in on
   `images/`, propose the product's line in `manifests/catalog.json` (see the poc README,
   "Contributing a product"), open a pull request. The same validator and the simulator tests
   run on it (a catalog product without a `test_*` function fails). A maker may propose catalog
-  changes, but only the noknok team merges them.
+  changes, but only the noknok team merges them. In the poc repo the script goes to
+  `scripts/src/<name>.py`: every catalog product ships precompiled to `.mpy` (ADR-015), and the
+  reviewer builds that from your source (poc README, "Precompiled products").
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
 To try it on their own brain first, the maker runs

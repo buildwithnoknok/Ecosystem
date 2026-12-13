@@ -248,11 +248,16 @@ def build_full(poc, modules_md, stamp):
         parts.append(_section(name, eco + name, _read(os.path.join(SOFTWARE, name)), fence))
     for pid, script, why in EXAMPLES:
         m = os.path.join(poc, "manifests", pid + ".json")
-        s = os.path.join(poc, "scripts", script + ".py")
+        # DEV-364 (ADR-015): scripts/<script>.py is a one-line stub of the precompiled product;
+        # the source a maker writes (and submits) is scripts/src/<script>.py.
+        rel = "scripts/src/%s.py" % script
+        if not os.path.exists(os.path.join(poc, *rel.split("/"))):
+            rel = "scripts/%s.py" % script
+        s = os.path.join(poc, *rel.split("/"))
         parts.append(_section("example %s: manifest (%s)" % (pid, why),
                               RAW + "poc/main/manifests/%s.json" % pid, _read(m), "json"))
-        parts.append(_section("example %s: product.py" % pid,
-                              RAW + "poc/main/scripts/%s.py" % script, _read(s), "python"))
+        parts.append(_section("example %s: product source (%s)" % (pid, rel),
+                              RAW + "poc/main/" + rel, _read(s), "python"))
     return "".join(parts)
 
 

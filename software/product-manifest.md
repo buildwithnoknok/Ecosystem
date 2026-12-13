@@ -179,6 +179,12 @@ starts without it.
   brain" instead of installing half of it.
 - **Older apps** send only `script_url` (the `product.py` entry). The brain then installs
   `product.py` alone, as it always did, without the hash check.
+- **Catalog products are precompiled** (ADR-015, DEV-364): `product.py` is a one-line stub
+  `import <product>_core` and the program is `<product>_core.mpy` (mpy-cross 10.3.1, format 6),
+  built in the poc repo from the open source `scripts/src/<product>.py`; the compact
+  `<product>_core.py` it was compiled from sits next to it. So every catalog manifest has two
+  files and `requires: ["files"]`; an older app or brain that installs only `product.py` would
+  have the stub alone, and current apps refuse such a brain with "update the brain".
 
 | Key | Required | Notes |
 | --- | --- | --- |
