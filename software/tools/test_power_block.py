@@ -104,6 +104,18 @@ class PowerBlock(unittest.TestCase):
         self.assertEqual(b["typ_a"], -(-typ // 10) * 10 / 1000)
         self.assertEqual(b["peak_a"], -(-peak // 10) * 10 / 1000)
 
+    def test_catalog_is_skipped(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "catalog.json")
+            raw = '{"catalog_version": 1, "products": []}\n'
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(raw)
+            self.assertEqual(pb.main(["--write", p]), 0)
+            self.assertEqual(pb.main(["--check", p]), 0)
+            with open(p, encoding="utf-8") as f:
+                self.assertEqual(f.read(), raw)
+
     def test_check_accepts_a_legacy_supply(self):
         import tempfile
         m = dict(MAXI, id="x-v1")

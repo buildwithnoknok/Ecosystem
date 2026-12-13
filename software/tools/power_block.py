@@ -184,6 +184,9 @@ def main(argv=None):
         with open(path, encoding="utf-8", newline="") as f:
             raw = f.read()
         m = json.loads(raw)
+        if "modules_required" not in m:          # not a product manifest (e.g. catalog.json): skip
+            print("skip  %s (no modules_required: not a product manifest)" % path)
+            continue
         block = json.loads(block_json(compute(m, registry, thirdparty)))
         if a.check:
             have = {k: v for k, v in (m.get("power") or {}).items() if k != "supply"}   # DEV-363: legacy
