@@ -3,7 +3,8 @@
 # Copyright 2026 noknok (Christopher Houben)
 """power_block.py - compute a product manifest's `power` block from modules.json (DEV-214).
 
-The `power` block tells the app which charger to recommend. It is computed, never
+The `power` block holds the product's plain power figures; the app turns them into a charger
+recommendation (DEV-363: no margin or rounding in the manifest). It is computed, never
 hand-written: brain base + every module in `modules_required` and `modules_optional` (x count;
 DEV-360: the charger must also be enough when every optional module is fitted), using the
 per-module `power` values in modules.json. Spec: software/product-manifest.md, section `power`.
@@ -19,10 +20,12 @@ Rules (product-manifest.md):
   min_v   highest module min_v, never below the USB floor 4.75 V
   typ_a   brain + sum(module typ x count), rounded UP to 0.01 A
   peak_a  brain + sum(module peak x count), rounded UP to 0.01 A
-  supply  a = peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A; at least 2 A with a USB module
+  (DEV-363) no `supply` any more: the charger recommendation is the app's job. recommend() below is
+          the reference of the rule the app uses (product-manifest.md, "Where rounding happens"):
+          a = peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A; at least 2 A with a USB module
           (the PicoHub powers its USB port only from a 1.5 A charger: 2 A keeps a margin);
-          above 3 A: rounded up to 0.5 A steps and pd = required.
-          pd = required above 3 A, recommended with a USB module, else no.
+          above 3 A: rounded up to 0.5 A steps. pd = required above 3 A, recommended with a USB
+          module, else no. --check accepts a manifest that still carries an old `supply`.
   estimate  true when any value used is not measured (measured = null), or a module type has
           no power values (it then counts as 0 mA and is named in computed_from).
 Standard library only. Writing changes only the `power` block; the rest of the file keeps its
@@ -77,7 +80,23 @@ def compute(manifest, registry, thirdparty=None):
             min_v = max(min_v, p["min_v"])
         if p.get("measured") is None:
             estimate = True
-    peak_a = _up(peak)
+    src = "modules.json power, registry %s" % registry.get("registry_version", "?")
+    if missing:
+        src += "; no values for: %s (counted as 0 mA)" % ", ".join(sorted(set(missing)))
+    return {"min_v": min_v, "typ_a": _up(typ), "peak_a": _up(peak),
+            "estimate": estimate, "computed_from": src}
+
+
+def has_usb_module(manifest):
+    """True when a required or optional module is a USB module (type usb_*)."""
+    return any(isinstance(r, dict) and str(r.get("type", "")).startswith("usb_")
+               for r in (manifest.get("modules_required") or []) + (manifest.get("modules_optional") or []))
+
+
+def recommend(peak_a, usb):
+    """The charger the app recommends (DEV-363: the app rounds, the manifest does not).
+    Reference of the rule in product-manifest.md; the app (Dart) must give the same results.
+    Returns {"v": 5, "a": A, "pd": "required" | "recommended" | "no"}."""
     need = peak_a * 1.25
     a = next((s for s in STEPS_A if s >= need - 1e-9), None)
     if a is None:
@@ -86,11 +105,7 @@ def compute(manifest, registry, thirdparty=None):
         if usb:
             a = max(a, USB_MIN_A)
         pd = "recommended" if usb else "no"
-    src = "modules.json power, registry %s" % registry.get("registry_version", "?")
-    if missing:
-        src += "; no values for: %s (counted as 0 mA)" % ", ".join(sorted(set(missing)))
-    return {"min_v": min_v, "typ_a": _up(typ), "peak_a": peak_a,
-            "supply": {"v": 5, "a": a, "pd": pd}, "estimate": estimate, "computed_from": src}
+    return {"v": 5, "a": _num(float(a)), "pd": pd}
 
 
 def _num(x):
@@ -99,7 +114,7 @@ def _num(x):
 
 
 def block_json(block):
-    b = dict(block, supply={k: _num(v) for k, v in block["supply"].items()})
+    b = dict(block)
     for k in ("min_v", "typ_a", "peak_a"):
         b[k] = _num(b[k])
     return json.dumps(b, ensure_ascii=False)
@@ -150,7 +165,7 @@ def write_block(raw, block):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Compute a manifest's power block (DEV-214).")
+    ap = argparse.ArgumentParser(description="Compute a manifest's power block (DEV-214, DEV-363).")
     ap.add_argument("manifests", nargs="+")
     ap.add_argument("--registry", default=DEFAULT_REGISTRY)
     ap.add_argument("--thirdparty", default=DEFAULT_THIRDPARTY)
@@ -171,7 +186,8 @@ def main(argv=None):
         m = json.loads(raw)
         block = json.loads(block_json(compute(m, registry, thirdparty)))
         if a.check:
-            if m.get("power") != block:
+            have = {k: v for k, v in (m.get("power") or {}).items() if k != "supply"}   # DEV-363: legacy
+            if have != block:
                 print("STALE %s: power should be %s" % (path, json.dumps(block)))
                 bad += 1
             else:

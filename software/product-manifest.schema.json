@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.2.0 (DEV-360: modules_optional, fixed address of a third-party board). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.3.0 (DEV-363: power.supply no longer required, the app rounds). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -49,8 +49,8 @@
     "power": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["min_v", "typ_a", "peak_a", "supply", "estimate"],
-      "description": "Optional (schema 1.1.0, DEV-214): the power supply the product needs, COMPUTED from modules.json by software/tools/power_block.py, never hand-written. The app uses it to recommend a charger; the brain does not read it. See product-manifest.md, section power.",
+      "required": ["min_v", "typ_a", "peak_a", "estimate"],
+      "description": "Optional (schema 1.1.0, DEV-214): the product's plain power figures (DEV-363: no margin, no rounding), COMPUTED from modules.json by software/tools/power_block.py, never hand-written. The app rounds them up to the charger it recommends; the brain does not read it. See product-manifest.md, section power.",
       "properties": {
         "min_v": { "type": "number", "minimum": 4.75, "maximum": 5.5, "description": "Lowest 5 V rail voltage at which every module works: the highest module min_v, never below the USB floor of 4.75 V." },
         "typ_a": { "type": "number", "minimum": 0, "description": "Typical current at the 5 V input in A: brain base + every module's typical current (x count)." },
@@ -59,7 +59,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["v", "a", "pd"],
-          "description": "The recommendation the app shows. The app writes the words.",
+          "description": "LEGACY (schema 1.1.0, before DEV-363): the rounded charger recommendation. No longer written; still accepted in old manifests. The app computes the recommendation from peak_a itself.",
           "properties": {
             "v": { "type": "number", "enum": [5], "description": "Supply voltage in V (5: USB)." },
             "a": { "type": "number", "minimum": 1, "description": "Recommended charger current in A: peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A (at least 2 A with a USB module); above 3 A rounded up to 0.5 A steps." },

@@ -328,8 +328,10 @@ to reset from the app. The brain never reads this field.
 > stays valid. This section is the single home for the field's definition; the module numbers live in
 > [`modules.json`](modules.json). The brain does not read this block.
 
-A product declares the power supply it needs, so the app can tell the customer which charger to use
-("Use a USB-C charger with 5 V / 2 A or more"). The block is **computed**, not hand-written: the
+A product declares its power figures, so the app can tell the customer which charger to use
+("Use a USB-C charger with 5 V / 2 A or more"). The manifest holds the **plain figures** of its modules,
+with no margin and no rounding (DEV-363, schema 1.3.0); the app rounds them up (see *Where rounding
+happens* below). The block is **computed**, not hand-written: the
 generator [`tools/power_block.py`](tools/power_block.py) adds up the module values for the product's
 `modules_required` and `modules_optional` (x `count`). The brain does not read this block; it reports what it measures, and
 the app compares the two.
@@ -346,7 +348,6 @@ Run `--write` again whenever the product's modules change, and bump the product'
   "min_v": 4.75,
   "typ_a": 0.51,
   "peak_a": 1.19,
-  "supply": { "v": 5, "a": 2, "pd": "recommended" },
   "estimate": true,
   "computed_from": "modules.json power, registry <version>"
 }
@@ -356,9 +357,17 @@ Run `--write` again whenever the product's modules change, and bump the product'
 |---|---|
 | `min_v` | lowest 5 V rail voltage at which every module of the product works: the highest module `min_v`, never below the USB floor of 4.75 V |
 | `typ_a` / `peak_a` | current at the 5 V input: sum of the modules' typical / peak current plus the brain base. Adding the peaks is deliberately conservative |
-| `supply` | the recommendation the app shows: `v` = 5; `a` = `peak_a` x 1.25, rounded up to 1 / 1.5 / 2 / 3 A, and **at least 2 A when the product has a USB module** (`usb_*`: the PicoHub powers its USB port only from a 1.5 A charger, 2 A keeps a margin); above 3 A rounded up to 0.5 A steps. `pd` = `required` above 3 A, `recommended` with a USB module, else `no`. The app writes the words; no free text here |
+| `supply` | **legacy** (schema 1.1.0 / 1.2.0): the rounded recommendation. No longer written; a manifest that still has it stays valid and `--check` ignores it |
 | `estimate` | `true` while any module value used is not measured yet, or a module has no values (it then counts as 0 mA and is named in `computed_from`). Estimated numbers only choose the recommended supply; the app never raises a warning from them |
 | `computed_from` | where the numbers came from: `modules.json power, registry <version>` |
+
+**Where rounding happens (DEV-363).** In the **app**, never in the manifest, and not in the brain (it does
+not read this block, ADR-008). The app recommends a 5 V charger of `peak_a` x 1.25, rounded up to
+1 / 1.5 / 2 / 3 A, and **at least 2 A when the product has a USB module** (`usb_*` in `modules_required` or
+`modules_optional`: the PicoHub powers its USB port only from a 1.5 A charger, 2 A keeps a margin); above
+3 A rounded up to 0.5 A steps. USB Power Delivery: required above 3 A, recommended with a USB module, else
+not needed. The app writes the words. Reference implementation and its table:
+`recommend()` in [`tools/power_block.py`](tools/power_block.py) (tested in `tools/test_power_block.py`).
 
 **Module values** live in [`modules.json`](modules.json) (registry 2.2.0+) as an optional `power`
 entry per module, `{"min_v", "typ_ma", "peak_ma", "measured"}` at the 5 V input: `min_v` in V or
@@ -396,6 +405,7 @@ valid under an older 1.x schema stays valid.
 
 | Schema | Date | Change |
 |---|---|---|
+| 1.3.0 | 2026-12-13 | DEV-363: `power.supply` no longer required (legacy, still accepted): the manifest holds plain figures, the app rounds |
 | 1.2.0 | 2026-12-10 | DEV-360: `modules_optional`; `address` of a third-party board |
 | 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
 | 1.0.0 | before 2026-12-10 | first versioned state (no `$comment` yet) |

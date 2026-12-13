@@ -36,8 +36,8 @@ REG = load("modules.json")
 TPR = load("thirdparty-boards.json")
 SCHEMA = load("product-manifest.schema.json")
 
-MAXI = {"modules_required": [{"type": t, "count": 1} for t in
-                             ("usb_leds_16x", "led_button", "knob", "buzzer", "display")]}
+MAXI_TYPES = ("usb_leds_16x", "led_button", "knob", "buzzer", "display")
+MAXI = {"modules_required": [{"type": t, "count": 1} for t in MAXI_TYPES]}
 
 
 def block(m, reg=REG):
@@ -51,13 +51,14 @@ class PowerBlock(unittest.TestCase):
         self.assertEqual(b["typ_a"], 0.51)
         self.assertEqual(b["peak_a"], 1.19)
         self.assertEqual(b["min_v"], 4.75)
-        self.assertEqual(b["supply"], {"v": 5, "a": 2, "pd": "recommended"})
+        self.assertNotIn("supply", b)                                    # DEV-363: the app rounds
+        self.assertEqual(pb.recommend(b["peak_a"], pb.has_usb_module(MAXI)), {"v": 5, "a": 2, "pd": "recommended"})
         self.assertIs(b["estimate"], True)
         self.assertIn("registry %s" % REG["registry_version"], b["computed_from"])
 
     def test_i2c_only_small_product(self):
         b = block({"modules_required": [{"type": "led_button", "count": 1}]})
-        self.assertEqual(b["supply"], {"v": 5, "a": 1, "pd": "no"})
+        self.assertEqual(pb.recommend(b["peak_a"], False), {"v": 5, "a": 1, "pd": "no"})
 
     def test_count_multiplies(self):
         one = block({"modules_required": [{"type": "led_button", "count": 1}]})
@@ -72,15 +73,49 @@ class PowerBlock(unittest.TestCase):
                          block({"modules_required": b + d}))
 
     def test_usb_module_gets_at_least_2_a(self):
-        b = block({"modules_required": [{"type": "usb_leds_16x", "count": 1}]})
-        self.assertEqual(b["supply"]["a"], 2)
-        self.assertEqual(b["supply"]["pd"], "recommended")
+        m = {"modules_required": [{"type": "usb_leds_16x", "count": 1}]}
+        r = pb.recommend(block(m)["peak_a"], pb.has_usb_module(m))
+        self.assertEqual(r["a"], 2)
+        self.assertEqual(r["pd"], "recommended")
 
     def test_above_3_a_needs_pd(self):
-        b = block({"modules_required": [{"type": "usb_leds_16x", "count": 4}]})
-        self.assertEqual(b["supply"]["pd"], "required")
-        self.assertGreater(b["supply"]["a"], 3)
-        self.assertEqual(b["supply"]["a"] * 2, int(b["supply"]["a"] * 2))   # 0.5 A steps
+        r = pb.recommend(block({"modules_required": [{"type": "usb_leds_16x", "count": 4}]})["peak_a"], True)
+        self.assertEqual(r["pd"], "required")
+        self.assertGreater(r["a"], 3)
+        self.assertEqual(r["a"] * 2, int(r["a"] * 2))                   # 0.5 A steps
+
+    def test_recommend_table(self):
+        # DEV-363: the rule the app implements (app/lib/services/power_supply.dart has the same table)
+        for peak, usb, a, pd in ((0.1, False, 1, "no"), (0.8, False, 1, "no"), (0.81, False, 1.5, "no"),
+                                 (1.2, False, 1.5, "no"), (1.21, False, 2, "no"), (1.6, False, 2, "no"),
+                                 (1.61, False, 3, "no"), (2.4, False, 3, "no"), (2.41, False, 3.5, "required"),
+                                 (0.3, True, 2, "recommended"), (2.0, True, 3, "recommended"),
+                                 (3.0, True, 4, "required")):
+            with self.subTest(peak=peak, usb=usb):
+                self.assertEqual(pb.recommend(peak, usb), {"v": 5, "a": a, "pd": pd})
+
+    def test_block_is_plain_sums(self):
+        # DEV-363 acceptance: the manifest figures equal brain + sum of module values, no margin
+        bp = REG["brain_power"]
+        mods = REG["modules"]
+        typ = bp["typ_ma"] + sum(mods[t]["power"]["typ_ma"] for t in MAXI_TYPES)
+        peak = bp["peak_ma"] + sum(mods[t]["power"]["peak_ma"] for t in MAXI_TYPES)
+        b = block(MAXI)
+        self.assertEqual(b["typ_a"], -(-typ // 10) * 10 / 1000)
+        self.assertEqual(b["peak_a"], -(-peak // 10) * 10 / 1000)
+
+    def test_check_accepts_a_legacy_supply(self):
+        import tempfile
+        m = dict(MAXI, id="x-v1")
+        m["power"] = dict(block(MAXI), supply={"v": 5, "a": 2, "pd": "recommended"})
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "m.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(m, f)
+            self.assertEqual(pb.main(["--check", p]), 0)
+            self.assertEqual(pb.main(["--write", p]), 0)
+            with open(p, encoding="utf-8") as f:
+                self.assertNotIn("supply", json.load(f)["power"])
 
     def test_all_measured_is_not_an_estimate(self):
         reg = json.loads(json.dumps(REG))
@@ -101,7 +136,7 @@ class PowerBlock(unittest.TestCase):
         b = pb.compute(MAXI, REG, TPR)
         once = pb.write_block(raw, b)
         self.assertEqual(json.loads(once)["files"], [1, 2])
-        self.assertEqual(json.loads(once)["power"]["supply"]["a"], 2)
+        self.assertEqual(json.loads(once)["power"]["peak_a"], 1.19)
         self.assertEqual(pb.write_block(once, b), once)                 # idempotent
         self.assertTrue(once.startswith('{\n  "id": "x-v1",\n  "files": [1, 2],\n  "power": {'))
 
@@ -132,6 +167,12 @@ class Schema(unittest.TestCase):
             with self.subTest(manifest=name):
                 self.assertEqual(vp.schema_errors(m, SCHEMA, SCHEMA), [])
 
+    def test_a_legacy_supply_still_validates(self):
+        for name, m in self.manifests():
+            m["power"] = dict(block(m), supply={"v": 5, "a": 2, "pd": "recommended"})
+            with self.subTest(manifest=name):
+                self.assertEqual(vp.schema_errors(m, SCHEMA, SCHEMA), [])
+
     def test_every_manifest_with_a_computed_power_block_validates(self):
         for name, m in self.manifests():
             m["power"] = block(m)
@@ -141,7 +182,7 @@ class Schema(unittest.TestCase):
     def test_bad_power_blocks_fail(self):
         _, m = self.manifests()[0]
         good = block(m)
-        for bad in (dict(good, supply=dict(good["supply"], pd="maybe")),
+        for bad in (dict(good, supply={"v": 5, "a": 2, "pd": "maybe"}),
                     dict(good, min_v=3.3),
                     dict(good, extra=1),
                     {k: v for k, v in good.items() if k != "estimate"}):
