@@ -12,8 +12,9 @@ for; the mechanism behind it is bench-proven (11 Sep 2026).
 > (`Conductor.stage1_update()`), not yet over the registry.
 > The CH32V203 USB modules have this design from USB bootloader **2.0.0 (flash layout 4)**:
 > a frozen stage-0 + a stage-1 that updates itself over USB with the same `VERIFY_STAGE1`
-> (`0x06`) close and the same three stage-0 gates; `0xB1` answers 5 bytes with layout 4. Not
-> ported to USB: the watchdog / boot-attempt counter, parking and rescue, and `0xB3`. USB
+> (`0x06`) close and the same three stage-0 gates; `0xB1` answers 5 bytes with layout 4. Since
+> USB stage-1 2.1.0 the watchdog / boot-attempt counter and parking exist on USB too, opt-in per
+> app (ADR-017; rescue = the brain's USB pass). Not ported to USB: `0xB3`. USB
 > bootloader 1.1.0 and older is single-stage (no stage-0, no self-update, no `0xB1`) and is
 > updated over SWD / BOOT0 only. Detail: [Firmware Updates (USB Bootloader)](firmware-update-usb.md).
 > Design and implementation detail: `module-I2C-bootloader/docs/stage0-design.md`.

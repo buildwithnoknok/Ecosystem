@@ -42,12 +42,13 @@ These are fixed across the USB modules — every CH32V203 module honours them:
 | Metadata (validity marker) | `0x08007F00` (256 B): `{magic 0x6E6B5542, app_len, app_crc32}` |
 | Bootloader USB identity | VID `0x1209` / PID `0x4E42` (the application is PID `0x4E4E`) |
 | `ENTER_BOOTLOADER` command | `0xB0` (over CDC) |
-| Handoff RAM cell | `0x200027F0` (top 16 B of RAM, reserved in every module) |
+| Handoff RAM cell | `0x200027F0` (top 16 B of RAM, reserved in every module: `F0` handoff, `F4` bootloader diagnostic, `F8` stage-0 install attempts, `FC` app boot attempts) |
+| App header (stage-1 2.1.0+) | 20 B at app base `+0x200`: `{"NKA1", "V203", layout 4, version, flags}`, flags bit 0 = watchdog-aware. Optional: an app without it boots as before |
 | CRC32 | zlib (polynomial `0xEDB88320`) |
 | Status LED | PB8 / BOOT0 (**active-high**, per-board; the I2C active-low rule is not forced onto USB) |
 
 Every updatable application MUST be linked at the `0x2000` offset, reserve the handoff
-RAM cell, and implement `0xB0`. The manifest `.bin` for a module is this offset-linked
+RAM cell, and implement `0xB0`. New applications SHOULD also be watchdog-aware (next section). The manifest `.bin` for a module is this offset-linked
 application image — the bootloader is a separate binary and is never part of the OTA
 payload. (This is the USB analogue of the I2C `0x1400` relink rule, flash layout 2.)
 
@@ -91,6 +92,22 @@ stage-1 update:  0xB0 -> ERASE -> WRITE xN -> VERIFY_STAGE1(0x06, crc32) -> BOOT
 
 The stage-1 index for this chip family is `module-USB-bootloader/firmware/index_v203.json`
 (registry `bootloader.stage1.CH32V203`, see [firmware-index.md](firmware-index.md)).
+
+## Watchdog and three strikes (stage-1 2.1.0, ADR-017)
+
+An app that passes `VERIFY` but crashes or hangs early never answers `0xB0`. From USB stage-1
+**2.1.0** such a module recovers without a cable, like the I2C modules:
+
+- The app declares itself **watchdog-aware** with the app header above (flags bit 0). Only then
+  does stage-1 start the independent watchdog (~4 s) before jumping and count the boot in
+  `0x200027FC`. The CH32V203 watchdog cannot be stopped once started, so an app without the flag
+  (all apps before Dec 2026) gets no watchdog and is never counted.
+- The app kicks the watchdog on every main-loop pass (first kick within ~2.5 s) and writes `0` to
+  `0x200027FC` once it runs normally (the LED apps: after 5 s).
+- Only watchdog resets count; a power-on or re-plug starts again. After **three** watchdog resets
+  without the app getting healthy the module stays in its bootloader (PID `0x4E42`, first
+  `READ_STATUS` = `[3, 7]`), and the brain's USB rescue flashes the cached app.
+- First apps with the flag: noknok LEDs 1.9.0, noknok LEDs 16x 2.3.0.
 
 ## Unified across both buses (Conductor)
 
