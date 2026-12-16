@@ -171,7 +171,7 @@ let openings = new Set();  // cable pass-through — most of the wall removed at
 let logos = [];            // { gx, gy } — noknok logo debossed on the TOP cover, on empty in-box tiles
 let edgeR = 3;              // mm, outer edge rounding (0 = square box). See EDGE / roundConvex()
 let logoDismissed = false; // true once the user removes the logo, so the default-on placement won't re-add it
-// ---- optional extras (Christopher 2026-12-10, ideas from the Desk Guard housing) ----
+// ---- optional extras (Christopher 2026-12-10, ideas from the Room Guard housing) ----
 let vents = new Set();     // "gx,gy,side" walls (outer OR inner) with upright vent slots
 let feet = new Set();      // "gx,gy,side" outer walls with a foot rail (stand the box on that side; felt-glider pocket)
 let ears = new Set();      // "gx,gy,side" outer walls with a screw ear on the bottom cover (mount the box on a wall from outside)

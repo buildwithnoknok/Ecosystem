@@ -99,7 +99,7 @@ in *Boards + cables*. Tuning: `WELL` and `KEYCAP` in `main.js`. Inner walls thro
 
 ## Extras (optional, 2026-12-10)
 
-Ideas from the Desk Guard housing. None of them changes a box that doesn't use them (`test/compare.mjs`).
+Ideas from the Room Guard housing. None of them changes a box that doesn't use them (`test/compare.mjs`).
 Not print-validated yet. Tuning constants in `main.js`: `VENT`, `FOOT`, `EAR`, `INNER`, `MOUNT`.
 
 - **Vents** (wall click, *Extras*) — three upright slots with round ends per vent set (2 wall segments, 10 mm), 1.6 mm

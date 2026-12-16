@@ -1,4 +1,4 @@
-// Housing configurator tests: third-party boards, Desk Guard layouts, live list.   node test/run.mjs   (about 1-2 min)
+// Housing configurator tests: third-party boards, Room Guard layouts, live list.   node test/run.mjs   (about 1-2 min)
 // "Do the existing modules still generate as before?" is test/compare.mjs.     SPDX-License-Identifier: MIT
 import { readFileSync } from 'node:fs';
 import { ROOT, loadTool, makeBox } from './harness.mjs';
@@ -61,11 +61,11 @@ const o = 50, M = (key, x, y, rot = 0) => ({ key, x:x + o, y:y + o, rot });
 const base = [M('picohub', 0, 0), M('ledbutton', 10, 60), M('buzzer', 40, 60)];
 const S = { soldered_pir:M('soldered_pir', 10, 90), msa311:M('msa311', 70, 60), veml7700:M('veml7700', 60, 90), tmp102:M('tmp102', 100, 90) };
 const G = T.GRID, power = `${(60 + o)/G},${(o - 10)/G},S`, opt = { pad:10/G, power };   // 1 cm of box around the modules
-await inspect('Desk Guard, 4 sensors', [...base, ...Object.values(S)], opt);
-await inspect('Desk Guard, 4 sensors + Display', [...base, ...Object.values(S), M('display', 100, 30)], opt);
-await inspect('Desk Guard, no sensor', base, opt);
-for (const k of Object.keys(S)) await inspect(`Desk Guard, only ${k}`, [...base, S[k]], opt);
-await inspect('Desk Guard, PIR + light', [...base, S.soldered_pir, S.veml7700], opt);
+await inspect('Room Guard, 4 sensors', [...base, ...Object.values(S)], opt);
+await inspect('Room Guard, 4 sensors + Display', [...base, ...Object.values(S), M('display', 100, 30)], opt);
+await inspect('Room Guard, no sensor', base, opt);
+for (const k of Object.keys(S)) await inspect(`Room Guard, only ${k}`, [...base, S[k]], opt);
+await inspect('Room Guard, PIR + light', [...base, S.soldered_pir, S.veml7700], opt);
 for (const k of Object.keys(S)) for (const rot of [0, 90, 180, 270]) await inspect(`alone, rot ${rot}`, [{ key:k, x:100, y:100, rot }]);
 
 // --- 3. the live list
