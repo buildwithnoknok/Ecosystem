@@ -22,9 +22,15 @@ product.py) without other help:
 - Rebuild after any change to the brain library API, the manifest spec or the examples:
   `python software/tools/build_agent_guide.py` (brain-Pico and poc cloned next to Ecosystem),
   then commit the result.
-- The workflow `agent-guide.yml` runs `--check` on every push here and every night against
-  the current brain-Pico and poc, and fails when the committed files are out of date. It also
-  runs the validator on the four example products.
+- The workflow `agent-guide.yml` runs `--check` on every push here and fails when the
+  committed files are out of date. It also runs the validator on the four example products.
+- Every night it rebuilds the guide against the current brain-Pico and poc `main` and commits
+  `modules.md` + `llms-full.txt` itself when only those sources moved (a version bump or a
+  better docstring in brain-Pico). A renamed or removed API, or an example that fails the
+  validator, still turns the run red.
+- Site mirror: https://buildwithnoknok.github.io/llms.txt is a byte copy of `llms.txt`
+  (its links are absolute). The workflow fails when the two differ, so after editing
+  `llms.txt` copy it to the root of the buildwithnoknok.github.io repo.
 - An API that is renamed or removed in the brain library makes the build fail with the name,
   so the guide never points at a function that is gone.
 - The version line at the top of both generated files says which versions they were built from.

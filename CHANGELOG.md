@@ -10,6 +10,11 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
+- Maker agent guide (DEV-174): the nightly `agent-guide` run now rebuilds the generated files (`modules.md`,
+  `llms-full.txt`) and commits them when only brain-Pico or poc moved, so a library version bump no longer leaves
+  the check red. A renamed API or a failing example still fails it. The entry point is mirrored at
+  https://buildwithnoknok.github.io/llms.txt (checked to be a byte copy).
+
 - Housing configurator V9 (DEV-371): **5 mm grid**, so modules can sit 5 mm apart; wall features span two 5 mm
   segments. The **LED Button can be sunk** 2 to 8 mm into the box: the keycap grows out of a keycap well and hides
   the switch. New open spec [keycap envelope](mechanical/keycap-envelope.md) (skirt max 18.8 x 18.8 mm) and the

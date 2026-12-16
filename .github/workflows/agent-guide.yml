@@ -1,7 +1,16 @@
 # DEV-174: the maker agent guide (software/agent-guide/) is generated from the brain library
-# (brain-Pico), the manifest spec (here) and the example products (poc). This fails when the
-# committed guide no longer matches those sources, or when an example product fails the
-# validator. Nightly, because brain-Pico and poc change in their own repos.
+# (brain-Pico), the manifest spec (here) and the example products (poc).
+#
+# - push / pull_request: fails when the committed guide no longer matches its sources, or when
+#   an example product fails the validator. A change made HERE must come with its rebuild.
+# - schedule / workflow_dispatch: brain-Pico and poc change in their own repos, where nobody
+#   rebuilds this guide (that left this check red from 13 to 16 Dec 2026 after a
+#   noknok_feeds.py version bump). So the nightly run REBUILDS the guide and commits the two
+#   generated files when only their sources moved. It never touches a hand-written file. A real
+#   break (an API the guide lists was renamed or removed) makes the build itself fail, and an
+#   example that fails the validator fails the run, so neither is papered over.
+# - The site mirror https://buildwithnoknok.github.io/llms.txt must be a byte copy of
+#   software/agent-guide/llms.txt (all its links are absolute, so the copy needs no rewrite).
 name: agent-guide
 on:
   push:
@@ -9,6 +18,8 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -19,6 +30,23 @@ jobs:
         with: { repository: buildwithnoknok/brain-Pico, path: brain-Pico }
       - uses: actions/checkout@v4
         with: { repository: buildwithnoknok/poc, path: poc }
+      - uses: actions/checkout@v4
+        with: { repository: buildwithnoknok/buildwithnoknok.github.io, path: site }
+      - name: nightly - rebuild the generated files and commit them if the sources moved
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: Ecosystem
+        run: |
+          python3 -I software/tools/build_agent_guide.py
+          if git diff --quiet -- software/agent-guide/modules.md software/agent-guide/llms-full.txt; then
+            echo "guide already current"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add software/agent-guide/modules.md software/agent-guide/llms-full.txt
+            git commit -m "agent guide rebuilt from current brain-Pico and poc main (nightly, DEV-174)"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: guide matches its sources
         run: python3 -I Ecosystem/software/tools/build_agent_guide.py --check
       - name: example products pass the validator
@@ -27,3 +55,11 @@ jobs:
           python3 -I tools/validate_product.py
           --schema ../Ecosystem/software/product-manifest.schema.json
           button-light-v1 whack-a-mole-v1 breathing-guide-v1 bus-stop-board-v1
+      - name: site mirror llms.txt is a copy of the guide's llms.txt
+        run: |
+          if [ ! -f site/llms.txt ]; then
+            echo "::warning::site mirror llms.txt is not on buildwithnoknok.github.io main yet"
+          else
+            cmp Ecosystem/software/agent-guide/llms.txt site/llms.txt \
+              || { echo "::error::site/llms.txt differs from Ecosystem software/agent-guide/llms.txt: copy it over"; exit 1; }
+          fi
