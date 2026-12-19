@@ -41,7 +41,7 @@ change to a file). A product may ship helper modules and data files next to `pro
 (DEV-120): see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain).
 
 **Every catalog product ships precompiled** (ADR-015, DEV-364). From your source
-`scripts/src/<product>.py`, `python tools/build_product_mpy.py --all` (poc repo, mpy-cross 10.3.1)
+`scripts/src/<product>.py`, `python tools/build_product_mpy.py --all` (poc repo, mpy-cross 11.0.0)
 makes `scripts/<product>_core.py` (a compact copy), `scripts/<product>_core.mpy` (that copy as
 CircuitPython bytecode, what the brain runs) and `scripts/<product>.py`, the one-line stub
 `import <product>_core` installed as `product.py`. The manifest's `files[]` lists the stub and the
