@@ -14,6 +14,8 @@ reports and delivery checklists are not part of this file.
   `llms-full.txt`) and commits them when only brain-Pico or poc moved, so a library version bump no longer leaves
   the check red. A renamed API or a failing example still fails it. The entry point is mirrored at
   https://buildwithnoknok.github.io/llms.txt (checked to be a byte copy).
+- Maker agent guide rebuilt: `noknok_usb.py` 1.10, product `.mpy` built with mpy-cross 11.0.0 (the brain's
+  CircuitPython 11 pin).
 
 - Housing configurator V9 (DEV-371): **5 mm grid**, so modules can sit 5 mm apart; wall features span two 5 mm
   segments. The **LED Button can be sunk** 2 to 8 mm into the box: the keycap grows out of a keycap well and hides
