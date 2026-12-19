@@ -5,10 +5,13 @@
 #   an example product fails the validator. A change made HERE must come with its rebuild.
 # - schedule / workflow_dispatch: brain-Pico and poc change in their own repos, where nobody
 #   rebuilds this guide (that left this check red from 13 to 16 Dec 2026 after a
-#   noknok_feeds.py version bump). So the nightly run REBUILDS the guide and commits the two
-#   generated files when only their sources moved. It never touches a hand-written file. A real
-#   break (an API the guide lists was renamed or removed) makes the build itself fail, and an
-#   example that fails the validator fails the run, so neither is papered over.
+#   noknok_feeds.py version bump). So the nightly run REBUILDS the guide and, when only the
+#   sources moved, puts the two generated files on the branch bot/agent-guide-rebuild and opens
+#   (or updates) ONE pull request into main. main is protected (protect-main: pull request with
+#   1 approval), so a human merges it; this workflow never approves or merges its own PR
+#   (decision D-046, 19 Dec 2026). It never touches a hand-written file. A real break (an API
+#   the guide lists was renamed or removed) makes the build itself fail, and an example that
+#   fails the validator fails the run, so neither is papered over.
 # - The site mirror https://buildwithnoknok.github.io/llms.txt must be a byte copy of
 #   software/agent-guide/llms.txt (all its links are absolute, so the copy needs no rewrite).
 name: agent-guide
@@ -20,6 +23,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pull-requests: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -32,21 +36,36 @@ jobs:
         with: { repository: buildwithnoknok/poc, path: poc }
       - uses: actions/checkout@v4
         with: { repository: buildwithnoknok/buildwithnoknok.github.io, path: site }
-      - name: nightly - rebuild the generated files and commit them if the sources moved
+      - name: nightly - rebuild the generated files and open or update a pull request
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         working-directory: Ecosystem
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOT_BRANCH: bot/agent-guide-rebuild
         run: |
           python3 -I software/tools/build_agent_guide.py
-          if git diff --quiet -- software/agent-guide/modules.md software/agent-guide/llms-full.txt; then
-            echo "guide already current"
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add software/agent-guide/modules.md software/agent-guide/llms-full.txt
-            git commit -m "agent guide rebuilt from current brain-Pico and poc main (nightly, DEV-174)"
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+          files="software/agent-guide/modules.md software/agent-guide/llms-full.txt"
+          if git diff --quiet -- $files; then
+            echo "guide already current, no pull request needed"
+            exit 0
           fi
+          base="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BOT_BRANCH"
+          git add $files
+          git commit -m "agent guide rebuilt from current brain-Pico and poc main (nightly, DEV-174)"
+          # The bot branch is rebuilt from the current base every night, so overwrite it.
+          git push --force origin "HEAD:refs/heads/$BOT_BRANCH"
+          pr=$(gh pr list --head "$BOT_BRANCH" --base "$base" --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            echo "updated the open pull request #$pr"
+          else
+            gh pr create --base "$base" --head "$BOT_BRANCH" \
+              --title "agent guide rebuilt (nightly)" \
+              --body "The nightly agent-guide run rebuilt software/agent-guide/modules.md and llms-full.txt because brain-Pico or poc moved. Only these two generated files change. Review and merge; the workflow never merges its own pull request (D-046)."
+          fi
+          echo "::warning::agent guide on ${base} is out of date: merge the pull request from ${BOT_BRANCH}"
       - name: guide matches its sources
         run: python3 -I Ecosystem/software/tools/build_agent_guide.py --check
       - name: example products pass the validator

@@ -11,8 +11,9 @@ reports and delivery checklists are not part of this file.
 ## Unreleased
 
 - Maker agent guide (DEV-174): the nightly `agent-guide` run now rebuilds the generated files (`modules.md`,
-  `llms-full.txt`) and commits them when only brain-Pico or poc moved, so a library version bump no longer leaves
-  the check red. A renamed API or a failing example still fails it. The entry point is mirrored at
+  `llms-full.txt`) when only brain-Pico or poc moved and opens (or updates) one pull request with them, branch
+  `bot/agent-guide-rebuild`; a maintainer merges it (main only takes reviewed pull requests). A renamed API or a
+  failing example still fails the run. The entry point is mirrored at
   https://buildwithnoknok.github.io/llms.txt (checked to be a byte copy).
 - Maker agent guide rebuilt: `noknok_usb.py` 1.10, product `.mpy` built with mpy-cross 11.0.0 (the brain's
   CircuitPython 11 pin).
