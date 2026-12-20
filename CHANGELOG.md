@@ -10,23 +10,56 @@ reports and delivery checklists are not part of this file.
 
 ## Unreleased
 
-- Maker agent guide (DEV-174): the nightly `agent-guide` run now rebuilds the generated files (`modules.md`,
-  `llms-full.txt`) when only brain-Pico or poc moved and opens (or updates) one pull request with them, branch
-  `bot/agent-guide-rebuild`; a maintainer merges it (main only takes reviewed pull requests). A renamed API or a
-  failing example still fails the run. The entry point is mirrored at
-  https://buildwithnoknok.github.io/llms.txt (checked to be a byte copy).
-- Maker agent guide rebuilt: `noknok_usb.py` 1.10, product `.mpy` built with mpy-cross 11.0.0 (the brain's
-  CircuitPython 11 pin).
+## v1.7.0 - 2026-12-20
 
-- Housing configurator V9 (DEV-371): **5 mm grid**, so modules can sit 5 mm apart; wall features span two 5 mm
-  segments. The **LED Button can be sunk** 2 to 8 mm into the box: the keycap grows out of a keycap well and hides
-  the switch. New open spec [keycap envelope](mechanical/keycap-envelope.md) (skirt max 18.8 x 18.8 mm) and the
-  default keycaps in `mechanical/keycaps/`. Breaking: yes (design files version 2; open old files in V8).
-- Housing configurator: optional **vents**, **feet** (with a pocket for a felt glider), **screw ears**, **inner
-  walls** on the grid lines (they can carry vents, a cable notch or a cable opening) and countersunk
-  **wall-mount screw holes** in the bottom cover. The noknok logo now comes in four sizes (square 1x1 and 2x2 cm,
-  one-line wordmark 2x1 and 3x1 cm) and turns in 90 degree steps. Boxes that use none of it are unchanged.
-  Not test-printed yet.
+The brain moves to CircuitPython 11, with much more memory free for products, and the clock can now be set by hand.
+
+### Pinned component versions
+
+| Component | Version | Source |
+|---|---|---|
+| noknok Buzzer firmware | 3.6.0 | [module-I2C-buzzer](https://github.com/buildwithnoknok/module-I2C-buzzer) |
+| noknok Knob firmware | 2.4.0 | [module-I2C-knob](https://github.com/buildwithnoknok/module-I2C-knob) |
+| noknok LED Button firmware | 2.5.0 | [module-I2C-ledbutton](https://github.com/buildwithnoknok/module-I2C-ledbutton) |
+| noknok Display firmware | 0.8.0 | [module-I2C-1.42-display](https://github.com/buildwithnoknok/module-I2C-1.42-display) |
+| noknok PicoHub firmware | 0.4.1 | [module-I2C-picohub-MOD-0011](https://github.com/buildwithnoknok/module-I2C-picohub-MOD-0011) |
+| noknok LEDs firmware | 1.9.0 | [module-usb-led](https://github.com/buildwithnoknok/module-usb-led) |
+| noknok LEDs 16x firmware | 2.3.0 | [module-usb-led-16x](https://github.com/buildwithnoknok/module-usb-led-16x) |
+| Brain (code / noknok.py), CircuitPython 11.0.0 on Pico 2 W | 0.78 / 1.44 | [brain-Pico](https://github.com/buildwithnoknok/brain-Pico) |
+| Module bootloader (stage-1) | unchanged: I2C modules 1.2.0, PicoHub 1.0.0 | [module-I2C-bootloader](https://github.com/buildwithnoknok/module-I2C-bootloader) |
+| USB module bootloader (stage-1) | 2.1.0 | [module-USB-bootloader](https://github.com/buildwithnoknok/module-USB-bootloader) |
+| noknok app | 1.20.0 | noknok app (not open source) |
+| Module registry | 2.2.0 | [Ecosystem](https://github.com/buildwithnoknok/Ecosystem) `software/modules.json` |
+
+### Highlights
+
+- The Pico 2 W brain now runs on CircuitPython 11.0.0. Products have far more free memory.
+- Set the clock by hand, from the app or from a product menu, with or without WiFi.
+- Rare, unrelated hiccups no longer add up until a product is stopped, and the Display now reports every error.
+- USB LED modules with the new bootloader recover from firmware that hangs instead of restarting in a loop.
+- Safer updates: firmware files that cannot be checked are skipped, and the restore script checks that it can
+  finish before it erases anything.
+- Housing configurator: a 5 mm grid, a sunk LED Button with keycaps (new open
+  [keycap envelope](mechanical/keycap-envelope.md)), vents, feet, screw ears, inner walls, wall-mount holes and more
+  logo sizes. The new options have not been test-printed yet.
+- The maker agent guide is rebuilt automatically when the brain software or the products change. It is also
+  available at https://buildwithnoknok.github.io/llms.txt.
+
+There is no new ESP32-S3 brain image in this release.
+
+### Breaking changes
+
+Housing configurator only: design files have a new format (version 2). Open older design files in configurator V8.
+
+### Known issues
+
+- The brain can stay connected to WiFi but stop answering the app. Unplug it and plug it in again.
+- Setup can fail while a VPN is on. Turn the VPN off for setup. The app tells you so, but this has not been tried
+  on a phone with a VPN.
+- During setup your noknok is sometimes missing from the list. Search again.
+- If a required module is missing, setup can sometimes still report success. Check that all modules are plugged in.
+- With a PicoHub and a charger that has no 9 V output (some older ones), only 5 V is available and USB modules
+  stay off. Use a charger with 9 V.
 
 ## v1.6.0 - 2026-12-10
 
