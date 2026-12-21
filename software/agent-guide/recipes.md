@@ -132,7 +132,8 @@ Everything about noknok products is open. A product reaches the noknok app in on
 
 To try it on their own brain first, the maker runs
 `python tools/dev_install.py --manifest <manifest URL or file> --brain <brain address>`
-(poc repo). Nothing is published by that.
+(poc repo). The brain needs `NOKNOK_APP_CONTROLS = 1` in its `settings.toml` (brain software 0.81+).
+Nothing is published by that.
 
 After the automatic checks a person from the noknok team reads the script, because it will
 run on customers' devices. Merged to `main` = published.
