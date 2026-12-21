@@ -95,7 +95,7 @@ over I2C — the authoritative channel**. OTA (I2C) flashing is unaffected by th
 only repeat *bench SWD* reflash of an already-programmed module is: catch the window, or use
 `minichlink -u` (power-off unbrick, always works — no module is ever brickable).
 
-**LED state scheme** (single-colour; glanceable only — I2C is machine-readable truth):
+**LED state scheme** (part of the family table in [Light Signals](led-signals.md); single-colour; glanceable only — I2C is machine-readable truth):
 
 | State | LED |
 |-------|-----|

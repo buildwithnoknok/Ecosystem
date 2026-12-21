@@ -232,6 +232,7 @@ Power cycle: enumerate() → modules back at 0x7F → each re-assigned its old a
 - [Bootloader Updates & World Migration](bootloader-update.md) — updating the bootloader itself; the DEV-31 runbook
 - [Firmware Updates (USB Bootloader)](firmware-update-usb.md)
 - [Role Assignment](roles.md)
+- [Light Signals](led-signals.md) — what each LED pattern means, on the brain and on modules
 - [Electrical Guidelines](../electrical/readme.md)
 - [Mechanical Guidelines](../mechanical/readme.md)
 
