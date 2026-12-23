@@ -115,6 +115,9 @@ Key facts about this contract:
   `c.knob`, `c.ledbutton`, `c.display`, `c.leds` (USB LEDs, 8× RGB) and
   `c.leds16` (USB LEDs 16x, 16× RGBW — same calls plus an optional `w=` white
   value, `white(level)` and `status()` / `temperature()`). Empty list = none found.
+- **Say when your product must not be updated.** Automatic updates wait for the night and until nobody has
+  used a knob or button for 30 minutes. If yours works without being touched (a timer, a light that is on),
+  call `noknok.in_use(3600)` now and then: no automatic update for the next hour (noknok.py 1.53+).
 - **Factory reset is the brain's job, not yours.** Every product shares one
   gesture: hold any LED Button or Knob button *while plugging in the power*,
   keep holding until the LED Buttons flash / the buzzer confirms (~8 s), and
