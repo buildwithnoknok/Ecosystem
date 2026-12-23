@@ -294,6 +294,7 @@ failure mode: silent no-op, not a silent mismatch.
 
 ## Related
 
+- `release-record.md` — the tested set of all parts, built from these index files.
 - `product-manifest.schema.json` — the `module_firmware` floor.
 - `authoring-products.md` — writing a product manifest.
 - `bootloader-update.md` — the stage-0 / stage-1 runbook (DEV-31).

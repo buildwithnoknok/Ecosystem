@@ -30,7 +30,7 @@ Or load the parts you need:
 Licence: this guide CC BY-SA 4.0, code MIT. Written by the noknok team with the help of AI.
 Safety and licence notes: https://buildwithnoknok.github.io/safety-and-license/
 
-Built from: noknok.py 1.47, noknok_usb.py 1.11, noknok_feeds.py 0.3.1, noknok_thirdparty.py 0.4.0, module registry 2.2.0, third-party registry 1.0.0, poc catalog 2.9.0.
+Built from: noknok.py 1.51, noknok_usb.py 1.11, noknok_feeds.py 0.3.1, noknok_thirdparty.py 0.4.0, module registry 2.2.0, third-party registry 1.0.0, poc catalog 2.9.0.
 
 
 ==============================================================================
@@ -171,7 +171,7 @@ Everything about noknok products is open. A product reaches the noknok app in on
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
 To try it on their own brain first, the maker runs
-`python tools/dev_install.py --manifest <manifest URL or file> --brain <brain address>`
+`python tools/dev_install.py --manifest <raw URL of the pushed manifest> --brain <brain address>`
 (poc repo). The brain needs `NOKNOK_APP_CONTROLS = 1` in its `settings.toml` (brain software 0.81+).
 Nothing is published by that.
 
@@ -804,6 +804,7 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 | Field | Required | Notes |
 | --- | --- | --- |
 | `requires` | no | Brain capabilities the product needs beyond I2C (DEV-268): `usb_host` (a USB host port, for USB modules), `i2c_b` (a second I2C bus), `ble`, `files` (installs a multi-file product, code.py 0.65+). Leave it out and it is derived: `usb_host` when `modules_required` has a `usb_*` module, `files` when `files[]` has more than one entry, else nothing. The brain reports what it has in `hello.capabilities` (code.py 0.49+); the app does not send the WiFi details to a brain that lacks a need, and the brain refuses `provision` with reason `brain_lacks`. A written list that leaves out `usb_host` while a USB module is required is a validator error. |
+| `noknok` | no | The oldest noknok release the product runs on, e.g. `"2.1"` (schema 1.4.0, DEV-395). See [`noknok`](#noknok--the-release-a-product-needs). **Do not use it in catalog products yet.** |
 | `needs` | no | What the customer's home must provide that is not a module (DEV-281): `["internet"]` = the product reads public data over the home Wi-Fi (bus departures, weather, power price). The app shows "needs your home Wi-Fi" on the product page. Unlike `requires` the brain never refuses a product because of `needs`: it is information, and a product must keep working (show "no data") when the network is away. `validate_product.py` makes `needs: ["internet"]` mandatory when the script imports `noknok_feeds`. |
 | `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
 | `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
@@ -824,6 +825,27 @@ it names from this field (brain library `noknok_thirdparty` 0.4.0, DEV-367). Old
 Conductor exposes (`c.buzzer`, `c.knob`, `c.ledbutton`, `c.leds`, `c.leds16`,
 `c.display`). `usb_leds` (8× RGB) and `usb_leds_16x` (16× RGBW) are different
 modules: a product written for one does not get the other.
+
+## `noknok` — the release a product needs
+
+```json
+"noknok": "2.1"
+```
+
+One number instead of a list of minimum versions: a [noknok release](release-record.md) is one tested set of brain code
+and module firmware. The brain (code.py 0.89+) compares it before it downloads any product file:
+
+| Brain is on | Product says `"2.1"` |
+| --- | --- |
+| 2.1.0, 2.3.2 | installs |
+| 2.0.0 | refused: update the brain first |
+| 3.0.0 or 1.9.0 | refused: made for another major number |
+| `unknown` (never brought to a release) | refused: update the brain first |
+
+A refused product changes nothing: the old one keeps running. Older brains ignore the field, so keep `module_firmware`.
+A product from a maker's own source (`NOKNOK_DEV_SOURCES`) is not checked, so parts can be tested before their release.
+
+**Not for catalog products yet:** no brain can be brought to a release today, so every brain would refuse the product.
 
 ## `module_firmware` — a floor, not a pin
 
@@ -873,6 +895,10 @@ compile check for `.py`, the format header for `.mpy`), and only when every `req
 switches to the new slot. A failed required file or a power cut leaves the old product running;
 never half a product. A file with `"required": false` that fails is left out and the product
 starts without it.
+
+**`size` and `sha256` are required for every entry** (DEV-365, code.py 0.87+), also for an optional file and
+for a manifest from your own source: the brain refuses the whole install before it downloads a file, and it
+installs nothing without a `manifest_url` (apps before 1.16.0).
 
 - **Sources.** The brain accepts files only from the reviewed `poc` repo:
   `https://raw.githubusercontent.com/buildwithnoknok/poc/main/...` (decided 4 Dec 2026). To try an
@@ -1120,6 +1146,7 @@ valid under an older 1.x schema stays valid.
 
 | Schema | Date | Change |
 |---|---|---|
+| 1.4.0 | 2026-12-23 | DEV-395: optional `noknok`, the oldest release the product runs on |
 | 1.3.0 | 2026-12-13 | DEV-363: `power.supply` no longer required (legacy, still accepted): the manifest holds plain figures, the app rounds |
 | 1.2.0 | 2026-12-10 | DEV-360: `modules_optional`; `address` of a third-party board |
 | 1.1.0 | 2026-12-10 | DEV-214: optional `power` block |
@@ -1168,7 +1195,7 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 GENERATED by `software/tools/build_agent_guide.py` from the docstrings in the brain library (brain-Pico `software/`). Do not edit by hand: fix the docstring and rebuild.
 
-Built from: noknok.py 1.47, noknok_usb.py 1.11, noknok_feeds.py 0.3.1, noknok_thirdparty.py 0.4.0, module registry 2.2.0, third-party registry 1.0.0, poc catalog 2.9.0.
+Built from: noknok.py 1.51, noknok_usb.py 1.11, noknok_feeds.py 0.3.1, noknok_thirdparty.py 0.4.0, module registry 2.2.0, third-party registry 1.0.0, poc catalog 2.9.0.
 
 A product never creates module objects itself. `Conductor.enumerate()` (I2C only) or `enumerate_all()` (I2C + USB) fills one list per module type on the Conductor; an empty list means none was found. Every `read()` can return `None` on a bus hiccup: guard it.
 
@@ -2423,7 +2450,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.3.0 (DEV-363: power.supply no longer required, the app rounds). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.4.0 (DEV-395: optional noknok = the oldest noknok release the product runs on). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -2454,6 +2481,11 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
       "type": "string",
       "enum": ["pico_w", "pico"],
       "description": "DEPRECATED (DEV-268), optional, ignored by the app and the brain. A product runs on any brain that has its `requires` capabilities; old manifests may keep this field."
+    },
+    "noknok": {
+      "type": "string",
+      "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}(\\.[0-9]{1,4})?$",
+      "description": "The oldest noknok release this product runs on, e.g. '2.1' (DEV-395, release-record.md). The brain (code.py 0.89+) refuses the product on an older release, on another major number, and on a brain that does not know its release. Absent = no demand. Older brains ignore the field. Do not use it in catalog products before brains can be brought to a release."
     },
     "requires": {
       "type": "array",

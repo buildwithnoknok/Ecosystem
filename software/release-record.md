@@ -1,0 +1,97 @@
+# Release Record (`release.json`)
+
+A **noknok release** is one tested set with one number: the brain image, CircuitPython and the firmware of every module.
+The **release record** is the file that lists all of its parts. A brain that is brought to release 2.0.0 ends up with
+exactly these parts, and it remembers the number.
+
+> **State, 23 Dec 2026:** the format, the tool and the brain's read and compare functions exist (brain code.py 0.89,
+> `noknok_release` 1.0.0). **No release record is published yet, and no brain installs from one yet.** Until then the
+> brain takes module versions from each module's own [`firmware/index.json`](firmware-index.md), as before.
+
+## The file
+
+Shortened to one entry per list:
+
+```json
+{
+ "format": 1,
+ "noknok": "2.0.0",
+ "circuitpython": "11.0.0",
+ "brain": {
+  "esp32s3": {
+   "version": "0.90",
+   "size": 1700000,
+   "sha256": "<64 hex digits>",
+   "url": "https://github.com/buildwithnoknok/brain-Pico/releases/download/<tag>/<file>"
+  }
+ },
+ "bootloaders": {
+  "CH32V003": {
+   "version": "1.2.0",
+   "layout": 2,
+   "size": 2984,
+   "crc32": "5b0f52d3",
+   "sha256": "<64 hex digits>",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-bootloader/<commit>/firmware/bin/noknok_stage1.bin"
+  }
+ },
+ "modules": {
+  "buzzer": {
+   "bus": "i2c",
+   "version": "3.6.0",
+   "layout": 2,
+   "size": 3048,
+   "crc32": "7a9ab395",
+   "sha256": "<64 hex digits>",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-buzzer/<commit>/firmware/bin/buzzer_firmware.bin"
+  }
+ }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `format` | Version of this file format, `1`. A brain refuses any other. |
+| `noknok` | The release number, always three parts. |
+| `circuitpython` | The oldest CircuitPython this release runs on. |
+| `brain` | One image per platform: `esp32s3`, `pico2w`. Brain code and CircuitPython are one image. |
+| `bootloaders` | The current bootloader per chip family. Matched to a module by `layout`, never by name. |
+| `modules` | Every module type, with the same type names as in the [product manifest](product-manifest.md). |
+| `version` | The version the part reports itself. Modules and bootloaders have three parts, the brain has two or three. |
+| `bus` | `i2c` or `usb` (modules only). |
+| `layout` | The [flash layout](firmware-index.md) the image is linked for. `null` only for USB apps, which have one layout so far. |
+| `size`, `sha256` | Of the file at `url`. A part that does not match is never installed. |
+| `crc32` | Modules and bootloaders only: what the brain's firmware cache compares. |
+| `url` | Must never serve other bytes later: a raw URL with a **commit**, or a GitHub release file with a **tag**. A branch (`main`) or `latest` is refused. |
+
+The whole file stays **under 8 KB**, because the brain reads it in one piece. With today's 7 modules, 2 bootloaders and 2
+brain images it is about 3.8 KB. The signature will be a separate file next to it, `release.json.sig`.
+
+## Rules
+
+- **Within a major number everything stays backward compatible.** Breaking changes come only with a new major.
+- **A newer part is left alone.** A new module with newer firmware than the release keeps it.
+- **The number is written last,** after every part is installed and read back. A power cut before that leaves the old
+  number, and the next try continues with the parts that still differ.
+- **Another flash layout is never installed.** If a module does not say which layout it has, its image is not installed.
+- A brain that was never brought to a release reports `unknown` in `hello.release`. It runs its product as before.
+
+## What a product declares
+
+A product names the oldest release it runs on, `"noknok": "2.1"`. See [`noknok` in the product manifest](product-manifest.md#noknok--the-release-a-product-needs).
+
+## Build and check
+
+Needs Python 3 and git, nothing else.
+
+```
+python software/tools/release_record.py build --release 2.0.0 --circuitpython 11.0.0 --brain esp32s3.json --brain pico2w.json --out software/releases/2.0.0/release.json
+python software/tools/release_record.py check --complete software/releases/2.0.0/release.json
+```
+
+`build` takes every module and bootloader from [`modules.json`](modules.json) at the newest commit of its repository,
+downloads each binary, compares it with its index and writes the record. A `--brain` file holds one image: `platform`,
+`version`, `size`, `sha256`, `url`. `check` downloads every part again and compares size and hashes.
+
+Published records live in `software/releases/<number>/release.json`. A CI job checks each of them on every change, and
+once a week builds a trial record from the current parts.

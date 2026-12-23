@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.3.0 (DEV-363: power.supply no longer required, the app rounds). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.4.0 (DEV-395: optional noknok = the oldest noknok release the product runs on). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -33,6 +33,11 @@
       "type": "string",
       "enum": ["pico_w", "pico"],
       "description": "DEPRECATED (DEV-268), optional, ignored by the app and the brain. A product runs on any brain that has its `requires` capabilities; old manifests may keep this field."
+    },
+    "noknok": {
+      "type": "string",
+      "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}(\\.[0-9]{1,4})?$",
+      "description": "The oldest noknok release this product runs on, e.g. '2.1' (DEV-395, release-record.md). The brain (code.py 0.89+) refuses the product on an older release, on another major number, and on a brain that does not know its release. Absent = no demand. Older brains ignore the field. Do not use it in catalog products before brains can be brought to a release."
     },
     "requires": {
       "type": "array",
