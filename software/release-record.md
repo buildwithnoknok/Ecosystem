@@ -5,8 +5,8 @@ The **release record** is the file that lists all of its parts. A brain that is 
 exactly these parts, and it remembers the number.
 
 > **State, 23 Dec 2026:** the format, the tool and the brain's read and compare functions exist (brain code.py 0.89,
-> `noknok_release` 1.0.0). **No release record is published yet, and no brain installs from one yet.** Until then the
-> brain takes module versions from each module's own [`firmware/index.json`](firmware-index.md), as before.
+> `noknok_release` 1.0.0). Brains with code.py 0.95 install from one (DEV-396).
+> **No release record is published yet.** Until then the brain takes module versions from each module's own [`firmware/index.json`](firmware-index.md), as before.
 
 ## The file
 
