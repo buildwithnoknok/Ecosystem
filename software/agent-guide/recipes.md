@@ -131,7 +131,7 @@ Everything about noknok products is open. A product reaches the noknok app in on
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
 To try it on their own brain first, the maker runs
-`python tools/dev_install.py --manifest <manifest URL or file> --brain <brain address>`
+`python tools/dev_install.py --manifest <raw URL of the pushed manifest> --brain <brain address>`
 (poc repo). The brain needs `NOKNOK_APP_CONTROLS = 1` in its `settings.toml` (brain software 0.81+).
 Nothing is published by that.
 

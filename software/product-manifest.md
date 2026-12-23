@@ -160,6 +160,10 @@ switches to the new slot. A failed required file or a power cut leaves the old p
 never half a product. A file with `"required": false` that fails is left out and the product
 starts without it.
 
+**`size` and `sha256` are required for every entry** (DEV-365, code.py 0.87+), also for an optional file and
+for a manifest from your own source: the brain refuses the whole install before it downloads a file, and it
+installs nothing without a `manifest_url` (apps before 1.16.0).
+
 - **Sources.** The brain accepts files only from the reviewed `poc` repo:
   `https://raw.githubusercontent.com/buildwithnoknok/poc/main/...` (decided 4 Dec 2026). To try an
   unpublished product on your own brain, add your source to its `settings.toml`, e.g.
