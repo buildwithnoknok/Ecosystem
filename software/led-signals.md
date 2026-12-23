@@ -20,9 +20,13 @@ This page is the standard. A device shows these signals once its firmware suppor
 Where you see it:
 
 - **On the brain's own LED.** Boards with an RGB LED show red, or white if the board's colour order is not known.
-- **On LED modules, in red** (noknok LED Button, noknok LEDs), as long as the brain itself is in charge. While a
-  product runs, the LED modules belong to the product: "attention" is then one long red blink at the start, and the
-  repeating blink stays on the brain's own LED.
+- **On LED modules, in red** (noknok LED Button, noknok LEDs), only in these cases:
+  - "waiting" when a module needs an update. During setup the LED modules stay dark.
+  - "busy" only while module firmware is being installed. During the rest of an installation they stay dark.
+  - "attention" as one single red blink (1 s) before the product starts. While the product runs, its LED modules
+    belong to the product and do not keep blinking; only the brain's own LED repeats the signal.
+  - "stopped" and "reset accepted", like the brain's own LED. After a restart "stopped" can take about a minute to
+    appear on them.
 
 "Busy" does not blink on purpose. An installation can hold up the program for a moment, and a blinking LED would
 freeze in any state. A frozen "off" would look healthy in the middle of an installation.
