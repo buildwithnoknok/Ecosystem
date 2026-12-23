@@ -65,7 +65,9 @@ Shortened to one entry per list:
 | `url` | Must never serve other bytes later: a raw URL with a **commit**, or a GitHub release file with a **tag**. A branch (`main`) or `latest` is refused. |
 
 The whole file stays **under 8 KB**, because the brain reads it in one piece. With today's 7 modules, 2 bootloaders and 2
-brain images it is about 3.8 KB. The signature will be a separate file next to it, `release.json.sig`.
+brain images it is about 3.8 KB. The signature is a separate file next to it, `release.json.sig`
+([how it is made](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/signing/README.md)). A brain that asks for
+signatures (`NOKNOK_REQUIRE_SIGNED = 1`, off by default) refuses a record without a good one.
 
 ## Rules
 

@@ -133,6 +133,16 @@ A product from a maker's own source (`NOKNOK_DEV_SOURCES`) is not checked, so pa
 
 **Not for catalog products yet:** no brain can be brought to a release today, so every brain would refuse the product.
 
+## The signature file (`<manifest>.sig`)
+
+A manifest can have a signature next to it, for example `smart-lamp-v1.json.sig`. The manifest itself does not change.
+A brain with `NOKNOK_REQUIRE_SIGNED = 1` (code.py 0.90+, off by default) installs a catalog product only with a good
+signature made by noknok. Every change to a signed manifest, also a space, needs a new signature.
+
+**Makers need no signature:** products from your own source (`NOKNOK_DEV_SOURCES`) install without one.
+Catalog products are not signed yet, so the setting stays off. Details:
+[brain-Pico `tools/signing`](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/signing/README.md).
+
 ## `module_firmware` — a floor, not a pin
 
 ```json
