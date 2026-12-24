@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -83,6 +84,19 @@ one("a missing brain image fails", lambda r: r["brain"].pop("esp32s3"), "esp32s3
 one("a record over 8 KB fails", lambda r: None, "limit", size=8193)
 one("an unknown field fails", lambda r: r.update(note="x"), "unknown field")
 one("a file that is gone fails", lambda r: r["modules"]["knob"].update(url=RAW % ("knob", "b" * 40, "app.bin")), "download failed")
+check("severity, notes and min_app are allowed", bad(lambda r: r.update(
+    severity="security", notes="Closes a gap.", min_app="1.31.0")) == [])
+check("build writes them, and leaves them out when not given", "severity" not in rec and rr.build(
+    "2.0.0", "11.0.0", REG, severity="security")["severity"] == "security")
+one("an unknown severity fails", lambda r: r.update(severity="urgent"), "severity")
+one("too long notes fail", lambda r: r.update(notes="x" * 401), "notes")
+one("a bad min_app fails", lambda r: r.update(min_app="1.31"), "min_app")
+with tempfile.TemporaryDirectory() as d:
+    for n in ("2.9.0", "2.10.0", "3.0.0", "4.0.0", "notes"):
+        os.mkdir(os.path.join(d, n))
+        if n != "4.0.0":                    # a folder without a record does not count
+            open(os.path.join(d, n, "release.json"), "w").close()
+    check("newest.json: the newest of each major", rr.newest(d) == {"format": 1, "newest": ["3.0.0", "2.10.0"]}, rr.newest(d))
 for name, kw in (("a binary that does not match its index is not built", {"size": 1}),
                  ("an index without crc32 is not built", {"crc32": None})):
     reg = {"modules": {"knob": publish("knob2", b"knob firmware", **kw)}}

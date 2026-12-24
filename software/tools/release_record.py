@@ -8,7 +8,7 @@ firmware and the module bootloaders, each with version, size, sha256 and a URL t
 Format and rules: software/release-record.md.
 
   python software/tools/release_record.py build --release 2.0.0 --circuitpython 11.0.0 \\
-         [--brain entry.json ...] --out release.json
+         [--brain entry.json ...] [--severity security] [--notes TEXT] [--min-app 1.31.0] --out release.json
       Reads modules.json, takes each module repo's firmware/index.json at the newest commit of its
       main branch, downloads every binary, checks it against the index and writes the record.
       --brain: one file per platform, {"platform": "esp32s3", "version", "size", "sha256", "url"}.
@@ -17,6 +17,9 @@ Format and rules: software/release-record.md.
       Checks the format and, without --offline, downloads every part and compares size, sha256 and
       crc32. --complete: every module type of modules.json and both brain platforms must be there.
       Exit code 1 on any error.
+
+  python software/tools/release_record.py newest software/releases
+      Writes newest.json: the newest record of each major number, for the noknok app.
 
   Options: --registry PATH (default: modules.json next to this folder)
 
@@ -38,6 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REGISTRY = os.path.join(HERE, "..", "modules.json")
 FORMAT = 1
+MAX_NOTES = 400                             # what is new, shown by the app
 MAX_RECORD = 8 * 1024                       # the brain refuses a bigger one
 PLATFORMS = ("esp32s3", "pico2w")
 RAW_MAIN = re.compile(r"^https://raw\.githubusercontent\.com/([\w.-]+)/([\w.-]+)/main/")
@@ -99,7 +103,7 @@ def part_from_index(name, index_url):
             "crc32": crc, "sha256": hashlib.sha256(data).hexdigest(), "url": url}
 
 
-def build(release, circuitpython, registry, brains=()):
+def build(release, circuitpython, registry, brains=(), severity=None, notes=None, min_app=None):
     jobs = {("modules", t): e["index"] for t, e in registry["modules"].items()}
     for chip, e in registry.get("bootloader", {}).get("stage1", {}).items():
         if isinstance(e, dict) and e.get("index"):
@@ -108,6 +112,7 @@ def build(release, circuitpython, registry, brains=()):
         parts = dict(zip(jobs, ex.map(lambda j: part_from_index(j[1], jobs[j]), jobs)))
     rec = {"format": FORMAT, "noknok": release, "circuitpython": circuitpython,
            "brain": {}, "bootloaders": {}, "modules": {}}
+    rec.update({k: v for k, v in (("severity", severity), ("notes", notes), ("min_app", min_app)) if v})
     for (group, name), p in sorted(parts.items()):
         if group == "modules":
             p = dict({"bus": "usb" if name.startswith("usb_") else "i2c"}, **p)
@@ -139,7 +144,14 @@ def problems(rec, size, registry=None, online=True):
     for k in ("noknok", "circuitpython"):
         if not SEMVER.match(str(rec.get(k))):
             out.append("%s is not a version like 2.0.0" % k)
-    extra = set(rec) - {"format", "noknok", "circuitpython", "brain", "bootloaders", "modules"}
+    if rec.get("severity", "normal") not in ("normal", "security"):
+        out.append("severity must be normal or security")
+    if not isinstance(rec.get("notes", ""), str) or len(rec.get("notes", "")) > MAX_NOTES:
+        out.append("notes must be text of at most %d characters" % MAX_NOTES)
+    if "min_app" in rec and not SEMVER.match(str(rec["min_app"])):
+        out.append("min_app is not a version like 1.31.0")
+    extra = set(rec) - {"format", "noknok", "circuitpython", "brain", "bootloaders", "modules",
+                        "severity", "notes", "min_app"}
     if extra:
         out.append("unknown field(s): %s" % ", ".join(sorted(extra)))
     good = []
@@ -206,6 +218,16 @@ def check_part(w, e):
     return out
 
 
+def newest(folder):
+    """The content of newest.json: the newest published release number of each major."""
+    best = {}
+    for n in os.listdir(folder):
+        if SEMVER.match(n) and os.path.isfile(os.path.join(folder, n, "release.json")):
+            v = tuple(int(x) for x in n.split("."))
+            best[v[0]] = max(best.get(v[0], v), v)
+    return {"format": FORMAT, "newest": ["%d.%d.%d" % best[m] for m in sorted(best, reverse=True)]}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -213,7 +235,11 @@ def main(argv=None):
     b.add_argument("--release", required=True)
     b.add_argument("--circuitpython", required=True)
     b.add_argument("--brain", action="append", default=[])
+    b.add_argument("--severity", choices=("normal", "security"))
+    b.add_argument("--notes")
+    b.add_argument("--min-app")
     b.add_argument("--out", required=True)
+    sub.add_parser("newest").add_argument("folder")
     c = sub.add_parser("check")
     c.add_argument("files", nargs="+")
     c.add_argument("--offline", action="store_true")
@@ -221,12 +247,17 @@ def main(argv=None):
     for p in (b, c):
         p.add_argument("--registry", default=REGISTRY)
     a = ap.parse_args(argv)
+    if a.cmd == "newest":
+        with open(os.path.join(a.folder, "newest.json"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(newest(a.folder)) + "\n")
+        print(newest(a.folder))
+        return 0
     with open(a.registry, encoding="utf-8") as f:
         registry = json.load(f)
     if a.cmd == "build":
         try:
             brains = [json.load(open(p, encoding="utf-8")) for p in a.brain]
-            rec = build(a.release, a.circuitpython, registry, brains)
+            rec = build(a.release, a.circuitpython, registry, brains, a.severity, a.notes, a.min_app)
         except (RecordError, OSError, ValueError, subprocess.SubprocessError) as ex:
             print("NOT BUILT: %s" % ex)
             return 1

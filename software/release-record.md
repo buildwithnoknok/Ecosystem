@@ -54,6 +54,9 @@ Shortened to one entry per list:
 | `format` | Version of this file format, `1`. A brain refuses any other. |
 | `noknok` | The release number, always three parts. |
 | `circuitpython` | The oldest CircuitPython this release runs on. |
+| `severity` | Optional, for the app: `security` = the app shows a stronger notice and may send a notification. Missing = `normal`. |
+| `notes` | Optional, for the app: what is new, plain text, at most 400 characters. |
+| `min_app` | Optional: the oldest noknok app that can start this release, three parts. An older app asks for an app update first. |
 | `brain` | One image per platform: `esp32s3`, `pico2w`. Brain code and CircuitPython are one image. |
 | `bootloaders` | The current bootloader per chip family. Matched to a module by `layout`, never by name. |
 | `modules` | Every module type, with the same type names as in the [product manifest](product-manifest.md). |
@@ -63,6 +66,9 @@ Shortened to one entry per list:
 | `size`, `sha256` | Of the file at `url`. A part that does not match is never installed. |
 | `crc32` | Modules and bootloaders only: what the brain's firmware cache compares. |
 | `url` | Must never serve other bytes later: a raw URL with a **commit**, or a GitHub release file with a **tag**. A branch (`main`) or `latest` is refused. |
+
+The brain ignores the three optional fields. They are part of the signed file, so nobody can turn a release into a
+"security update" on the way.
 
 The whole file stays **under 8 KB**, because the brain reads it in one piece. With today's 7 modules, 2 bootloaders and 2
 brain images it is about 3.8 KB. The signature is a separate file next to it, `release.json.sig`
@@ -95,6 +101,13 @@ python software/tools/release_record.py check --complete software/releases/2.0.0
 downloads each binary, compares it with its index and writes the record. A `--brain` file holds one image: `platform`,
 `version`, `size`, `sha256`, `url`. `check` downloads every part again and compares size and hashes.
 
-Published records live in `software/releases/<number>/release.json`. A CI job checks each of them on every change, and
+Published records live in `software/releases/<number>/release.json`.
+
+**`software/releases/newest.json`** tells the app which record to look at: `{"format": 1, "newest": ["3.0.0", "2.10.0"]}`, the
+newest number of each major. Write it with `release_record.py newest software/releases`, in the same commit as the
+record **and** its signature. It is not signed: a wrong one can hide a release, but the app and the brain only accept
+a record with a good signature and with the number they asked for.
+
+A CI job checks each of them on every change, and
 once a week builds a trial record from the current parts. A second one, `signatures`, checks
 `release.json.sig` with the brain's own code: a wrong signature fails, a missing one is a warning until the real keys exist.
