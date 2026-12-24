@@ -57,6 +57,7 @@ Shortened to one entry per list:
 | `severity` | Optional, for the app: `security` = the app shows a stronger notice and may send a notification. Missing = `normal`. |
 | `notes` | Optional, for the app: what is new, plain text, at most 400 characters. |
 | `min_app` | Optional: the oldest noknok app that can start this release, three parts. An older app asks for an app update first. |
+| `downloads` | Optional: the images a customer copies to the brain **by hand** (recovery, wipe). One entry per content: `platform`, `version`, `tag` of the [brain-Pico release](https://github.com/buildwithnoknok/brain-Pico/releases), `files` (every name it has there), `size`, `sha256`. |
 | `brain` | One image per platform: `esp32s3`, `pico2w`. Brain code and CircuitPython are one image. |
 | `bootloaders` | The current bootloader per chip family. Matched to a module by `layout`, never by name. |
 | `modules` | Every module type, with the same type names as in the [product manifest](product-manifest.md). |
@@ -67,8 +68,11 @@ Shortened to one entry per list:
 | `crc32` | Modules and bootloaders only: what the brain's firmware cache compares. |
 | `url` | Must never serve other bytes later: a raw URL with a **commit**, or a GitHub release file with a **tag**. A branch (`main`) or `latest` is refused. |
 
-The brain ignores the three optional fields. They are part of the signed file, so nobody can turn a release into a
+The brain ignores the optional fields. They are part of the signed file, so nobody can turn a release into a
 "security update" on the way.
+
+A hand-copied image never passes the brain's signature check. That is why its sha256 is in the signed record: a job in
+brain-Pico compares the files on GitHub with it [every day](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/image/README.md#are-the-published-images-still-ours).
 
 The whole file stays **under 8 KB**, because the brain reads it in one piece. With today's 7 modules, 2 bootloaders and 2
 brain images it is about 3.8 KB. The signature is a separate file next to it, `release.json.sig`
@@ -100,7 +104,8 @@ python software/tools/release_record.py check --complete software/releases/2.0.0
 
 `build` takes every module and bootloader from [`modules.json`](modules.json) at the newest commit of its repository,
 downloads each binary, compares it with its index and writes the record. A `--brain` file holds one image: `platform`,
-`version`, `size`, `sha256`, `url`. `check` downloads every part again and compares size and hashes.
+`version`, `size`, `sha256`, `url`. `--downloads downloads.json` adds the hand-copied images; brain-Pico
+`tools/image/check_images.py list` writes that file from the build. `check` downloads every part again and compares size and hashes.
 
 Published records live in `software/releases/<number>/release.json`.
 

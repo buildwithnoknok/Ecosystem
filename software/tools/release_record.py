@@ -48,6 +48,7 @@ PLATFORMS = ("esp32s3", "pico2w")
 RAW_MAIN = re.compile(r"^https://raw\.githubusercontent\.com/([\w.-]+)/([\w.-]+)/main/")
 FIXED = (re.compile(r"^https://raw\.githubusercontent\.com/[\w.-]+/[\w.-]+/[0-9a-f]{40}/[\w./+-]+$"),
          re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/releases/download/(?!latest/)[\w.+-]+/[\w.+-]+$"))
+DOWNLOAD = "https://github.com/buildwithnoknok/brain-Pico/releases/download/%s/%s"
 SEMVER = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
 VERSION = re.compile(r"^\d{1,4}\.\d{1,4}(\.\d{1,4})?$")     # the brain code counts 0.88, 0.89, ...
 
@@ -104,7 +105,7 @@ def part_from_index(name, index_url):
             "crc32": crc, "sha256": hashlib.sha256(data).hexdigest(), "url": url}
 
 
-def build(release, circuitpython, registry, brains=(), severity=None, notes=None, min_app=None):
+def build(release, circuitpython, registry, brains=(), severity=None, notes=None, min_app=None, downloads=()):
     jobs = {("modules", t): e["index"] for t, e in registry["modules"].items()}
     for chip, e in registry.get("bootloader", {}).get("stage1", {}).items():
         if isinstance(e, dict) and e.get("index"):
@@ -124,6 +125,8 @@ def build(release, circuitpython, registry, brains=(), severity=None, notes=None
         if plat in rec["brain"]:
             raise RecordError("brain image %s given twice" % plat)
         rec["brain"][plat] = {k: b.get(k) for k in ("version", "size", "sha256", "url")}
+    if downloads:
+        rec["downloads"] = list(downloads)
     return rec
 
 
@@ -152,7 +155,7 @@ def problems(rec, size, registry=None, online=True):
     if "min_app" in rec and not SEMVER.match(str(rec["min_app"])):
         out.append("min_app is not a version like 1.31.0")
     extra = set(rec) - {"format", "noknok", "circuitpython", "brain", "bootloaders", "modules",
-                        "severity", "notes", "min_app"}
+                        "severity", "notes", "min_app", "downloads"}
     if extra:
         out.append("unknown field(s): %s" % ", ".join(sorted(extra)))
     good = []
@@ -192,6 +195,28 @@ def problems(rec, size, registry=None, online=True):
                 layouts.add(e.get("layout"))
             if len(out) == before:
                 good.append((w, e))
+    files = rec.get("downloads", [])        # DEV-433: images customers copy by hand; the brain ignores this list
+    if not isinstance(files, list):
+        out.append("downloads is not a list")
+        files = []
+    for i, e in enumerate(files):
+        w, before = "downloads %d" % (i + 1), len(out)
+        if not isinstance(e, dict) or set(e) != {"platform", "version", "tag", "files", "size", "sha256"}:
+            out.append(w + ": needs exactly platform, version, tag, files, size, sha256")
+            continue
+        if e["platform"] not in PLATFORMS:
+            out.append(w + ": unknown platform")
+        if not VERSION.match(str(e["version"])):
+            out.append(w + ": bad version")
+        if type(e["size"]) is not int or e["size"] <= 0:
+            out.append(w + ": bad size")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(e["sha256"])):
+            out.append(w + ": bad sha256")
+        names = e["files"] if isinstance(e["files"], list) else []
+        if not names or not all(re.fullmatch(r"[A-Za-z0-9][\w.-]*", str(x)) for x in names + [e["tag"]]):
+            out.append(w + ": bad tag or file name")
+        if len(out) == before:
+            good += [("%s %s" % (w, n), dict(e, url=DOWNLOAD % (e["tag"], n))) for n in names]
     if registry is not None:
         have = rec.get("modules") if isinstance(rec.get("modules"), dict) else {}
         out += ["modules %s: missing" % t for t in sorted(set(registry["modules"]) - set(have))]
@@ -239,6 +264,7 @@ def main(argv=None):
     b.add_argument("--severity", choices=("normal", "security"))
     b.add_argument("--notes")
     b.add_argument("--min-app")
+    b.add_argument("--downloads", action="append", default=[], help="downloads.json of brain-Pico tools/image/check_images.py list")
     b.add_argument("--out", required=True)
     n = sub.add_parser("newest")
     n.add_argument("folder")
@@ -269,7 +295,8 @@ def main(argv=None):
     if a.cmd == "build":
         try:
             brains = [json.load(open(p, encoding="utf-8")) for p in a.brain]
-            rec = build(a.release, a.circuitpython, registry, brains, a.severity, a.notes, a.min_app)
+            downloads = [e for p in a.downloads for e in json.load(open(p, encoding="utf-8"))]
+            rec = build(a.release, a.circuitpython, registry, brains, a.severity, a.notes, a.min_app, downloads)
         except (RecordError, OSError, ValueError, subprocess.SubprocessError) as ex:
             print("NOT BUILT: %s" % ex)
             return 1
@@ -284,6 +311,8 @@ def main(argv=None):
         for g in ("brain", "bootloaders", "modules"):
             for n, e in rec[g].items():
                 print("  %-11s %-13s %s" % (g, n, e["version"]))
+        for e in rec.get("downloads", []):
+            print("  %-11s %-13s %s" % ("downloads", e["platform"], " ".join(e["files"])))
         for p in PLATFORMS:
             if p not in rec["brain"]:
                 print("  note: no brain image for %s" % p)

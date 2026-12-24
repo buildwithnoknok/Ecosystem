@@ -88,6 +88,16 @@ check("severity, notes and min_app are allowed", bad(lambda r: r.update(
     severity="security", notes="Closes a gap.", min_app="1.31.0")) == [])
 check("build writes them, and leaves them out when not given", "severity" not in rec and rr.build(
     "2.0.0", "11.0.0", REG, severity="security")["severity"] == "security")
+HAND = {"platform": "pico2w", "version": "0.99", "tag": "brain-0.99", "files": ["noknok-brain-recovery.uf2"], "size": 5,
+        "sha256": hashlib.sha256(b"image").hexdigest()}
+files[rr.DOWNLOAD % ("brain-0.99", "noknok-brain-recovery.uf2")] = b"image"
+check("DEV-433: images customers copy by hand are allowed", bad(lambda r: r.update(downloads=[dict(HAND)])) == [],
+      bad(lambda r: r.update(downloads=[dict(HAND)])))
+check("build writes them", rr.build("2.0.0", "11.0.0", REG, downloads=[HAND])["downloads"] == [HAND])
+one("a replaced image fails", lambda r: r.update(downloads=[dict(HAND, sha256="0" * 64)]), "sha256 does not match")
+one("an image that is gone fails", lambda r: r.update(downloads=[dict(HAND, files=["x.uf2"])]), "download failed")
+one("a path as a file name fails", lambda r: r.update(downloads=[dict(HAND, files=["../x.uf2"])]), "bad tag or file name")
+one("an image entry with a field too many fails", lambda r: r.update(downloads=[dict(HAND, url="x")]), "needs exactly")
 one("an unknown severity fails", lambda r: r.update(severity="urgent"), "severity")
 one("too long notes fail", lambda r: r.update(notes="x" * 401), "notes")
 one("a bad min_app fails", lambda r: r.update(min_app="1.31"), "min_app")
