@@ -200,6 +200,10 @@ while True:
 - `on_change(callback)` — `callback(changed: dict)` runs when the app changed
   values. It is called **for you, between two of your module reads** (or inside
   `c.sleep()`), never in the middle of one — so it is safe to talk to modules in it.
+- **Is there a date yet?** `noknok.time_valid()` (brain noknok 1.56+) is `False` after power-on and becomes `True`
+  once the brain has internet time or the app sent its time; `noknok.time_source()` says `"ntp"` or `"app"`. The
+  product starts without waiting for either: until then `time.time()` is near the year 2000. Show a sensible
+  state (no date, dashes), never a wrong value. Only the date: time zones and summer time are the clock module's job.
 - `c.sleep(seconds)` — use it instead of `time.sleep()` when your loop idles for
   long stretches. It keeps the app answered meanwhile. A loop that polls modules
   every few tens of ms needs nothing: every module read already services the app.
