@@ -140,7 +140,8 @@ A brain with `NOKNOK_REQUIRE_SIGNED = 1` (code.py 0.90+, off by default) install
 signature made by noknok. Every change to a signed manifest, also a space, needs a new signature.
 
 **Makers need no signature:** products from your own source (`NOKNOK_DEV_SOURCES`) install without one.
-Catalog products are not signed yet, so the setting stays off. Details:
+Catalog products are not signed yet, so the setting stays off. The `signatures` check in poc already fails on a wrong
+signature; a missing one is a warning for now. Details:
 [brain-Pico `tools/signing`](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/signing/README.md).
 
 ## `module_firmware` — a floor, not a pin

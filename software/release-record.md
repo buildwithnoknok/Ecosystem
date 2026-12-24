@@ -96,4 +96,5 @@ downloads each binary, compares it with its index and writes the record. A `--br
 `version`, `size`, `sha256`, `url`. `check` downloads every part again and compares size and hashes.
 
 Published records live in `software/releases/<number>/release.json`. A CI job checks each of them on every change, and
-once a week builds a trial record from the current parts.
+once a week builds a trial record from the current parts. A second one, `signatures`, checks
+`release.json.sig` with the brain's own code: a wrong signature fails, a missing one is a warning until the real keys exist.
