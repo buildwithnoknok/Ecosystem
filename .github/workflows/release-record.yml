@@ -2,7 +2,8 @@
 # DEV-395: release records (software/release-record.md).
 # - the tool's self-test (no network)
 # - a trial record from the parts published right now: every module index must match its binary
-# - every published record in software/releases/: complete, and size + hashes of every part match
+# - every published record in software/releases/: complete, and size + hashes of every part match;
+#   newest.json names them (DEV-227)
 name: release-record
 on:
   push:
@@ -28,4 +29,4 @@ jobs:
       - name: Published records
         run: |
           files=$(find software/releases -name release.json 2>/dev/null || true)
-          if [ -n "$files" ]; then python3 -I software/tools/release_record.py check --complete $files; else echo "no release record published yet"; fi
+          if [ -n "$files" ]; then python3 -I software/tools/release_record.py check --complete $files && python3 -I software/tools/release_record.py newest software/releases --check; else echo "no release record published yet"; fi

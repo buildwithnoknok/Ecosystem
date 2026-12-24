@@ -97,6 +97,11 @@ with tempfile.TemporaryDirectory() as d:
         if n != "4.0.0":                    # a folder without a record does not count
             open(os.path.join(d, n, "release.json"), "w").close()
     check("newest.json: the newest of each major", rr.newest(d) == {"format": 1, "newest": ["3.0.0", "2.10.0"]}, rr.newest(d))
+    check("newest --check: no file = fails", rr.main(["newest", d, "--check"]) == 1)
+    rr.main(["newest", d])
+    check("newest --check: the written file is good", rr.main(["newest", d, "--check"]) == 0)
+    os.remove(os.path.join(d, "3.0.0", "release.json"))
+    check("newest --check: it names a record that is not there = fails", rr.main(["newest", d, "--check"]) == 1)
 for name, kw in (("a binary that does not match its index is not built", {"size": 1}),
                  ("an index without crc32 is not built", {"crc32": None})):
     reg = {"modules": {"knob": publish("knob2", b"knob firmware", **kw)}}

@@ -90,7 +90,8 @@ A product names the oldest release it runs on, `"noknok": "2.1"`. See [`noknok` 
 
 ## Build and check
 
-Needs Python 3 and git, nothing else.
+A real release comes out of the workflow [`brain-release`](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/image/README.md#release-of-the-whole-set-dev-227)
+of brain-Pico, which builds the brain images and calls this tool. By hand it needs Python 3 and git, nothing else.
 
 ```
 python software/tools/release_record.py build --release 2.0.0 --circuitpython 11.0.0 --brain esp32s3.json --brain pico2w.json --out software/releases/2.0.0/release.json
@@ -105,7 +106,7 @@ Published records live in `software/releases/<number>/release.json`.
 
 **`software/releases/newest.json`** tells the app which record to look at: `{"format": 1, "newest": ["3.0.0", "2.10.0"]}`, the
 newest number of each major. Write it with `release_record.py newest software/releases`, in the same commit as the
-record **and** its signature. It is not signed: a wrong one can hide a release, but the app and the brain only accept
+record **and** its signature; CI fails when it does not match the folders (`newest ... --check`). It is not signed: a wrong one can hide a release, but the app and the brain only accept
 a record with a good signature and with the number they asked for.
 
 A CI job checks each of them on every change, and

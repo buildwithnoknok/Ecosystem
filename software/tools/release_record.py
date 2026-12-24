@@ -18,8 +18,9 @@ Format and rules: software/release-record.md.
       crc32. --complete: every module type of modules.json and both brain platforms must be there.
       Exit code 1 on any error.
 
-  python software/tools/release_record.py newest software/releases
+  python software/tools/release_record.py newest software/releases [--check]
       Writes newest.json: the newest record of each major number, for the noknok app.
+      --check: writes nothing, exit code 1 if the file there does not name the published records.
 
   Options: --registry PATH (default: modules.json next to this folder)
 
@@ -239,7 +240,9 @@ def main(argv=None):
     b.add_argument("--notes")
     b.add_argument("--min-app")
     b.add_argument("--out", required=True)
-    sub.add_parser("newest").add_argument("folder")
+    n = sub.add_parser("newest")
+    n.add_argument("folder")
+    n.add_argument("--check", action="store_true")
     c = sub.add_parser("check")
     c.add_argument("files", nargs="+")
     c.add_argument("--offline", action="store_true")
@@ -247,6 +250,15 @@ def main(argv=None):
     for p in (b, c):
         p.add_argument("--registry", default=REGISTRY)
     a = ap.parse_args(argv)
+    if a.cmd == "newest" and a.check:
+        try:
+            with open(os.path.join(a.folder, "newest.json"), encoding="utf-8") as f:
+                there = json.load(f)
+        except (OSError, ValueError) as ex:
+            there = "not readable: %s" % ex
+        good = there == newest(a.folder)
+        print("newest.json: %s" % ("OK" if good else "FAIL\n  is %s\n  should be %s" % (there, newest(a.folder))))
+        return 0 if good else 1
     if a.cmd == "newest":
         with open(os.path.join(a.folder, "newest.json"), "w", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(newest(a.folder)) + "\n")
