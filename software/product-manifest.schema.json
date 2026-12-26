@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.4.0 (DEV-395: optional noknok = the oldest noknok release the product runs on). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.5.0 (DEV-403: optional network = the internet hosts the product contacts). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -50,6 +50,13 @@
       "uniqueItems": true,
       "items": { "type": "string", "enum": ["internet"] },
       "description": "What the customer's home must provide that is not a module (DEV-281). 'internet' = the product reads public data over the home Wi-Fi (it imports noknok_feeds): the app tells the customer 'needs your home Wi-Fi' and the brain works offline-safe without it. Unlike `requires` this is information for people and the app, the brain never refuses a product because of it. validate_product.py requires 'internet' when the script imports noknok_feeds."
+    },
+    "network": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 8,
+      "items": { "type": "string", "maxLength": 80, "pattern": "^([a-z0-9-]+\\.)+[a-z]{2,}$" },
+      "description": "The internet hosts the product contacts, as plain host names (DEV-403), e.g. ['api.open-meteo.com']. Includes the hosts of the noknok_feeds providers it uses. For the human review and the product page; the brain cannot enforce it. validate_product.py flags a host in the code that is not listed here."
     },
     "power": {
       "type": "object",

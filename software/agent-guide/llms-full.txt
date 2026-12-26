@@ -643,6 +643,54 @@ For a **role-based** product instead, read
 
 ---
 
+## What a product can reach, and how it is reviewed
+
+**A product is trusted code.** CircuitPython has no sandbox: `product.py` runs with the same rights as the
+brain's own software. It could read the saved WiFi password and the setup code, change the brain's stored
+values and use the network. Nothing on the device stops it. A customer is protected by two things only: a
+person reads the product before it is published, and noknok then signs exactly those files.
+
+So write your product so that a reader sees at once what it does.
+
+**Stay inside this:**
+
+- Use the modules through `c` and your own settings through `c.settings`.
+- Public data comes from `noknok_feeds` (above).
+- Keep state in memory. Do not write files.
+
+**Leave this alone.** A product has no reason to touch it, and the validator points the reviewer at it:
+
+- the saved WiFi details (`wifi.json`, `settings.toml`) and the data folder `/data`
+- the brain's Store (`noknok.store()`) and `microcontroller.nvm`
+- the brain's own setup, update and pairing code, and names starting with `_`
+- running code from text (`exec`, `eval`, `compile`, `__import__`): refused
+
+**Say which hosts you contact.** List every internet host in the manifest, including the ones behind the
+`noknok_feeds` providers you use:
+
+```json
+"needs": ["internet"],
+"network": ["api.open-meteo.com", "geocoding-api.open-meteo.com"]
+```
+
+| Provider | Hosts |
+| --- | --- |
+| `departures` | `transport.opendata.ch` |
+| `weather` | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
+| `power_price` | `api.energy-charts.info` |
+
+**How the review works.** `python tools/validate_product.py <id>` (poc repo) prints `ERROR` (must be fixed),
+`WARNING` and `REVIEW` lines. `REVIEW` means a person looks, not that the product is refused: say in your pull
+request why your product needs it. The reviewer's checklist is public:
+[`poc/docs/product-review.md`](https://github.com/buildwithnoknok/poc/blob/main/docs/product-review.md).
+Every new version is reviewed again.
+
+**Testing your own product.** You need no review and no signature for your own brain: add your source to the
+brain's `settings.toml` (`NOKNOK_DEV_SOURCES`, see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain))
+and use `tools/dev_install.py`. Only do this with code you wrote or have read. It gets the same full access.
+
+---
+
 ## Logic test: a new product = a `test_*` function
 
 **Every product in the catalog has a logic test** in the poc repo, and the pull request check
@@ -683,7 +731,8 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
    the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets /
    dynamic imports or code from strings: `__import__`, `importlib`, `exec`, `eval`, `compile`)
    and the picture. Python 3 standard library only, works offline after the first run. The
-   same check runs on every pull request; WARNINGs are for the human reviewer.
+   same check runs on every pull request; WARNINGs and REVIEW lines are for the human reviewer
+   (see [What a product can reach](#what-a-product-can-reach-and-how-it-is-reviewed)).
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
    (`--fix-hashes`); `module_firmware` declares a `min` per module type.
    Optional, recommended: the **`power` block** (the product's plain power figures; the app rounds them to the charger it recommends), computed from
@@ -812,6 +861,7 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 | --- | --- | --- |
 | `requires` | no | Brain capabilities the product needs beyond I2C (DEV-268): `usb_host` (a USB host port, for USB modules), `i2c_b` (a second I2C bus), `ble`, `files` (installs a multi-file product, code.py 0.65+). Leave it out and it is derived: `usb_host` when `modules_required` has a `usb_*` module, `files` when `files[]` has more than one entry, else nothing. The brain reports what it has in `hello.capabilities` (code.py 0.49+); the app does not send the WiFi details to a brain that lacks a need, and the brain refuses `provision` with reason `brain_lacks`. A written list that leaves out `usb_host` while a USB module is required is a validator error. |
 | `noknok` | no | The oldest noknok release the product runs on, e.g. `"2.1"` (schema 1.4.0, DEV-395). See [`noknok`](#noknok--the-release-a-product-needs). **Do not use it in catalog products yet.** |
+| `network` | no | The internet hosts the product contacts, as plain host names (schema 1.5.0, DEV-403), e.g. `["api.open-meteo.com"]`, including those of the `noknok_feeds` providers it uses. It is for the human review and the product page: the brain cannot enforce it. `validate_product.py` flags a host in the code that is missing here (a flag, not an error). |
 | `needs` | no | What the customer's home must provide that is not a module (DEV-281): `["internet"]` = the product reads public data over the home Wi-Fi (bus departures, weather, power price). The app shows "needs your home Wi-Fi" on the product page. Unlike `requires` the brain never refuses a product because of `needs`: it is information, and a product must keep working (show "no data") when the network is away. `validate_product.py` makes `needs: ["internet"]` mandatory when the script imports `noknok_feeds`. |
 | `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
 | `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
@@ -1164,6 +1214,7 @@ valid under an older 1.x schema stays valid.
 
 | Schema | Date | Change |
 |---|---|---|
+| 1.5.0 | 2026-12-26 | DEV-403: optional `network`, the internet hosts a product contacts |
 | 1.4.0 | 2026-12-23 | DEV-395: optional `noknok`, the oldest release the product runs on |
 | 1.3.0 | 2026-12-13 | DEV-363: `power.supply` no longer required (legacy, still accepted): the manifest holds plain figures, the app rounds |
 | 1.2.0 | 2026-12-10 | DEV-360: `modules_optional`; `address` of a third-party board |
@@ -2468,7 +2519,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/software/product-manifest.schema.json",
   "title": "noknok Product Manifest",
-  "$comment": "Schema version 1.4.0 (DEV-395: optional noknok = the oldest noknok release the product runs on). History: product-manifest.md, section Schema versions.",
+  "$comment": "Schema version 1.5.0 (DEV-403: optional network = the internet hosts the product contacts). History: product-manifest.md, section Schema versions.",
   "description": "Schema for a noknok product manifest (poc/manifests/*.json). A manifest declares everything the noknok app needs to provision a product onto a Pico brain: which modules are required, which firmware to flash, and which product.py to install. See authoring-products.md for the full guide.",
   "type": "object",
   "additionalProperties": false,
@@ -2516,6 +2567,13 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/Ecosystem/main/softwar
       "uniqueItems": true,
       "items": { "type": "string", "enum": ["internet"] },
       "description": "What the customer's home must provide that is not a module (DEV-281). 'internet' = the product reads public data over the home Wi-Fi (it imports noknok_feeds): the app tells the customer 'needs your home Wi-Fi' and the brain works offline-safe without it. Unlike `requires` this is information for people and the app, the brain never refuses a product because of it. validate_product.py requires 'internet' when the script imports noknok_feeds."
+    },
+    "network": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 8,
+      "items": { "type": "string", "maxLength": 80, "pattern": "^([a-z0-9-]+\\.)+[a-z]{2,}$" },
+      "description": "The internet hosts the product contacts, as plain host names (DEV-403), e.g. ['api.open-meteo.com']. Includes the hosts of the noknok_feeds providers it uses. For the human review and the product page; the brain cannot enforce it. validate_product.py flags a host in the code that is not listed here."
     },
     "power": {
       "type": "object",

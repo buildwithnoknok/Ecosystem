@@ -450,6 +450,54 @@ For a **role-based** product instead, read
 
 ---
 
+## What a product can reach, and how it is reviewed
+
+**A product is trusted code.** CircuitPython has no sandbox: `product.py` runs with the same rights as the
+brain's own software. It could read the saved WiFi password and the setup code, change the brain's stored
+values and use the network. Nothing on the device stops it. A customer is protected by two things only: a
+person reads the product before it is published, and noknok then signs exactly those files.
+
+So write your product so that a reader sees at once what it does.
+
+**Stay inside this:**
+
+- Use the modules through `c` and your own settings through `c.settings`.
+- Public data comes from `noknok_feeds` (above).
+- Keep state in memory. Do not write files.
+
+**Leave this alone.** A product has no reason to touch it, and the validator points the reviewer at it:
+
+- the saved WiFi details (`wifi.json`, `settings.toml`) and the data folder `/data`
+- the brain's Store (`noknok.store()`) and `microcontroller.nvm`
+- the brain's own setup, update and pairing code, and names starting with `_`
+- running code from text (`exec`, `eval`, `compile`, `__import__`): refused
+
+**Say which hosts you contact.** List every internet host in the manifest, including the ones behind the
+`noknok_feeds` providers you use:
+
+```json
+"needs": ["internet"],
+"network": ["api.open-meteo.com", "geocoding-api.open-meteo.com"]
+```
+
+| Provider | Hosts |
+| --- | --- |
+| `departures` | `transport.opendata.ch` |
+| `weather` | `api.open-meteo.com`, `geocoding-api.open-meteo.com` |
+| `power_price` | `api.energy-charts.info` |
+
+**How the review works.** `python tools/validate_product.py <id>` (poc repo) prints `ERROR` (must be fixed),
+`WARNING` and `REVIEW` lines. `REVIEW` means a person looks, not that the product is refused: say in your pull
+request why your product needs it. The reviewer's checklist is public:
+[`poc/docs/product-review.md`](https://github.com/buildwithnoknok/poc/blob/main/docs/product-review.md).
+Every new version is reviewed again.
+
+**Testing your own product.** You need no review and no signature for your own brain: add your source to the
+brain's `settings.toml` (`NOKNOK_DEV_SOURCES`, see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain))
+and use `tools/dev_install.py`. Only do this with code you wrote or have read. It gets the same full access.
+
+---
+
 ## Logic test: a new product = a `test_*` function
 
 **Every product in the catalog has a logic test** in the poc repo, and the pull request check
@@ -490,7 +538,8 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
    the script (parses, size, SPDX header, no direct network (use `noknok_feeds`) / file writes / settings.toml / secrets /
    dynamic imports or code from strings: `__import__`, `importlib`, `exec`, `eval`, `compile`)
    and the picture. Python 3 standard library only, works offline after the first run. The
-   same check runs on every pull request; WARNINGs are for the human reviewer.
+   same check runs on every pull request; WARNINGs and REVIEW lines are for the human reviewer
+   (see [What a product can reach](#what-a-product-can-reach-and-how-it-is-reviewed)).
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
    (`--fix-hashes`); `module_firmware` declares a `min` per module type.
    Optional, recommended: the **`power` block** (the product's plain power figures; the app rounds them to the charger it recommends), computed from

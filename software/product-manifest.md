@@ -91,6 +91,7 @@ under `manifests/`, and are listed in `catalog.json`, which the app fetches firs
 | --- | --- | --- |
 | `requires` | no | Brain capabilities the product needs beyond I2C (DEV-268): `usb_host` (a USB host port, for USB modules), `i2c_b` (a second I2C bus), `ble`, `files` (installs a multi-file product, code.py 0.65+). Leave it out and it is derived: `usb_host` when `modules_required` has a `usb_*` module, `files` when `files[]` has more than one entry, else nothing. The brain reports what it has in `hello.capabilities` (code.py 0.49+); the app does not send the WiFi details to a brain that lacks a need, and the brain refuses `provision` with reason `brain_lacks`. A written list that leaves out `usb_host` while a USB module is required is a validator error. |
 | `noknok` | no | The oldest noknok release the product runs on, e.g. `"2.1"` (schema 1.4.0, DEV-395). See [`noknok`](#noknok--the-release-a-product-needs). **Do not use it in catalog products yet.** |
+| `network` | no | The internet hosts the product contacts, as plain host names (schema 1.5.0, DEV-403), e.g. `["api.open-meteo.com"]`, including those of the `noknok_feeds` providers it uses. It is for the human review and the product page: the brain cannot enforce it. `validate_product.py` flags a host in the code that is missing here (a flag, not an error). |
 | `needs` | no | What the customer's home must provide that is not a module (DEV-281): `["internet"]` = the product reads public data over the home Wi-Fi (bus departures, weather, power price). The app shows "needs your home Wi-Fi" on the product page. Unlike `requires` the brain never refuses a product because of `needs`: it is information, and a product must keep working (show "no data") when the network is away. `validate_product.py` makes `needs: ["internet"]` mandatory when the script imports `noknok_feeds`. |
 | `brain_type` | no | **Deprecated** (DEV-268), ignored. It named a board (`pico_w`) instead of a need, which would have hidden every product from another brain (ESP32-S3, RDM-24). Old manifests may keep it; the validator warns. |
 | `setup_pattern` | yes | Controlled vocabulary describing bus topology, **not** free text. I2C-only products are `"Setup 1 (I2C only)"`; anything using a USB module is a Setup 2/2b/3 variant. See the schema `enum`. |
@@ -443,6 +444,7 @@ valid under an older 1.x schema stays valid.
 
 | Schema | Date | Change |
 |---|---|---|
+| 1.5.0 | 2026-12-26 | DEV-403: optional `network`, the internet hosts a product contacts |
 | 1.4.0 | 2026-12-23 | DEV-395: optional `noknok`, the oldest release the product runs on |
 | 1.3.0 | 2026-12-13 | DEV-363: `power.supply` no longer required (legacy, still accepted): the manifest holds plain figures, the app rounds |
 | 1.2.0 | 2026-12-10 | DEV-360: `modules_optional`; `address` of a third-party board |
