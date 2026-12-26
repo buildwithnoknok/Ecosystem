@@ -3963,6 +3963,7 @@ SOURCE: https://raw.githubusercontent.com/buildwithnoknok/poc/main/manifests/bus
       "min": "2.1.0"
     }
   },
+  "network": ["transport.opendata.ch"],
   "files": [
     {
       "dest": "product.py",
