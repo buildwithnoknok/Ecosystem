@@ -337,7 +337,7 @@ brain, and a later version of the brain software may leave the module out:
 These modules were part of brain images before code.py 0.129. They left so that the image keeps room for new features and
 security fixes: it must fit a fixed place in the brain's memory.
 
-A module in neither list: do not count on it. A library in plain Python can always come with your product as an extra
+A module in none of these lists: do not count on it. A library in plain Python can always come with your product as an extra
 file (`files[]` in the manifest).
 
 ---
