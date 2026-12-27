@@ -320,15 +320,22 @@ brain, and a later version of the brain software may leave the module out:
 
 | For | Modules |
 |---|---|
-| Sound without a module | `audiocore` `audiomixer` `audiomp3` `audiopwmio` `audiobusio` `synthio` and the other `audio...` modules |
-| Screens on the brain's own pins | `displayio` `terminalio` `vectorio` `bitmaptools` `gifio` `jpegio` `framebufferio` and the other display modules |
-| Fast number arrays | `ulab` |
 | Parts on the brain's own pins | `analogbufio` `bitbangio` `countio` `keypad` `onewireio` `pulseio` `rotaryio` `rp2pio` `sdcardio` `touchio` |
-| Other | `i2ctarget` `msgpack` `rainbowio` `usb_hid` `usb_midi` |
+| Other | `aesio` `alarm` `rainbowio` `usb_hid` `usb_midi` |
 
-**On no noknok brain:** the web workflow (`circuitpython.local`), `floppyio`, `imagecapture`, `picodvi`, `picogame`,
-`qrio`, `rgbmatrix`, `usb_audio`, `usb_video`, `_eve`. They were part of the brain image before code.py 0.128. They left
-so that the image keeps room for new features and security fixes: it must fit a fixed place in the brain's memory.
+**On no noknok brain:**
+
+| For | Modules | Use instead |
+|---|---|---|
+| Sound without a module | `audiocore` `audiomixer` `audiomp3` `audiopwmio` `audiobusio` `synthio` and the other `audio...` modules | noknok Buzzer |
+| Screens on the brain's own pins | `displayio` `terminalio` `vectorio` `bitmaptools` `gifio` `jpegio` `framebufferio` and the other display modules | noknok Display, or a supported Qwiic / Stemma QT display board (next section) |
+| Fast number arrays | `ulab` | plain Python lists, `array` |
+| Other | `atexit` `floppyio` `i2ctarget` `imagecapture` `msgpack` `picodvi` `picogame` `qrio` `rgbmatrix` `usb_audio` `usb_video` `warnings` `_eve`, the web workflow (`circuitpython.local`) | |
+
+**This means: a speaker, or an Adafruit screen that needs `displayio`, wired directly to the brain does not work.**
+
+These modules were part of brain images before code.py 0.129. They left so that the image keeps room for new features and
+security fixes: it must fit a fixed place in the brain's memory.
 
 A module in neither list: do not count on it. A library in plain Python can always come with your product as an extra
 file (`files[]` in the manifest).
