@@ -310,6 +310,9 @@ modules in the first table runs on every noknok brain.**
 | Drivers for Qwiic / Stemma QT boards | `adafruit_bus_device` `adafruit_pixelbuf` |
 | Network | `ipaddress` `socketpool` `ssl` `wifi` |
 
+In every brain, but not allowed in a catalog product: `socketpool`, `ssl` and `microcontroller` (the product check refuses
+them; use them only in your own product on your own brain).
+
 You rarely need them: `noknok` covers the modules, `noknok_feeds` public data, `noknok_thirdparty` other boards.
 
 **Parts that may be missing on some brains, no promise.** A product that imports one of these may not run on every noknok
