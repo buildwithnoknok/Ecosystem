@@ -296,6 +296,42 @@ product must keep running when the board does not answer.
 
 ---
 
+## CircuitPython modules: what every noknok brain has
+
+A noknok brain runs CircuitPython, but not every module of CircuitPython is in every brain. **A product that uses only the
+modules in the first table runs on every noknok brain.**
+
+**Guaranteed on every noknok brain:**
+
+| For | Modules |
+|---|---|
+| Python basics | `array` `binascii` `collections` `errno` `gc` `hashlib` `io` `json` `math` `os` `random` `re` `select` `struct` `sys` `time` `traceback` `zlib` |
+| Pins the brain does not use itself | `analogio` `board` `busio` `digitalio` `microcontroller` `neopixel_write` `pwmio` `supervisor` |
+| Drivers for Qwiic / Stemma QT boards | `adafruit_bus_device` `adafruit_pixelbuf` |
+| Network | `ipaddress` `socketpool` `ssl` `wifi` |
+
+You rarely need them: `noknok` covers the modules, `noknok_feeds` public data, `noknok_thirdparty` other boards.
+
+**Parts that may be missing on some brains, no promise.** A product that imports one of these may not run on every noknok
+brain, and a later version of the brain software may leave the module out:
+
+| For | Modules |
+|---|---|
+| Sound without a module | `audiocore` `audiomixer` `audiomp3` `audiopwmio` `audiobusio` `synthio` and the other `audio...` modules |
+| Screens on the brain's own pins | `displayio` `terminalio` `vectorio` `bitmaptools` `gifio` `jpegio` `framebufferio` and the other display modules |
+| Fast number arrays | `ulab` |
+| Parts on the brain's own pins | `analogbufio` `bitbangio` `countio` `keypad` `onewireio` `pulseio` `rotaryio` `rp2pio` `sdcardio` `touchio` |
+| Other | `i2ctarget` `msgpack` `rainbowio` `usb_hid` `usb_midi` |
+
+**On no noknok brain:** the web workflow (`circuitpython.local`), `floppyio`, `imagecapture`, `picodvi`, `picogame`,
+`qrio`, `rgbmatrix`, `usb_audio`, `usb_video`, `_eve`. They were part of the brain image before code.py 0.128. They left
+so that the image keeps room for new features and security fixes: it must fit a fixed place in the brain's memory.
+
+A module in neither list: do not count on it. A library in plain Python can always come with your product as an extra
+file (`files[]` in the manifest).
+
+---
+
 ## Third-party boards (Qwiic / Stemma QT)
 
 A product can also use ready-made Qwiic (SparkFun) / Stemma QT (Adafruit) boards next to noknok modules. The brain
