@@ -130,9 +130,11 @@ Everything about noknok products is open. A product reaches the noknok app in on
   reviewer builds that from your source (poc README, "Precompiled products").
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
-To try it on their own brain first, the maker runs
+To try it on their own brain first, the maker pairs the computer with the brain once, names their
+GitHub source in the brain's settings, and then runs
 `python tools/dev_install.py --manifest <raw URL of the pushed manifest> --brain <brain address>`
-(poc repo). The brain needs `NOKNOK_APP_CONTROLS = 1` in its `settings.toml` (brain software 0.81+).
+(poc repo). Every step, and a quick way to try a change without a push:
+[own-product.md](https://github.com/buildwithnoknok/Ecosystem/blob/main/software/own-product.md).
 Nothing is published by that.
 
 After the automatic checks a person from the noknok team reads the script, because it will

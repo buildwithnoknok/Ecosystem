@@ -219,6 +219,7 @@ Power cycle: enumerate() → modules back at 0x7F → each re-assigned its old a
 
 ## 9. Related Documentation
 
+- [Build your own product on your brain](own-product.md) — step by step: pair your computer, install your own script, go back
 - [Authoring a noknok Product](authoring-products.md) — how to build a new product (manifest + product.py)
 - [Maker agent guide](agent-guide/README.md) — one file a maker's AI agent loads to build a product (`llms.txt`, generated `llms-full.txt` and module API reference, DEV-174)
 - [Third-party board registry](thirdparty-boards.json) — the supported Qwiic / Stemma QT boards (DEV-251); how to use them: [Authoring, third-party boards](authoring-products.md#third-party-boards-qwiic--stemma-qt)

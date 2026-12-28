@@ -170,9 +170,11 @@ Everything about noknok products is open. A product reaches the noknok app in on
   reviewer builds that from your source (poc README, "Precompiled products").
 - **Without GitHub:** the noknok upload page, linked from the poc README.
 
-To try it on their own brain first, the maker runs
+To try it on their own brain first, the maker pairs the computer with the brain once, names their
+GitHub source in the brain's settings, and then runs
 `python tools/dev_install.py --manifest <raw URL of the pushed manifest> --brain <brain address>`
-(poc repo). The brain needs `NOKNOK_APP_CONTROLS = 1` in its `settings.toml` (brain software 0.81+).
+(poc repo). Every step, and a quick way to try a change without a push:
+[own-product.md](https://github.com/buildwithnoknok/Ecosystem/blob/main/software/own-product.md).
 Nothing is published by that.
 
 After the automatic checks a person from the noknok team reads the script, because it will
@@ -732,9 +734,8 @@ request why your product needs it. The reviewer's checklist is public:
 [`poc/docs/product-review.md`](https://github.com/buildwithnoknok/poc/blob/main/docs/product-review.md).
 Every new version is reviewed again.
 
-**Testing your own product.** You need no review and no signature for your own brain: add your source to the
-brain's `settings.toml` (`NOKNOK_DEV_SOURCES`, see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain))
-and use `tools/dev_install.py`. Only do this with code you wrote or have read. It gets the same full access.
+**Testing your own product.** You need no review and no signature for your own brain: pair your computer with it,
+allow your source, and install with `tools/dev_install.py`, step by step in [`own-product.md`](own-product.md). Only do this with code you wrote or have read. It gets the same full access.
 
 ---
 
@@ -1017,10 +1018,9 @@ installs nothing without a `manifest_url` (apps before 1.16.0).
 
 - **Sources.** The brain accepts files only from the reviewed `poc` repo:
   `https://raw.githubusercontent.com/buildwithnoknok/poc/main/...` (decided 4 Dec 2026). To try an
-  unpublished product on your own brain, add your source to its `settings.toml`, e.g.
-  `NOKNOK_DEV_SOURCES = "https://raw.githubusercontent.com/<you>/poc/"` (needs USB access to the
-  brain) and `NOKNOK_APP_CONTROLS = 1` (brain software 0.81+: allows a product switch over the network;
-  set it back to 0 when done), then use `tools/dev_install.py`.
+  unpublished product on your own brain, add your source to its `settings.toml`
+  (`NOKNOK_DEV_SOURCES = "https://raw.githubusercontent.com/<you>/"`, needs USB access to the brain), pair
+  your computer with it and use `tools/dev_install.py`: [own-product.md](own-product.md).
 - **Importing a helper.** The product runs from its slot folder, which is first on the import path:
   `import my_helper` finds `my_helper.py` / `my_helper.mpy`. A data file is read next to the
   script: `open(__file__.rsplit("/", 1)[0] + "/stops.json")`. Read only — never write files.

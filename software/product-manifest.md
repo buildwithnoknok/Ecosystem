@@ -200,10 +200,9 @@ installs nothing without a `manifest_url` (apps before 1.16.0).
 
 - **Sources.** The brain accepts files only from the reviewed `poc` repo:
   `https://raw.githubusercontent.com/buildwithnoknok/poc/main/...` (decided 4 Dec 2026). To try an
-  unpublished product on your own brain, add your source to its `settings.toml`, e.g.
-  `NOKNOK_DEV_SOURCES = "https://raw.githubusercontent.com/<you>/poc/"` (needs USB access to the
-  brain) and `NOKNOK_APP_CONTROLS = 1` (brain software 0.81+: allows a product switch over the network;
-  set it back to 0 when done), then use `tools/dev_install.py`.
+  unpublished product on your own brain, add your source to its `settings.toml`
+  (`NOKNOK_DEV_SOURCES = "https://raw.githubusercontent.com/<you>/"`, needs USB access to the brain), pair
+  your computer with it and use `tools/dev_install.py`: [own-product.md](own-product.md).
 - **Importing a helper.** The product runs from its slot folder, which is first on the import path:
   `import my_helper` finds `my_helper.py` / `my_helper.mpy`. A data file is read next to the
   script: `open(__file__.rsplit("/", 1)[0] + "/stops.json")`. Read only — never write files.

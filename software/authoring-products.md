@@ -539,9 +539,8 @@ request why your product needs it. The reviewer's checklist is public:
 [`poc/docs/product-review.md`](https://github.com/buildwithnoknok/poc/blob/main/docs/product-review.md).
 Every new version is reviewed again.
 
-**Testing your own product.** You need no review and no signature for your own brain: add your source to the
-brain's `settings.toml` (`NOKNOK_DEV_SOURCES`, see [`product-manifest.md`](product-manifest.md#files--what-gets-installed-on-the-brain))
-and use `tools/dev_install.py`. Only do this with code you wrote or have read. It gets the same full access.
+**Testing your own product.** You need no review and no signature for your own brain: pair your computer with it,
+allow your source, and install with `tools/dev_install.py`, step by step in [`own-product.md`](own-product.md). Only do this with code you wrote or have read. It gets the same full access.
 
 ---
 
