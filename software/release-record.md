@@ -116,4 +116,4 @@ a record with a good signature and with the number they asked for.
 
 A CI job checks each of them on every change, and
 once a week builds a trial record from the current parts. A second one, `signatures`, checks
-`release.json.sig` with the brain's own code: a wrong signature fails, a missing one is a warning until the real keys exist.
+`release.json.sig` with the brain's own code: a wrong or missing signature fails.
