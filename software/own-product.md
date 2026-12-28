@@ -100,6 +100,20 @@ For quick tries, run the script straight from the console: `Ctrl-C`, any key, `C
 You see its `print` output and its errors at once. `Ctrl-C` stops it. Nothing is saved: after a restart the installed
 product runs again. The app does not reach the brain during such a try, and there is no WiFi. It works for a product of one file.
 
+**Or edit the file on the brain.** The file then stays there, WiFi and app connection work, and you need no push:
+
+1. In the console: `import noknok; print(noknok.set_usb_drive(True)); print(noknok.store().get("pslot")["n"])`. The last line
+   is the active folder: 0 = `data/p0`, 1 = `data/p1`. It can change with every install. Unplug and plug in: the drive `CIRCUITPY` appears.
+2. **First stop the product** (`Ctrl-C`, any key, until you see `>>>`), then copy your file over `product.py` in that folder and
+   eject the drive. If the product runs while you copy, the brain can restart in the middle, read a half-written file and stop the
+   product after three tries (alert E6). Then unplug and plug in.
+3. Press `Ctrl-D` at `>>>`: your version starts. Repeat steps 2 and 3 for every change.
+4. When you are done, set `NOKNOK_USB_DRIVE = 0` in `settings.toml` and add the line `NOKNOK_SLOT_CHECK = 0`, eject, unplug and plug in.
+   Without that line the brain takes your file for a damaged one and downloads the original again.
+
+The app still shows the name and the settings page of the product that was installed. Installing a product, or a newer version of it, replaces
+your file. For a product that should stay, use step 5, and take the `NOKNOK_SLOT_CHECK` line out again.
+
 Without a brain at all: the simulator, see [Logic test](authoring-products.md#logic-test-a-new-product--a-test_-function).
 
 ## 7. Your phone and your product
