@@ -588,7 +588,7 @@ Details: [`poc/tools/sim/README.md`](https://github.com/buildwithnoknok/poc/blob
    (see [What a product can reach](#what-a-product-can-reach-and-how-it-is-reviewed)).
 3. Manifest `files[].url` point at raw `main` URLs, `size` / `sha256` are current
    (`--fix-hashes`); `module_firmware` declares a `min` per module type.
-   Optional, recommended: the **`power` block** (the product's plain power figures; the app rounds them to the charger it recommends), computed from
+   Optional, recommended: the **`power` block** (the product's plain power figures; the app rounds them to the charger it recommends, and always asks for 5 V / 3 A or USB-PD, 15 W or more, when there is a USB module), computed from
    the modules, never typed by hand. With the Ecosystem repo cloned next to poc, from the Ecosystem
    root: `python software/tools/power_block.py --write ../poc/manifests/<product>.json`. Run it again
    when the product's modules change. Spec: [`product-manifest.md`, `power`](product-manifest.md).

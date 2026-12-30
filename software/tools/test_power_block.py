@@ -46,13 +46,13 @@ def block(m, reg=REG):
 
 class PowerBlock(unittest.TestCase):
     def test_smart_lamp_maxi_example(self):
-        # product-manifest.md worked example: 0.51 A typ, 1.19 A peak -> 5 V / 2 A, PD recommended
+        # product-manifest.md worked example: 0.51 A typ, 1.19 A peak -> 5 V / 3 A, PD recommended (USB module, DEV-486)
         b = block(MAXI)
         self.assertEqual(b["typ_a"], 0.51)
         self.assertEqual(b["peak_a"], 1.19)
         self.assertEqual(b["min_v"], 4.75)
         self.assertNotIn("supply", b)                                    # DEV-363: the app rounds
-        self.assertEqual(pb.recommend(b["peak_a"], pb.has_usb_module(MAXI)), {"v": 5, "a": 2, "pd": "recommended"})
+        self.assertEqual(pb.recommend(b["peak_a"], pb.has_usb_module(MAXI)), {"v": 5, "a": 3, "pd": "recommended"})
         self.assertIs(b["estimate"], True)
         self.assertIn("registry %s" % REG["registry_version"], b["computed_from"])
 
@@ -72,10 +72,10 @@ class PowerBlock(unittest.TestCase):
         self.assertEqual(block({"modules_required": b, "modules_optional": d}),
                          block({"modules_required": b + d}))
 
-    def test_usb_module_gets_at_least_2_a(self):
+    def test_usb_module_gets_at_least_3_a(self):
         m = {"modules_required": [{"type": "usb_leds_16x", "count": 1}]}
         r = pb.recommend(block(m)["peak_a"], pb.has_usb_module(m))
-        self.assertEqual(r["a"], 2)
+        self.assertEqual(r["a"], 3)
         self.assertEqual(r["pd"], "recommended")
 
     def test_above_3_a_needs_pd(self):
@@ -89,7 +89,7 @@ class PowerBlock(unittest.TestCase):
         for peak, usb, a, pd in ((0.1, False, 1, "no"), (0.8, False, 1, "no"), (0.81, False, 1.5, "no"),
                                  (1.2, False, 1.5, "no"), (1.21, False, 2, "no"), (1.6, False, 2, "no"),
                                  (1.61, False, 3, "no"), (2.4, False, 3, "no"), (2.41, False, 3.5, "required"),
-                                 (0.3, True, 2, "recommended"), (2.0, True, 3, "recommended"),
+                                 (0.3, True, 3, "recommended"), (2.0, True, 3, "recommended"),
                                  (3.0, True, 4, "required")):
             with self.subTest(peak=peak, usb=usb):
                 self.assertEqual(pb.recommend(peak, usb), {"v": 5, "a": a, "pd": pd})

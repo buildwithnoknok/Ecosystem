@@ -367,7 +367,7 @@ to reset from the app. The brain never reads this field.
 > [`modules.json`](modules.json). The brain does not read this block.
 
 A product declares its power figures, so the app can tell the customer which charger to use
-("Use a USB-C charger with 5 V / 2 A or more"). The manifest holds the **plain figures** of its modules,
+("Use a USB-C charger with 5 V / 3 A or USB-PD, 15 W or more"). The manifest holds the **plain figures** of its modules,
 with no margin and no rounding (DEV-363, schema 1.3.0); the app rounds them up (see *Where rounding
 happens* below). The block is **computed**, not hand-written: the
 generator [`tools/power_block.py`](tools/power_block.py) adds up the module values for the product's
@@ -401,10 +401,17 @@ Run `--write` again whenever the product's modules change, and bump the product'
 
 **Where rounding happens (DEV-363).** In the **app**, never in the manifest, and not in the brain (it does
 not read this block, ADR-008). The app recommends a 5 V charger of `peak_a` x 1.25, rounded up to
-1 / 1.5 / 2 / 3 A, and **at least 2 A when the product has a USB module** (`usb_*` in `modules_required` or
-`modules_optional`: the PicoHub powers its USB port only from a 1.5 A charger, 2 A keeps a margin); above
-3 A rounded up to 0.5 A steps. USB Power Delivery: required above 3 A, recommended with a USB module, else
-not needed. The app writes the words. Reference implementation and its table:
+1 / 1.5 / 2 / 3 A; above 3 A rounded up to 0.5 A steps. USB Power Delivery (USB-PD): required above 3 A,
+recommended with a USB module, else not needed.
+
+**A product with a USB module** (`usb_*` in `modules_required` or `modules_optional`) gets at least
+**"USB-C charger with 5 V / 3 A or USB-PD, 15 W or more"**, however little it draws (DEV-486). The reason is not the
+current it uses: on a plain 5 V charger the PicoHub powers its USB port only if the charger *announces* at least
+1.5 A over USB-C. The amps printed on a charger are not what it announces. A tester's 5 V / 2 A charger left the
+LEDs 16x dark, a 5 V / 3 A one worked at once (this is the probable cause, it was not measured). A charger with an older USB-A socket cannot be relied on for this.
+The rule lives in the app: a manifest needs no change for it.
+
+The app writes the words. Reference implementation and its table:
 `recommend()` in [`tools/power_block.py`](tools/power_block.py) (tested in `tools/test_power_block.py`).
 
 **Module values** live in [`modules.json`](modules.json) (registry 2.2.0+) as an optional `power`

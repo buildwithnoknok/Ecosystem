@@ -22,8 +22,9 @@ Rules (product-manifest.md):
   peak_a  brain + sum(module peak x count), rounded UP to 0.01 A
   (DEV-363) no `supply` any more: the charger recommendation is the app's job. recommend() below is
           the reference of the rule the app uses (product-manifest.md, "Where rounding happens"):
-          a = peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A; at least 2 A with a USB module
-          (the PicoHub powers its USB port only from a 1.5 A charger: 2 A keeps a margin);
+          a = peak_a x 1.25 rounded up to 1 / 1.5 / 2 / 3 A; 3 A with a USB module (DEV-486:
+          the PicoHub powers its USB port only from a charger that ANNOUNCES at least 1.5 A on
+          USB-C, and many "5 V / 2 A" chargers do not; one with 5 V / 3 A or USB-PD does);
           above 3 A: rounded up to 0.5 A steps. pd = required above 3 A, recommended with a USB
           module, else no. --check accepts a manifest that still carries an old `supply`.
   estimate  true when any value used is not measured (measured = null), or a module type has
@@ -44,7 +45,7 @@ DEFAULT_REGISTRY = os.path.join(HERE, "..", "modules.json")
 DEFAULT_THIRDPARTY = os.path.join(HERE, "..", "thirdparty-boards.json")
 USB_FLOOR_V = 4.75
 STEPS_A = (1, 1.5, 2, 3)
-USB_MIN_A = 2
+USB_MIN_A = 3          # DEV-486
 
 
 def _up(ma, step_ma=10):
