@@ -433,7 +433,7 @@ top-level `brain_power`, added once per product. Third-party boards (DEV-251) ca
 
 **Worked example, Smart Lamp Maxi** (LEDs 16x, LED Button, Knob, Buzzer, Display): typical 0.05 + 0.35
 + 0.07 + 0.02 + 0.01 + 0.005 = **0.51 A**; peak 0.25 + 0.63 + 0.15 + 0.05 + 0.01 + 0.10 = **1.19 A**;
-1.19 x 1.25 = 1.49 A, so the recommendation is **5 V / 2 A**, USB-PD recommended, `estimate: true`.
+1.19 x 1.25 = 1.49 A, which would round to 2 A; the USB module raises it to **5 V / 3 A**, USB-PD recommended, `estimate: true`.
 Note for products with a USB module on the PicoHub: on a charger without USB-PD, the hub powers its
 USB port only if the charger advertises at least 1.5 A, so such a product cannot run on a 0.5 A
 supply at all.
