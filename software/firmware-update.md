@@ -109,8 +109,19 @@ only repeat *bench SWD* reflash of an already-programmed module is: catch the wi
 "off = healthy" keeps finished products dark in normal use. The "go" is a Conductor broadcast
 (I2C general-call `0x00`) once all modules are enumerated and ready — a "booting → ready" cue.
 
-**Read protection:** noknok modules ship **unprotected** — firmware is open (MIT), so RDPR
-only adds bench-recovery friction. A protected board just needs one `minichlink -p` first.
+**Read protection: always off.** noknok firmware is open (MIT), so protection hides nothing, and a
+**protected module is bricked by a bootloader update** (its first 4 KB cannot be written). When you
+program a module yourself:
+
+1. **WCH-LinkUtility:** select **"Disable MCU Code Read-Protect"** before programming. The other choice,
+   "Enable MCU Code Read-Protect", protects the chip without any message.
+2. **Check every board after programming:** WCH-LinkUtility shows "Read Protect: Disable", or
+   `minichlink -i` shows "Read protection: disabled" (`USER/RDPR` ends in `5aa5`).
+3. **A protected board** (also many factory-new chips): remove the protection with `minichlink -p`. This
+   **erases the whole chip**, so flash the module's full image afterwards. There is no way to do this over I2C.
+
+The brain checks too: module apps answer [`0xB5` GET_PROTECTION](readme.md#get_protection-0xb5), and a module that
+is protected, or cannot say, gets no bootloader update. Its application updates run as usual.
 
 **Bench restore without a Pico (SWD):** flash ONE combined 16 KB image = stage-0@`0x0000` + stage-1@`0x0400` +
 app@`0x1400` + metadata@`0x3FC0` `{magic 0xB007C0DE, app_len, zlib.crc32(app)}` (little-endian) — `mk_full.py` in the bootloader repo builds exactly this —

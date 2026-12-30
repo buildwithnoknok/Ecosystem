@@ -131,7 +131,8 @@ Command bytes **`0xB0` through `0xBF` are reserved ecosystem-wide** for standard
 | `GET_DIAGNOSTIC` | `0xB2` | write, then read | USB bootloader only — DEV-12 boot-decision diagnostic. |
 | `GET_UID` | `0xB3` | write, then read 8 bytes | **Bootloader only** (`0x7E`): the chip UID, same bytes and order as the enumeration reply, so a module parked in its bootloader can be matched to the type it enumerated as. See [bootloader-update.md](bootloader-update.md). |
 | `GET_ID` | `0xB4` | write, then read 10 bytes | ADR-005: the same 10 bytes as the enumeration reply (`[UID×8][TYPE][CRC8]`, CRC-8 poly `0x07`), answerable at any time in the assigned state, latched in the I²C ISR at STOP like `0xB1`. **Apps** (DEV-21): Buzzer 3.6.0, Knob 2.4.0, LED Button 2.5.0, Display 0.8.0, PicoHub 0.4.0 and later. **Stage-1 bootloader at `0x7E`:** V003 stage-1 1.3.0 (DEV-22, served since 4 Dec 2026, v1.6.0) answers it - TYPE is the type of the last installed app, kept in word 3 of the metadata page and preserved across ERASE (`0` = unknown). V003 stage-1 1.2.0 and the served X035 stage-1 1.0.0 do **not** answer `0xB4`; such a parked module is identified by `0xB3` GET_UID plus the brain's saved state. The X035 stage-1 1.1.0 is withdrawn for now (DEV-317). The V003 apps carry it in a 20-byte header `{"NKA1","V003",2,version,type}` at app base + `0x100`; the PicoHub app reports its fixed type `0x07`. `0xB1` and `PROTOCOL_VERSION` stay unchanged. |
-| *reserved* | `0xB5`–`0xBF` | — | Reserved for future standard commands. Do not use. |
+| `GET_PROTECTION` | `0xB5` | write, then read 3 bytes | Is the module's flash read-protected? Answer `[0xB5, state, state ^ 0xFF]`: `0x01` = not protected, `0x02` = protected. Anything else, or no answer, means **unknown**. Asked before a bootloader (stage-1) update, see [below](#get_protection-0xb5). **Apps:** Buzzer 3.7.0, Knob 2.5.0, LED Button 2.6.0, Display 0.9.0 and later. The bootloader at `0x7E`, the PicoHub and the USB modules do not answer it. |
+| *reserved* | `0xB6`–`0xBF` | — | Reserved for future standard commands. Do not use. |
 
 ### `GET_VERSION` (`0xB1`) — mandatory for all modules
 
@@ -158,6 +159,23 @@ After the read, the module returns to its normal read behaviour (its status/data
 **Semantic versioning:** firmware versions follow [semver](https://semver.org) — `MAJOR.MINOR.PATCH`. The version reported here **must equal** the `version` in that module's `firmware/index.json`; that equality is what lets the Conductor decide whether an update is needed without downloading the binary first. When the reported version differs from the published one, the Conductor triggers the I²C-bootloader OTA flash. The source-file header and the places a version must be kept in sync are specified in [Firmware File Header & Versioning Standard](firmware-header.md).
 
 **Firmware implementation notes (CH32V003):** the command is recognised in the `DEV_ASSIGNED` state. Receiving `0xB1` sets a one-shot `version_pending` latch **inside the I²C ISR at the STOP condition** — the same place the `0x1D` assign command is handled — so the very next read returns the version bytes race-free (no dependency on the main loop running first). `PROTOCOL_VERSION` and `FW_VERSION_{MAJOR,MINOR,PATCH}` are `#define`d at the top of each module's firmware and kept equal to the `version` in its `firmware/index.json`.
+
+### `GET_PROTECTION` (`0xB5`)
+
+A CH32V003 with read protection on refuses writes to its first 4 KB of flash. That is where the bootloader lives, so a **bootloader (stage-1) update bricks a protected module**; only a WCH-LinkE brings it back. Application updates work on a protected chip.
+
+1. The brain **writes** one byte: `0xB5`.
+2. The brain **reads 3 bytes**: `[0xB5, state, state ^ 0xFF]`.
+
+| Reply | Meaning | Bootloader update | Application update |
+|---|---|---|---|
+| `B5 01 FE` | not read-protected | yes | yes |
+| `B5 02 FD` | read-protected | **no**, alert E11 | yes |
+| anything else, or none | unknown (older firmware, PicoHub, USB module) | **no** | yes |
+
+The echo and the inverted byte are there because older firmware answers an unknown command with its normal status bytes. The brain asks right before the update and never remembers the answer.
+
+**Firmware implementation notes (CH32V003):** latch `0xB5` in the I²C ISR at STOP, like `0xB1`. Answer `0x01` only if **both** are true: `FLASH->OBR` bit `RDPRT` is 0 (the state now) and the option byte `OB->RDPR` reads `0x5AA5` (the state after the next reset). Entering the bootloader is a reset, so a protection that is set but not active yet would brick the module too. Do not add `0xB5` to a chip family where this was not checked on a real protected chip: no answer is the safe answer.
 
 ---
 
@@ -209,6 +227,7 @@ Power cycle: enumerate() → modules back at 0x7F → each re-assigned its old a
 | Enumeration response | 10 bytes (UID + type + CRC8) |
 | Standard system commands | `0xB0`–`0xBF` reserved ecosystem-wide |
 | Version reporting | `GET_VERSION` (`0xB1`) → 4 bytes `[protocol, major, minor, patch]` from apps; the bootloader at `0x7E` appends a 5th byte, the flash layout id (stage-1 ≥ 1.2.0) |
+| Read protection | `GET_PROTECTION` (`0xB5`) → 3 bytes `[0xB5, state, state ^ 0xFF]`, from the CH32V003 apps; only "not protected" allows a bootloader update |
 | Identity at any time | `GET_ID` (`0xB4`) → the 10-byte enumeration reply `[UID×8][TYPE][CRC8]`, from the apps (released). From the stage-1 bootloader at `0x7E` with V003 stage-1 1.3.0 (v1.6.0); stage-1 1.2.0 / X035 1.0.0 do not answer it (ADR-005) |
 | Bootloader | frozen 1 KB stage-0 + field-updatable 4 KB stage-1 (layout 2); apps linked at `0x1400` |
 | App health | IWDG ~2 s + clear `0x200007F8` on address assignment — mandatory, and enforced: stage-1 ≥ 1.2.0 arms the IWDG before the jump, first kick due within ~2 s |

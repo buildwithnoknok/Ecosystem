@@ -195,7 +195,7 @@ Footprint: **`noknok:noknok_FlashPads_I2C-module_1x3_M2.5`**
 - 3 round Ø1.5 mm SMD pads, **2.54 mm pitch**, on the **bottom side**, copper + soldermask only (no paste), **ENIG finish** for repeated pogo contact.
 - Pin order: **1 = GND, 2 = SWIO, 3 = VCC**.
 - The CH32V003 uses WCH **single-wire** debug (SWIO only); reset/halt is handled in-protocol by the WCH-LinkE, so **no RST or SWCLK pad is needed**.
-- Recovery of a read-protected / factory chip: `minichlink -p` over SWIO (clears RDPR + mass-erase), then flash. **noknok modules ship read-protection OFF** (firmware is open/MIT; RDPR only adds bench-recovery friction).
+- Recovery of a read-protected / factory chip: `minichlink -p` over SWIO (clears RDPR + mass-erase), then flash. **noknok modules ship read-protection OFF** (firmware is open/MIT; a protected module is bricked by a bootloader update, see [firmware-update.md](../software/firmware-update.md)).
 
 ### **Orientation key (the embedded mounting hole)**
 The flashing footprint **embeds one of the board's two M2.5 mounting holes** (at the part origin), at a fixed offset from the pads. This:

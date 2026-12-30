@@ -55,6 +55,7 @@ Additions to the [firmware-update](firmware-update.md) table. Fixed ecosystem-wi
 | Reserved no-init RAM | top 16 B, `0x200007F0`–`0x200007FF`, kept out of every linker's stack: `…F0` handoff cell (app → bootloader), `…F4` stage-0 install-attempt counter, `…F8` app boot-attempt counter |
 | `VERIFY_STAGE1` | bootloader command `0x06` — same payload as `VERIFY`, arms a stage-1 update |
 | `GET_VERSION` | `0xB1` — now answered by the **bootloader at `0x7E`** as well as by every app |
+| `GET_PROTECTION` | `0xB5` — app only, asked before a stage-1 update ([readme.md](readme.md#get_protection-0xb5)) |
 | `GET_UID` | `0xB3` — bootloader only; 8-byte chip UID, same bytes/order as the enumeration reply |
 | Stage-1 image header | 16 B at image offset `0x100`: `{"NKS1", base, layout, version}` |
 
@@ -96,7 +97,9 @@ Display v0.4.0 (identical ~20-line block in each).
 ### 3a. Status LED on PD1: the app turns SWD off itself (CH32V003, decided 22 Nov 2026)
 
 > **Rolled back 8 Dec 2026 (DEV-351): the served V003 stage-1 is 1.2.0.** A module with read protection on is bricked by a stage-1 update, so 1.3.0 stays unpublished until the protection check (DEV-359) is in place. It is not part of system v1.6.0. The behaviour below is that of stage-1 V003 **1.3.0** (DEV-22, ADR-012).
-> Never read-protect a module (WCH-LinkUtility: "Disable MCU Code Read-Protect").
+> Never read-protect a module (WCH-LinkUtility: "Disable MCU Code Read-Protect"; rule and check:
+> [firmware-update.md](firmware-update.md)). The brain asks the app `0xB5` before a stage-1 update and sends it only to a
+> module that says "not protected" ([readme.md](readme.md#get_protection-0xb5)).
 
 PD1 is both the SWD pin (SWIO) and the status LED. Stage-1 (V003 1.3.0, DEV-22) does **not** touch
 SDI or PD1 when it starts a valid app: stage-1 has no automatic rollback, an app is OTA-fixable.
