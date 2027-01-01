@@ -207,6 +207,10 @@ while True:
 - `c.sleep(seconds)` — use it instead of `time.sleep()` when your loop idles for
   long stretches. It keeps the app answered meanwhile. A loop that polls modules
   every few tens of ms needs nothing: every module read already services the app.
+- **A product that freezes restarts by itself** (brain 0.139+): when it gives no sign of life for 8 s, no module read and
+  no `c.sleep()`, the brain restarts it and counts a strike. A script that waits on purpose is recognised and left alone
+  (`time.sleep(30)` in the loop keeps working), but it is then not guarded. So wait with `c.sleep()`, and put long work
+  into `with noknok.long_step():`. Details: brain-Pico README, "When a product freezes".
 - Persistence is handled for you: values are written to the brain's runtime Store
   only when changed and only after 5 s without further changes (a knob turn is
   dozens of changes per second — never a flash write each). They survive power
