@@ -675,6 +675,7 @@ function render() {
     document.getElementById('sinkBox').style.display = on ? 'block' : 'none';
     if (on) { const v = +p.sink || 0; document.getElementById('sink').value = v; document.getElementById('sinkVal').textContent = v ? `${v} mm` : '0 mm (normal)'; } }
   document.getElementById('remove').disabled = selId===null && !selLogo;
+  syncDownloads();
 }
 
 function boxSizeText() {   // outer size of the box's bounding rectangle (5 mm cells + gap + wall on each side)
@@ -1923,6 +1924,7 @@ const mat = new THREE.MeshStandardMaterial({ color:0x59d3a4, metalness:0.1, roug
 let mesh3d = null, currentSTL = null;          // currentSTL is ALWAYS the print layout (for download)
 let printBuf = null, asmBuf = null, previewMode = 'assembled', boxH = 0;
 let printFront = null, printBack = null;       // the two covers on their own (print-oriented), for separate export
+let boxKey = null;                             // layoutKey() of the layout the generated box was built from; null = no box
 (function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
 
 function show3D(on) {
@@ -2092,7 +2094,28 @@ async function toggleBoards() {
   renderBoards();
 }
 
+// Everything the box is built from, as one string: the saved design plus the boards' own data (the live list can
+// change a board after Generate). Lists are sorted, so removing something and putting it back gives the same string.
+function layoutKey() {
+  const d = serializeDesign(); delete d.autoBox; delete d.logoDismissed;   // they only steer the editor
+  d.placed = placed.map(p => ({ ...p, board: MODULES[p.key] }));
+  return JSON.stringify(Object.entries(d).map(([k, v]) => [k, Array.isArray(v) ? v.map(q => JSON.stringify(q)).sort() : v]));
+}
+// The cover downloads only work while the generated box matches the layout. A lid or lamp shade is the same for every
+// layout, so after the first box those buttons only follow which domes are in the design.
+function syncDownloads() {
+  const ready = boxKey !== null && boxKey === layoutKey();
+  for (const id of ['download','dlTop','dlBottom']) document.getElementById(id).disabled = !ready;
+  document.getElementById('staleNote').hidden = boxKey === null || ready;
+  if (!asmBuf) return;
+  const domes = domesInDesign(), hasDome = domes.length > 0, hasSeat = domes.some(k => DOMES[k].seat);   // the diffuser rests on the seat (ø44 only)
+  const show = (ids, on) => { for (const id of ids) { const b = document.getElementById(id); b.style.display = on ? 'block' : 'none'; b.disabled = !on; } };
+  show(['dlDome','dlDomeHoney'], hasDome);
+  show(['dlDiffuser','dlMushStem','dlMushCap','dlMushDiff','dlFlute','dlFluteDiff','dlFacet','dlFacetDiff','dlRocketBody','dlRocketNose','dlStars','dlCar','dlHeroHead','dlHeroFace','dlHeroBody','dlHeroAsm','dlEgg'], hasSeat);   // lamp shades exist for the ø44 (16x) bayonet only
+}
+
 async function generate() {
+  const key = layoutKey(); boxKey = null;   // taken before the build, so a change during it also counts
   try {
     setStatus('generating box…');
     const asm = await buildBox(); await breathe();
@@ -2101,21 +2124,9 @@ async function generate() {
     const pr = printLayout(asm); printBuf = toSTL(pr.front, pr.back); currentSTL = printBuf;
     printFront = pr.front; printBack = pr.back; await breathe();
     show3D(true); renderPreview();
-    document.getElementById('download').disabled = false;
-    document.getElementById('dlTop').disabled = false;
-    document.getElementById('dlBottom').disabled = false;
-    const hasDome = placed.some(p => MODULES[p.key].top && MODULES[p.key].top.type==='dome_mount');
-    for (const id of ['dlDome','dlDomeHoney']) {
-      document.getElementById(id).style.display = hasDome ? 'block' : 'none';
-      document.getElementById(id).disabled = !hasDome;
-    }
-    const hasSeat = domesInDesign().some(k => DOMES[k].seat);   // the diffuser rests on the seat (ø44 only)
-    document.getElementById('dlDiffuser').style.display = hasSeat ? 'block' : 'none';
-    document.getElementById('dlDiffuser').disabled = !hasSeat;
-    for (const id of ['dlMushStem','dlMushCap','dlMushDiff','dlFlute','dlFluteDiff','dlFacet','dlFacetDiff','dlRocketBody','dlRocketNose','dlStars','dlCar','dlHeroHead','dlHeroFace','dlHeroBody','dlHeroAsm','dlEgg']) {   // lamp shades exist for the ø44 (16x) bayonet only
-      document.getElementById(id).style.display = hasSeat ? 'block' : 'none'; document.getElementById(id).disabled = !hasSeat; }
+    boxKey = key; syncDownloads();
     setStatus(`box ${boxH.toFixed(1)} mm tall · ${placed.length} modules · STL ready (${(currentSTL.byteLength/1024).toFixed(0)} KB)`);
-  } catch(e) { console.error(e); setStatus('generate error: ' + e.message); }
+  } catch(e) { console.error(e); syncDownloads(); setStatus('generate error: ' + e.message); }
 }
 window.addEventListener('resize', () => { if (renderer.domElement.style.display!=='none') {
   renderer.setSize(viewEl.clientWidth, viewEl.clientHeight); camera.aspect=viewEl.clientWidth/viewEl.clientHeight; camera.updateProjectionMatrix(); } });
@@ -2211,7 +2222,7 @@ document.querySelectorAll('#labelSide button').forEach(b => b.addEventListener('
 }));
 function syncEdgeUI() { document.getElementById('edgeR').value = edgeR;
   document.getElementById('edgeRVal').textContent = edgeR ? edgeR.toFixed(1) + ' mm' : 'off (square)'; }
-document.getElementById('edgeR').addEventListener('input', (e) => { edgeR = +e.target.value; syncEdgeUI(); });
+document.getElementById('edgeR').addEventListener('input', (e) => { edgeR = +e.target.value; syncEdgeUI(); render(); });
 syncEdgeUI();
 document.getElementById('labelSize').addEventListener('input', (e) => {
   labelSize = +e.target.value; document.getElementById('labelSizeVal').textContent = labelSize.toFixed(1);

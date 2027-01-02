@@ -14,7 +14,8 @@ const stub = () => { const own = {}; const p = new Proxy(function () {}, {
 
 const EXPORTS = ['MODULES', 'BOX', 'GRID', 'loadDesign', 'buildBox', 'printLayout', 'toSTL', 'boardModels', 'findCollisions',
   'boundaryWalls', 'applyList', 'loadList', 'meshIndex', 'insideMesh', 'loc', 'innerBlocked', 'mountProblem',
-  'placeWallFeature', 'setSink', 'serializeDesign', 'modOf', 'footprint', 'featMid', 'KEYCAP', 'WELL', 'keycapGeom', 'render', 'keycapWell'];
+  'placeWallFeature', 'setSink', 'serializeDesign', 'modOf', 'footprint', 'featMid', 'KEYCAP', 'WELL', 'keycapGeom', 'render', 'keycapWell',
+  'generate', 'addModule'];
 // ref = a git revision of main.js to load instead of the working copy (for before/after comparison)
 // fetchStub = what the page's fetch() does; default: no internet, so the built-in list is used
 export async function loadTool(ref, fetchStub = async () => { throw new Error('offline'); }) {
@@ -22,7 +23,7 @@ export async function loadTool(ref, fetchStub = async () => { throw new Error('o
                   : readFileSync(ROOT + 'main.js', 'utf8');
   const has = EXPORTS.filter(n => src.includes(`function ${n}(`) || new RegExp(`const ${n}\\b`).test(src));
   const tail = `\nglobalThis.__tool = { ${has.join(', ')},
-    setCovers: (f, b) => { asmFront = f; asmBack = b; }, status: () => statusEl.textContent,
+    setCovers: (f, b) => { asmFront = f; asmBack = b; }, status: () => statusEl.textContent, el: (id) => document.getElementById(id),
     state: () => ({ placed, holes, latches, dtMale, dtFemale, openings, vents, feet, ears, inner, hooks, logos, region }) };`;
   const names = [...new Set(['OrbitControls', 'STLLoader', ...[...src.matchAll(/THREE\.(\w+)/g)].map(m => m[1])])];
   const out = await build({ stdin: { contents: src + tail, resolveDir: ROOT, sourcefile: 'main.js' }, bundle: true, write: false,
