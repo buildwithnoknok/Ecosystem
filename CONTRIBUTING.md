@@ -65,7 +65,7 @@ The noknok app is not open source. Use **Share report**, or open an issue in Eco
 3. Keep to one topic per pull request.
 4. Open the pull request. Say what you changed, why, and how you tested it. If you could not test on real hardware, say so.
 
-Contributions are published under the licence of the repository: see its `LICENSE` file.
+Contributions are published under the licence of the part you change: usually the repository's `LICENSE` file, unless the file or its folder's README says otherwise (the housing configurator is MIT).
 
 ## Make your own product
 
