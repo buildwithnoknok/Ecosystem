@@ -592,7 +592,7 @@ function render() {
   const wg = el('g', {}, svg), owners = segOwners();
   for (const [gx,gy,s] of boundaryWalls()) {
     const [x1,y1,x2,y2] = wallXY(gx,gy,s), key = `${gx},${gy},${s}`, own = owners.get(key);
-    el('line', { x1,y1,x2,y2, stroke:'transparent', 'stroke-width':3.5, 'data-wall':key, style:'cursor:pointer' }, wg);
+    el('line', { x1,y1,x2,y2, stroke:'transparent', 'stroke-width':2*WALL_REACH, 'data-wall':key, style:'cursor:pointer' }, wg);
     el('line', { x1,y1,x2,y2, stroke: own ? COL[own.mode] : 'var(--accent)', 'stroke-width': own ? 1.9 : 0.9, 'pointer-events':'none' }, wg);
   }
   const outerMark = (key, fn) => { if (inner.has(key)) return; const [ , , s] = key.split(','), c = featMid(key);
@@ -740,11 +740,43 @@ function placeWallFeature(seg, t = 0.5, mode = wallMode) {
   }
   return `⚠ ${FEAT_NAME[mode]} needs ${SPAN*GRID} mm of straight wall (${SPAN} segments of ${GRID} mm) — this wall is too short here`;
 }
+// Wall or cell? Every outer wall has an invisible click strip that reaches WALL_REACH to each side. In a 5 mm cell
+// with walls around it the strips would leave almost nothing of the cell (issue #19), so a cell that a click would
+// add / remove keeps more of itself. Returns the wall segment that a click at mm (x, y) means, or '' = the cell.
+const WALL_REACH = 1.75, WALL_REACH_TIGHT = 1.0;   // mm
+function wallAt(mm) {
+  const gx = Math.floor(mm.x/GRID), gy = Math.floor(mm.y/GRID), k = ck(gx,gy), inBox = region.has(k);
+  const fx = mm.x - gx*GRID, fy = mm.y - gy*GRID, dist = { N:GRID-fy, S:fy, E:GRID-fx, W:fx }, OPP = { N:'S', S:'N', E:'W', W:'E' };
+  const onGrid = gx>=0 && gy>=0 && gx<VBW/GRID && gy<VBH/GRID, toggles = cellMode === 'box' && onGrid && !requiredCells().has(k);
+  const walls = new Set(boundaryWalls().map(w => w.join(','))), owners = segOwners();
+  const mine = Object.keys(NB).map(s => [inBox ? `${k},${s}` : `${ck(gx+NB[s][0], gy+NB[s][1])},${OPP[s]}`, dist[s]]).filter(([seg]) => walls.has(seg));
+  const reach = (seg) => {
+    if (!toggles || owners.has(seg)) return WALL_REACH;               // nothing else to click here / a feature to remove
+    const [x, y, s] = seg.split(','), [ax, ay] = ALONG[s];
+    const short = ![seg, `${+x - ax},${+y - ay},${s}`].some(f => featSegs(f).every(q => walls.has(q)));   // too short for any feature
+    if (short && !inBox) return 0;
+    return short || mine.length > 1 ? WALL_REACH_TIGHT : WALL_REACH; };
+  return mine.filter(([seg, d]) => d < reach(seg)).sort((a, b) => a[1] - b[1]).map(([seg]) => seg)[0] || '';
+}
+// A second click at the same spot undoes the first one, also where the first click made a wall right under the pointer.
+const SAME_SPOT = 0.6;   // mm, about 2 px
+let lastCell = null;     // the cell of the previous click: { k, x, y, inBox (after that click), wallMode }
+function toggleCell(k, mm) {
+  autoBox = false; region.has(k) ? region.delete(k) : region.add(k);
+  lastCell = { k, x:mm.x, y:mm.y, inBox:region.has(k), wallMode };
+}
+function sameCellAgain(mm) {   // -> cell key or ''; any other click in between forgets the cell
+  const l = lastCell; lastCell = null;
+  return l && Math.hypot(mm.x - l.x, mm.y - l.y) <= SAME_SPOT && cellMode === 'box' && wallMode === l.wallMode
+    && region.has(l.k) === l.inBox && !requiredCells().has(l.k) ? l.k : '';
+}
 // ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell ----
 let drag = null;
 svg.addEventListener('pointerdown', (e) => {
-  const wl = e.target.closest('[data-wall]');
-  if (wl) { const seg = wl.dataset.wall, [gx,gy,s] = seg.split(',').map((v, i) => i < 2 ? +v : v), mm = toMM(e);
+  const wl = e.target.closest('[data-wall]'), again = sameCellAgain(toMM(e));
+  if (wl && !wl.dataset.inner && again) { toggleCell(again, toMM(e)); render(); return; }
+  const seg = wl && (wl.dataset.inner ? wl.dataset.wall : wallAt(toMM(e)));
+  if (seg) { const [gx,gy,s] = seg.split(',').map((v, i) => i < 2 ? +v : v), mm = toMM(e);
     const t = (s === 'N' || s === 'S') ? mm.x/GRID - gx : mm.y/GRID - gy;   // where along the 5 mm segment the click landed
     const why = placeWallFeature(seg, t); if (why) warn(why); render(); return; }
   if (cellMode === 'mount') {                       // wall-mount screw hole: anywhere in the box, also under modules
@@ -781,7 +813,7 @@ svg.addEventListener('pointerdown', (e) => {
     render(); return;
   }
   if (requiredCells().has(ck(gx,gy))) { render(); return; }   // never carve a module or label cell
-  autoBox = false; const k = ck(gx,gy); region.has(k) ? region.delete(k) : region.add(k); render();
+  toggleCell(ck(gx,gy), mm); render();
 });
 svg.addEventListener('pointermove', (e) => {
   if (!drag) return;
