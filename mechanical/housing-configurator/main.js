@@ -691,6 +691,28 @@ function toMM(evt) {
 }
 const snap = (v) => Math.round(v / GRID) * GRID;
 
+// How far a module and its own labels reach from the module's position, in mm
+function reachOf(p) {
+  const fp = footprint(p), r = { x0:0, y0:0, x1:fp.w, y1:fp.h };
+  for (const l of labels) if (l.modId === p.id) for (const [gx,gy] of labelCells(l)) {
+    r.x0 = Math.min(r.x0, gx*GRID - p.x); r.x1 = Math.max(r.x1, (gx+1)*GRID - p.x);
+    r.y0 = Math.min(r.y0, gy*GRID - p.y); r.y1 = Math.max(r.y1, (gy+1)*GRID - p.y); }
+  return r;
+}
+// The position nearest to (x, y) where the module and its labels are inside the design area
+function keepOnArea(p, x, y) {
+  const r = reachOf(p);
+  return { x: Math.max(-r.x0, Math.min(VBW - r.x1, x)), y: Math.max(-r.y0, Math.min(VBH - r.y1, y)) };
+}
+function onArea(p) { const q = keepOnArea(p, p.x, p.y); return q.x === p.x && q.y === p.y; }
+// Drag a module toward (x, y): it stops at the edge of the design area (and slides along it), and never lands on
+// another module or another module's label. Returns false if it has no room there.
+function dragModule(p, x, y) {
+  const q = keepOnArea(p, snap(x), snap(y)), fp = footprint(p);
+  if (!fits(q.x/GRID, q.y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return false;
+  p.x = q.x; p.y = q.y; return true;
+}
+
 function addModule(key) {
   const m = MODULES[key], wc = m.w/GRID, hc = m.h/GRID, NX = VBW/GRID, NY = VBH/GRID;
   const blocked = occupiedBy(null);                 // every existing module + label
@@ -794,10 +816,7 @@ svg.addEventListener('pointermove', (e) => {
     return;
   }
   const p = placed.find(q=>q.id===drag.id); const mm = toMM(e);
-  const nx = snap(mm.x-drag.ox), ny = snap(mm.y-drag.oy), fp = footprint(p);
-  // don't drop onto another module or another module's label (no overlaps)
-  if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return;
-  p.x = nx; p.y = ny; update();
+  if (dragModule(p, mm.x-drag.ox, mm.y-drag.oy)) update();
 });
 svg.addEventListener('pointerup', (e) => {
   drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){}   // (a logo click selects it: rotate / remove it with the Selected buttons)
@@ -2134,6 +2153,12 @@ function buildPalette() {
     pal.appendChild(b);
   }
 }
+function rotateModule(p) {   // by 90°; returns false if there is no room
+  const old = p.rot; p.rot = (p.rot + 90) % 360; p.x = snap(p.x); p.y = snap(p.y);
+  const fp = footprint(p);
+  if (onArea(p) && fits(p.x/GRID, p.y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return true;
+  p.rot = old; return false;
+}
 document.getElementById('rotate').addEventListener('click', () => {
   if (selLogo) {                                    // turn the selected logo 90° (its field turns with it)
     const lo = selLogo, old = lo.rot || 0; lo.rot = (old + 90) % 360;
@@ -2141,11 +2166,7 @@ document.getElementById('rotate').addEventListener('click', () => {
     render(); return;
   }
   const p = placed.find(q=>q.id===selId); if (!p) return;
-  const old = p.rot; p.rot = (p.rot + 90) % 360; p.x = snap(p.x); p.y = snap(p.y);
-  const fp = footprint(p);
-  if (!fits(p.x/GRID, p.y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) {   // rotation would overlap
-    p.rot = old; setStatus('⚠ no room to rotate here — move the module first'); return;
-  }
+  if (!rotateModule(p)) { setStatus('⚠ no room to rotate here — move the module first'); return; }
   update();
 });
 // Sink a button module by s mm (0 = normal, else WELL.sinkMin..sinkMax). The tile grows from 20 to 25 mm toward
@@ -2155,7 +2176,7 @@ function setSink(p, s) {
   if (!canSink(MODULES[p.key])) return '⚠ only the LED Button (an MX switch) can be sunk';
   if (s && (s < WELL.sinkMin || s > WELL.sinkMax)) return `⚠ sink the button 0 or ${WELL.sinkMin} to ${WELL.sinkMax} mm`;
   const old = p.sink; p.sink = s; const fp = footprint(p);
-  if (!fits(p.x/GRID, p.y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) { p.sink = old; return `⚠ no room to sink it here: it needs ${WELL.tile} x ${WELL.tile} mm — move it or its neighbour first`; }
+  if ((s && !onArea(p)) || !fits(p.x/GRID, p.y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) { p.sink = old; return `⚠ no room to sink it here: it needs ${WELL.tile} x ${WELL.tile} mm — move it or its neighbour first`; }
   if (!s) delete p.sink;
   return '';
 }
@@ -2346,12 +2367,15 @@ function loadDesign(data) {
   autoBox = data.autoBox !== false;
   edgeR   = Math.max(0, Math.min(EDGE.max, +data.edgeR || 0));   // files from before rounding load square, as printed
   syncEdgeUI();
-  selId   = null;
+  // a file from before modules stopped at the edge can hold one that is out of sight: select it, so it can be removed
+  const lost = placed.find(p => { const fp = footprint(p); return p.x + fp.w <= 0 || p.y + fp.h <= 0 || p.x >= VBW || p.y >= VBH; });
+  selId   = lost ? lost.id : null;
   nextId      = placed.reduce((m,p) => Math.max(m, p.id), 0) + 1;
   nextLabelId = labels.reduce((m,l) => Math.max(m, l.id), 0) + 1;
   update();
   setStatus(unknown.length
     ? `⚠ loaded, but skipped unknown module(s): ${unknown.join(', ')}`
+    : lost ? `⚠ loaded, but a module (${MODULES[lost.key].name}) is outside the design area. It is selected: use “remove”, then add it again`
     : `loaded design · ${placed.length} module${placed.length!==1?'s':''}`);
 }
 document.getElementById('saveDesign').addEventListener('click', saveDesign);
