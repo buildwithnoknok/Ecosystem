@@ -132,17 +132,16 @@ and module firmware. The brain (code.py 0.89+) compares it before it downloads a
 A refused product changes nothing: the old one keeps running. Older brains ignore the field, so keep `module_firmware`.
 A product from a maker's own source (`NOKNOK_DEV_SOURCES`) is not checked, so parts can be tested before their release.
 
-**Not for catalog products yet:** no brain can be brought to a release today, so every brain would refuse the product.
+Brains with code.py 0.95 or newer do not refuse an older release or `unknown`: they install the newest release first, then the product.
 
 ## The signature file (`<manifest>.sig`)
 
 A manifest can have a signature next to it, for example `smart-lamp-v1.json.sig`. The manifest itself does not change.
-A brain with `NOKNOK_REQUIRE_SIGNED = 1` (code.py 0.90+, off by default) installs a catalog product only with a good
-signature made by noknok. Every change to a signed manifest, also a space, needs a new signature.
+A brain with the noknok image installs a catalog product only with a good signature made by noknok, from code.py 0.140 on (comes with
+release 2.1.0; `NOKNOK_ALLOW_UNSIGNED = 1` in `settings.toml` switches it off for a bench). Every change to a signed manifest, also a space, needs a new signature.
 
 **Makers need no signature:** products from your own source (`NOKNOK_DEV_SOURCES`) install without one.
-All catalog products are signed. The setting stays off until a later brain release. The `signatures` check in poc fails on a
-wrong or missing signature. Details:
+All catalog products are signed. The `signatures` check in poc fails on a wrong or missing signature. Details:
 [brain-Pico `tools/signing`](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/signing/README.md).
 
 ## `module_firmware` — a floor, not a pin

@@ -6,7 +6,7 @@ exactly these parts, and it remembers the number.
 
 > **State, 2 Jan 2027:** the first release, [2.0.0](releases/2.0.0/release.json), is published and signed. The app checks the signature and orders the
 > update; brains with code.py 0.95 or newer install it. A brain that has never been brought to a release takes module versions from each module's own
-> [`firmware/index.json`](firmware-index.md), as before.
+> [`firmware/index.json`](firmware-index.md). From code.py 0.140 on (comes with release 2.1.0) it uses the signed record of the release its image was built for instead.
 
 ## The file
 
@@ -76,8 +76,8 @@ brain-Pico compares the files on GitHub with it [every day](https://github.com/b
 
 The whole file stays **under 8 KB**, because the brain reads it in one piece. With today's 7 modules, 2 bootloaders and 2
 brain images it is about 3.8 KB. The signature is a separate file next to it, `release.json.sig`
-([how it is made](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/signing/README.md)). A brain that asks for
-signatures (`NOKNOK_REQUIRE_SIGNED = 1`, off by default) refuses a record without a good one.
+([how it is made](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/signing/README.md)). A brain with the
+noknok image refuses a record without a good one from code.py 0.140 on; older ones only with `NOKNOK_REQUIRE_SIGNED = 1`.
 
 ## Rules
 
@@ -85,8 +85,13 @@ signatures (`NOKNOK_REQUIRE_SIGNED = 1`, off by default) refuses a record withou
 - **A newer part is left alone.** A new module with newer firmware than the release keeps it.
 - **The number is written last,** after every part is installed and read back. A power cut before that leaves the old
   number, and the next try continues with the parts that still differ.
+- **A module that cannot be updated does not hold up the rest** (code.py 0.141+). It may have an old bootloader, or its flash keeps failing. The
+  other modules and the brain software are updated. The brain does not claim the release then: `hello.release` keeps the old number, and
+  `updates.get` names the module in `behind`. Once it is flashed by cable or replaced, the next module check stores the number. If the new
+  software could not work with the module's old firmware, the release is refused before anything is changed.
 - **Another flash layout is never installed.** If a module does not say which layout it has, its image is not installed.
-- A brain that was never brought to a release reports `unknown` in `hello.release`. It runs its product as before.
+- A brain that was never brought to a release reports `unknown` in `hello.release`. It runs its product as before. From code.py 0.140 on it stores the
+  number of its own image's release as soon as every module matches it.
 
 ## What a product declares
 

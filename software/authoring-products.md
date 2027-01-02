@@ -504,9 +504,9 @@ For a **role-based** product instead, read
 
 **A product is trusted code.** CircuitPython has no sandbox: `product.py` runs with the same rights as the
 brain's own software. It could read the saved WiFi password and the setup code, change the brain's stored
-values and use the network. Nothing on the device stops it. Today one thing protects a customer: a person
-reads the product before it is published. Signing the reviewed files, so that a brain accepts only those,
-follows later: nothing is signed yet.
+values and use the network. Nothing on the device stops it. Two things protect a customer: a person
+reads the product before it is published, and noknok signs the reviewed files. From code.py 0.140 on a brain
+with the noknok image accepts only signed products from the catalog. Your own source needs no signature.
 
 So write your product so that a reader sees at once what it does.
 
