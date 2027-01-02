@@ -84,11 +84,12 @@ const BUILTIN = {
 };
 const MODULES = {};
 // Fill MODULES from a list + its profiles, in list order. A profile that fails its check keeps the version we
-// already have (or is left out) and is reported. A module that is placed right now keeps its geometry.
-function applyList({ list, profiles }) {
+// already have (or is left out) and is reported. A module that is placed right now keeps its geometry, unless
+// `fresh` is set (a restored design nobody touched yet, see loadList()).
+function applyList({ list, profiles }, fresh = false) {
   const old = { ...MODULES }, next = {}, skipped = [], inUse = new Set(placed.map(p => p.key));
   for (const e of checkList(list).modules) {
-    if (inUse.has(e.key)) { next[e.key] = old[e.key]; continue; }
+    if (!fresh && inUse.has(e.key)) { next[e.key] = old[e.key]; continue; }
     if (e.builtin) { const m = BUILTIN[e.key] || old[e.key]; if (m) next[e.key] = m; else skipped.push(e.key); continue; }
     try { const m = toModule(e, profiles[e.key]);
       if (m.top.type === 'dome_mount') m.top.dia = 2*domeGeo(DOMES[m.top.dome]).rH;   // the plate bore
@@ -107,7 +108,8 @@ async function loadList() {
     const list = checkList(await get(LIST_URL)), profiles = {};
     await Promise.all(list.modules.filter(e => !e.builtin).map(async e => {
       try { profiles[e.key] = await get(profileUrl(e)); } catch (err) { console.warn(`profile ${e.key}: ${err.message}`); } }));
-    applyList({ list, profiles }); buildPalette(); render();
+    const again = keptUntouched();   // restored with the built-in list: restore it again with the live one
+    applyList({ list, profiles }, again); buildPalette(); if (again) restoreKept(); render();
     return true;
   } catch (err) { console.warn('live list not loaded, using the built-in copy:', err.message); return false; }
 }
@@ -675,6 +677,7 @@ function render() {
     document.getElementById('sinkBox').style.display = on ? 'block' : 'none';
     if (on) { const v = +p.sink || 0; document.getElementById('sink').value = v; document.getElementById('sinkVal').textContent = v ? `${v} mm` : '0 mm (normal)'; } }
   document.getElementById('remove').disabled = selId===null && !selLogo;
+  keepSoon();
 }
 
 function boxSizeText() {   // outer size of the box's bounding rectangle (5 mm cells + gap + wall on each side)
@@ -2211,7 +2214,7 @@ document.querySelectorAll('#labelSide button').forEach(b => b.addEventListener('
 }));
 function syncEdgeUI() { document.getElementById('edgeR').value = edgeR;
   document.getElementById('edgeRVal').textContent = edgeR ? edgeR.toFixed(1) + ' mm' : 'off (square)'; }
-document.getElementById('edgeR').addEventListener('input', (e) => { edgeR = +e.target.value; syncEdgeUI(); });
+document.getElementById('edgeR').addEventListener('input', (e) => { edgeR = +e.target.value; syncEdgeUI(); keepSoon(); });
 syncEdgeUI();
 document.getElementById('labelSize').addEventListener('input', (e) => {
   labelSize = +e.target.value; document.getElementById('labelSizeVal').textContent = labelSize.toFixed(1);
@@ -2323,12 +2326,12 @@ function saveDesign() {
   setStatus(`saved design · ${placed.length} module${placed.length!==1?'s':''} (.json)`);
 }
 // Restore a design. Tolerant: rejects non-noknok files, and skips any module key this build doesn't know
-// (so a newer file can't crash an older tool) rather than throwing.
+// (so a newer file can't crash an older tool) rather than throwing. Returns the skipped keys, or null if refused.
 function loadDesign(data) {
   if (!data || data.type !== 'noknok-housing-configurator' || !Array.isArray(data.placed)) {
-    setStatus('⚠ not a noknok design file'); return;
+    setStatus('⚠ not a noknok design file'); return null;
   }
-  if (data.version !== 2) { setStatus('⚠ this design file is from the 10 mm grid version: open it in V8 (housing-configurator/V8/)'); return; }
+  if (data.version !== 2) { setStatus('⚠ this design file is from the 10 mm grid version: open it in V8 (housing-configurator/V8/)'); return null; }
   const unknown = [...new Set(data.placed.filter(p => !MODULES[p.key]).map(p => p.key))];
   placed  = data.placed.filter(p => MODULES[p.key]).map(p => ({ id:+p.id, key:p.key, x:+p.x, y:+p.y, rot:+p.rot||0,
     ...(+p.sink > 0 && canSink(MODULES[p.key]) ? { sink: Math.min(WELL.sinkMax, Math.max(WELL.sinkMin, +p.sink)) } : {}) }));
@@ -2353,19 +2356,76 @@ function loadDesign(data) {
   setStatus(unknown.length
     ? `⚠ loaded, but skipped unknown module(s): ${unknown.join(', ')}`
     : `loaded design · ${placed.length} module${placed.length!==1?'s':''}`);
+  return unknown;
 }
 document.getElementById('saveDesign').addEventListener('click', saveDesign);
 document.getElementById('loadDesign').addEventListener('click', () => document.getElementById('designFile').click());
 document.getElementById('designFile').addEventListener('change', (e) => {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => { try { loadDesign(JSON.parse(r.result)); } catch(err) { setStatus('⚠ could not read that file: ' + err.message); } };
+  r.onload = () => { try { if (loadDesign(JSON.parse(r.result))) keepThis(); } catch(err) { setStatus('⚠ could not read that file: ' + err.message); } };
   r.readAsText(f);
   e.target.value = '';   // let the same file be chosen again
 });
+
+// ---- keep the design in this browser (localStorage), so a reload or a closed tab doesn't lose it ----
+// The key has its own name and version: other tools and the old V1..V8 copies live on the same web address.
+// Two tabs share the one entry: the last change wins. Every access can throw (blocked, full): the tool then just
+// works without it. A kept design can use a module that only the live list has. Then it is restored without that
+// module, and the entry is NOT written (keepMissing) until the module turns up or the user decides.
+const KEEP_KEY = 'noknok-housing-configurator:design:v2';
+const KEEP_BLANK = JSON.stringify(serializeDesign());   // the empty start page
+let keepStored = null;     // the kept design as read at the start; null once the user has changed or replaced it
+let keepMissing = [];      // modules of keepStored we don't have; while there are any, nothing is written
+let keepLast = KEEP_BLANK; // the design as last restored or written; still the same = nothing to write
+let keepRestored = false, keepFailed = false, keepWaiting = true, keepTimer = 0;   // keepWaiting = the live list is still loading
+const designText = () => JSON.stringify(serializeDesign());
+const designEmpty = () => !placed.length && !region.size;
+function readKept() {      // the kept design, or null if there is none or it can't be used
+  try { const d = JSON.parse(localStorage.getItem(KEEP_KEY));
+    return d && d.type === 'noknok-housing-configurator' && d.version === 2 && Array.isArray(d.placed)
+      && d.placed.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)) ? d : null;
+  } catch (_) { return null; }
+}
+function restoreKept() {
+  const sel = selId;
+  try { keepMissing = loadDesign(keepStored); }
+  catch (_) { keepStored = null; keepMissing = []; loadDesign(JSON.parse(KEEP_BLANK)); }   // damaged: start empty
+  if (placed.some(p => p.id === sel)) selId = sel;
+  keepRestored = !!keepStored; keepLast = designText(); renderKeepNote();
+}
+// restored and not touched since (nor built in 3D), so it can be restored again with a newer module list
+function keptUntouched() { return !!keepStored && !working && !asmFront && designText() === keepLast; }
+function keepSoon() { clearTimeout(keepTimer); keepTimer = setTimeout(keepNow, 400); }
+function keepNow() {
+  clearTimeout(keepTimer);
+  const d = designText(); if (keepMissing.length || d === keepLast) return;
+  try { if (designEmpty()) localStorage.removeItem(KEEP_KEY); else localStorage.setItem(KEEP_KEY, d);
+    keepLast = d; keepStored = null; keepFailed = false; }
+  catch (_) { keepFailed = true; }
+  renderKeepNote();
+}
+function keepThis() { keepStored = null; keepMissing = []; keepLast = ''; keepNow(); }   // what is on screen replaces the kept design
+function startNew() {
+  if ((!designEmpty() || keepMissing.length) && !window.confirm('Start a new design? The current one is removed. Save it to a file first if you want to keep it.')) return;
+  loadDesign(JSON.parse(KEEP_BLANK)); show3D(false); render(); keepRestored = false; keepThis();
+}
+function renderKeepNote() {
+  const text = keepMissing.length && keepWaiting ? 'Restoring your last design, loading the module list…'
+    : keepMissing.length ? `⚠ Your last design also uses: ${keepMissing.join(', ')}. This could not be loaded (no internet?). The design is still kept as it was: reload the page to try again. Changes you make now are not kept.`
+    : keepFailed ? '⚠ This browser does not let the page keep your design. Save it to a file before you close the page.'
+    : keepRestored ? 'Your last design was restored.' : '';
+  const note = document.getElementById('keepNote'); note.textContent = text; note.hidden = !text;
+  document.getElementById('keepAnyway').hidden = !keepMissing.length || keepWaiting;
+}
+document.getElementById('newDesign').addEventListener('click', startNew);
+document.getElementById('keepAnyway').addEventListener('click', keepThis);
+window.addEventListener('pagehide', keepNow);
 
 applyList(BUNDLED);
 buildPalette();
 update();
 setStatus('add a module from the left');
-loadList();
+keepStored = readKept();
+if (keepStored) { restoreKept(); render(); }
+loadList().then(() => { keepWaiting = false; renderKeepNote(); });
