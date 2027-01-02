@@ -18,9 +18,15 @@ Format and rules: software/release-record.md.
       crc32. --complete: every module type of modules.json and both brain platforms must be there.
       Exit code 1 on any error.
 
+      --base OLD.json: a repair. Every module and bootloader comes from that record, main is not read.
+      --take NAME or NAME@COMMIT: except this one: from its index at the newest main, or at that commit.
+
   python software/tools/release_record.py newest software/releases [--check]
       Writes newest.json: the newest record of each major number, for the noknok app.
       --check: writes nothing, exit code 1 if the file there does not name the published records.
+
+  python software/tools/release_record.py withdraw software/releases 2.1.0
+      Takes a bad release back: moves its folder to software/releases/withdrawn/ and writes newest.json.
 
   Options: --registry PATH (default: modules.json next to this folder)
 
@@ -33,6 +39,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -42,6 +49,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REGISTRY = os.path.join(HERE, "..", "modules.json")
 FORMAT = 1
+WITHDRAWN = "withdrawn"                     # folder next to the published records (DEV-59)
 MAX_NOTES = 400                             # what is new, shown by the app
 MAX_RECORD = 8 * 1024                       # the brain refuses a bigger one
 PLATFORMS = ("esp32s3", "pico2w")
@@ -83,11 +91,11 @@ def pin(url, commit):
     return url.replace("/main/", "/%s/" % commit, 1)
 
 
-def part_from_index(name, index_url):
+def part_from_index(name, index_url, commit=None):
     m = RAW_MAIN.match(index_url)
     if not m:
         raise RecordError("%s: index is not a raw main URL" % name)
-    commit = head_commit(*m.groups())
+    commit = commit or head_commit(*m.groups())
     idx = json.loads(fetch(pin(index_url, commit)))
     for k in ("version", "url", "size", "crc32"):
         if idx.get(k) is None:
@@ -105,19 +113,46 @@ def part_from_index(name, index_url):
             "crc32": crc, "sha256": hashlib.sha256(data).hexdigest(), "url": url}
 
 
-def build(release, circuitpython, registry, brains=(), severity=None, notes=None, min_app=None, downloads=()):
+def numbers(version):
+    return tuple(int(x) for x in str(version).split("."))
+
+
+def taken(take):
+    """["knob", "buzzer@<commit>"] -> {"knob": None, "buzzer": "<commit>"}"""
+    out = {}
+    for t in take:
+        name, at, commit = t.partition("@")
+        if name in out or (at and not re.fullmatch(r"[0-9a-f]{40}", commit)):
+            raise RecordError("%s: give each part once, as name or name@<full commit>" % t)
+        out[name] = commit or None
+    return out
+
+
+def build(release, circuitpython, registry, brains=(), severity=None, notes=None, min_app=None, downloads=(), base=None, take=()):
     jobs = {("modules", t): e["index"] for t, e in registry["modules"].items()}
     for chip, e in registry.get("bootloader", {}).get("stage1", {}).items():
         if isinstance(e, dict) and e.get("index"):
             jobs[("bootloaders", chip)] = e["index"]
+    take, old = taken(take), {}
+    if take and not base:
+        raise RecordError("parts can only be named for a repair, together with the release it starts from")
+    if base:                                # DEV-59: unfinished work on main must not get into a repair
+        if numbers(base["noknok"])[0] != numbers(release)[0] or numbers(base["noknok"]) >= numbers(release):
+            raise RecordError("release %s cannot start from %s" % (release, base["noknok"]))
+        wrong = set(take) - {n for _, n in jobs}
+        if wrong:
+            raise RecordError("no such part: %s" % ", ".join(sorted(wrong)))
+        jobs = {j: url for j, url in jobs.items() if j[1] in take}
+        old = {(g, n): dict(p) for g in ("modules", "bootloaders") for n, p in base[g].items() if n not in take}
     with ThreadPoolExecutor(8) as ex:
-        parts = dict(zip(jobs, ex.map(lambda j: part_from_index(j[1], jobs[j]), jobs)))
+        parts = dict(zip(jobs, ex.map(lambda j: part_from_index(j[1], jobs[j], take.get(j[1])), jobs)))
+    parts.update(old)
     rec = {"format": FORMAT, "noknok": release, "circuitpython": circuitpython,
            "brain": {}, "bootloaders": {}, "modules": {}}
     rec.update({k: v for k, v in (("severity", severity), ("notes", notes), ("min_app", min_app)) if v})
     for (group, name), p in sorted(parts.items()):
         if group == "modules":
-            p = dict({"bus": "usb" if name.startswith("usb_") else "i2c"}, **p)
+            p = {"bus": "usb" if name.startswith("usb_") else "i2c", **p}
         rec[group][name] = p
     for b in brains:
         b = dict(b)
@@ -244,6 +279,41 @@ def check_part(w, e):
     return out
 
 
+def older_parts(rec, folder):
+    """Parts that are older than in a release that was public, withdrawn ones too: a brain never goes back to an
+    older version, so these would silently stay as they are."""
+    out = []
+    for top in (folder, os.path.join(folder, WITHDRAWN)):
+        for n in sorted(os.listdir(top)) if os.path.isdir(top) else ():
+            path = os.path.join(top, n, "release.json")
+            if not SEMVER.match(n) or not os.path.isfile(path) or numbers(n)[0] != numbers(rec["noknok"])[0]:
+                continue
+            with open(path, encoding="utf-8") as f:
+                was = json.load(f)
+            for g in ("brain", "bootloaders", "modules"):
+                out += ["%s %s is older than %s in release %s: it needs a higher version" % (p, e["version"], was[g][p]["version"], n)
+                        for p, e in sorted(rec[g].items()) if p in was[g] and numbers(e["version"]) < numbers(was[g][p]["version"])]
+    return out
+
+
+def withdraw(folder, number):
+    """The signed record moves aside: brains and apps do not find it any more, the number stays used and the daily
+    image check still knows its files."""
+    there, aside = os.path.join(folder, number), os.path.join(folder, WITHDRAWN, number)
+    if not SEMVER.match(number) or not os.path.isfile(os.path.join(there, "release.json")):
+        raise RecordError("release %s is not published" % number)
+    if os.path.exists(aside):
+        raise RecordError("release %s was withdrawn before" % number)
+    os.makedirs(os.path.dirname(aside), exist_ok=True)
+    shutil.move(there, aside)
+    write_newest(folder)
+
+
+def write_newest(folder):
+    with open(os.path.join(folder, "newest.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(newest(folder)) + "\n")
+
+
 def newest(folder):
     """The content of newest.json: the newest published release number of each major."""
     best = {}
@@ -265,10 +335,15 @@ def main(argv=None):
     b.add_argument("--notes")
     b.add_argument("--min-app")
     b.add_argument("--downloads", action="append", default=[], help="downloads.json of brain-Pico tools/image/check_images.py list")
+    b.add_argument("--base", help="release.json of the release a repair starts from")
+    b.add_argument("--take", action="append", default=[], help="with --base: a part to take anew, NAME or NAME@COMMIT")
     b.add_argument("--out", required=True)
     n = sub.add_parser("newest")
     n.add_argument("folder")
     n.add_argument("--check", action="store_true")
+    w = sub.add_parser("withdraw")
+    w.add_argument("folder")
+    w.add_argument("number")
     c = sub.add_parser("check")
     c.add_argument("files", nargs="+")
     c.add_argument("--offline", action="store_true")
@@ -284,11 +359,21 @@ def main(argv=None):
             there = "not readable: %s" % ex
         good = there == newest(a.folder)
         print("newest.json: %s" % ("OK" if good else "FAIL\n  is %s\n  should be %s" % (there, newest(a.folder))))
-        return 0 if good else 1
+        twice = [x for x in os.listdir(a.folder) if os.path.exists(os.path.join(a.folder, WITHDRAWN, x))]
+        if twice:
+            print("FAIL: withdrawn numbers are never used again: %s" % ", ".join(sorted(twice)))
+        return 0 if good and not twice else 1
     if a.cmd == "newest":
-        with open(os.path.join(a.folder, "newest.json"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(newest(a.folder)) + "\n")
+        write_newest(a.folder)
         print(newest(a.folder))
+        return 0
+    if a.cmd == "withdraw":
+        try:
+            withdraw(a.folder, a.number)
+        except (RecordError, OSError) as ex:
+            print("NOT WITHDRAWN: %s" % ex)
+            return 1
+        print("%s withdrawn. newest.json: %s. Commit and push both changes together." % (a.number, newest(a.folder)["newest"]))
         return 0
     with open(a.registry, encoding="utf-8") as f:
         registry = json.load(f)
@@ -296,7 +381,8 @@ def main(argv=None):
         try:
             brains = [json.load(open(p, encoding="utf-8")) for p in a.brain]
             downloads = [e for p in a.downloads for e in json.load(open(p, encoding="utf-8"))]
-            rec = build(a.release, a.circuitpython, registry, brains, a.severity, a.notes, a.min_app, downloads)
+            base = json.load(open(a.base, encoding="utf-8")) if a.base else None
+            rec = build(a.release, a.circuitpython, registry, brains, a.severity, a.notes, a.min_app, downloads, base, a.take)
         except (RecordError, OSError, ValueError, subprocess.SubprocessError) as ex:
             print("NOT BUILT: %s" % ex)
             return 1

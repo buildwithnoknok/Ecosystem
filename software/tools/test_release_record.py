@@ -120,5 +120,61 @@ for name, kw in (("a binary that does not match its index is not built", {"size"
         check(name, False)
     except rr.RecordError:
         check(name, True)
+
+
+print("repair (DEV-59)")
+KNOB = rec["modules"]["knob"]
+NEW = "c" * 40
+files[RAW % ("knob", NEW, "index.json")] = json.dumps({"version": "1.2.4", "url": RAW % ("knob", "main", "app.bin"), "layout": 2,
+                                                       "size": 5, "crc32": "%08x" % zlib.crc32(b"fixed")}).encode()
+files[RAW % ("knob", NEW, "app.bin")] = b"fixed"
+MAIN = "d" * 40                                             # main has moved on: unfinished work
+for repo in ("knob", "leds"):
+    files[RAW % (repo, MAIN, "index.json")] = json.dumps({"version": "9.9.9", "url": RAW % (repo, "main", "app.bin"), "layout": 2,
+                                                          "size": 10, "crc32": "%08x" % zlib.crc32(b"unfinished")}).encode()
+    files[RAW % (repo, MAIN, "app.bin")] = b"unfinished"
+rr.head_commit = lambda owner, repo: MAIN
+fix = rr.build("2.0.1", "11.0.0", REG, BRAINS, base=rec)
+check("nothing named: every module and bootloader as in the old record",
+      (fix["modules"], fix["bootloaders"]) == (rec["modules"], rec["bootloaders"]) and fix["noknok"] == "2.0.1", fix)
+fix = rr.build("2.0.1", "11.0.0", REG, BRAINS, base=rec, take=["knob@" + NEW])
+check("one module from a commit of its repair branch, the other untouched",
+      fix["modules"]["knob"]["version"] == "1.2.4" and "/%s/" % NEW in fix["modules"]["knob"]["url"]
+      and fix["modules"]["usb_leds"] == rec["modules"]["usb_leds"], fix["modules"])
+check("  the record is good", rr.problems(fix, 1000, REG) == [], rr.problems(fix, 1000, REG))
+fix = rr.build("2.0.1", "11.0.0", REG, BRAINS, base=rec, take=["knob"])
+check("a module without a commit comes from the newest main", fix["modules"]["knob"]["version"] == "9.9.9")
+check("the old record is not changed", rec["modules"]["knob"] == KNOB and KNOB["version"] == "1.2.3")
+for name, kw in (("an unknown part", {"base": rec, "take": ["nob"]}), ("a short commit", {"base": rec, "take": ["knob@abc"]}),
+                 ("the same part twice", {"base": rec, "take": ["knob", "knob@" + NEW]}), ("a part without --base", {"take": ["knob"]}),
+                 ("another major", {"base": dict(rec, noknok="1.9.0")}), ("a number that is not higher", {"base": dict(rec, noknok="2.0.1")})):
+    try:
+        rr.build("2.0.1", "11.0.0", REG, **kw)
+        check("refused: " + name, False)
+    except rr.RecordError:
+        check("refused: " + name, True)
+
+print("withdraw (DEV-59)")
+with tempfile.TemporaryDirectory() as d:
+    def put(n, r):
+        os.makedirs(os.path.join(d, n))
+        with open(os.path.join(d, n, "release.json"), "w") as f:
+            json.dump(r, f)
+    put("2.0.0", rec)
+    put("2.1.0", dict(rec, noknok="2.1.0", modules=dict(rec["modules"], knob=dict(KNOB, version="1.3.0"))))
+    rr.main(["newest", d])
+    check("withdrawn: newest.json goes back", rr.main(["withdraw", d, "2.1.0"]) == 0
+          and json.load(open(os.path.join(d, "newest.json"))) == {"format": 1, "newest": ["2.0.0"]})
+    check("  not at its address any more, kept aside", not os.path.exists(os.path.join(d, "2.1.0"))
+          and os.path.isfile(os.path.join(d, "withdrawn", "2.1.0", "release.json")))
+    check("  the folder is good", rr.main(["newest", d, "--check"]) == 0)
+    check("  twice, or a number that is not there: refused", rr.main(["withdraw", d, "2.1.0"]) == 1 and rr.main(["withdraw", d, "2.5.0"]) == 1)
+    b = rr.older_parts(dict(rec, noknok="2.1.1"), d)
+    check("the old content under a new number: the older module is named", len(b) == 1 and "knob 1.2.3 is older than 1.3.0 in release 2.1.0" in b[0], b)
+    up = dict(rec, noknok="2.1.1", modules=dict(rec["modules"], knob=dict(KNOB, version="1.3.1")))
+    check("  with a higher version it is fine", rr.older_parts(up, d) == [], rr.older_parts(up, d))
+    put("2.1.0", rec)
+    rr.main(["newest", d])
+    check("a withdrawn number used again fails", rr.main(["newest", d, "--check"]) == 1)
 print("%s (%d failures)" % ("FAIL" if fails else "ALL PASS", fails))
 sys.exit(1 if fails else 0)

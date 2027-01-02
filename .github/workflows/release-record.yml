@@ -28,5 +28,5 @@ jobs:
           python3 -I software/tools/release_record.py check "$RUNNER_TEMP/release.json"
       - name: Published records
         run: |
-          files=$(find software/releases -name release.json 2>/dev/null || true)
+          files=$(find software/releases -name release.json -not -path '*/withdrawn/*' 2>/dev/null || true)   # withdrawn: DEV-59
           if [ -n "$files" ]; then python3 -I software/tools/release_record.py check --complete $files && python3 -I software/tools/release_record.py newest software/releases --check; else echo "no release record published yet"; fi
