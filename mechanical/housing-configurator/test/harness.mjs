@@ -14,7 +14,8 @@ const stub = () => { const own = {}; const p = new Proxy(function () {}, {
 
 const EXPORTS = ['MODULES', 'BOX', 'GRID', 'loadDesign', 'buildBox', 'printLayout', 'toSTL', 'boardModels', 'findCollisions',
   'boundaryWalls', 'applyList', 'loadList', 'meshIndex', 'insideMesh', 'loc', 'innerBlocked', 'mountProblem',
-  'placeWallFeature', 'setSink', 'serializeDesign', 'modOf', 'footprint', 'featMid', 'KEYCAP', 'WELL', 'keycapGeom', 'render', 'keycapWell'];
+  'placeWallFeature', 'setSink', 'serializeDesign', 'modOf', 'footprint', 'featMid', 'KEYCAP', 'WELL', 'keycapGeom', 'render', 'keycapWell',
+  'KEEP_KEY', 'keepNow', 'keepThis', 'startNew'];
 // ref = a git revision of main.js to load instead of the working copy (for before/after comparison)
 // fetchStub = what the page's fetch() does; default: no internet, so the built-in list is used
 export async function loadTool(ref, fetchStub = async () => { throw new Error('offline'); }) {

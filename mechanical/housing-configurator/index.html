@@ -74,10 +74,14 @@
       <div class="row">
         <button id="saveDesign">💾 save</button>
         <button id="loadDesign">📂 load</button>
+        <button id="newDesign">start new</button>
       </div>
       <input type="file" id="designFile" accept="application/json,.json" style="display:none" />
       <div class="note">Save the current 2D layout to a <b>.json</b> file (plain text), and load it back
-        later to keep editing. Shares a design with someone else, too.</div>
+        later to keep editing. Shares a design with someone else, too. Your last design also stays in this
+        browser for the next visit; nothing is uploaded.</div>
+      <div class="note" id="keepNote" style="margin-top:6px;color:var(--ink)" hidden></div>
+      <div class="row" style="margin-top:6px;"><button id="keepAnyway" hidden>continue without them</button></div>
     </div>
 
     <div>
