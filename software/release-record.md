@@ -4,9 +4,9 @@ A **noknok release** is one tested set with one number: the brain image, Circuit
 The **release record** is the file that lists all of its parts. A brain that is brought to release 2.0.0 ends up with
 exactly these parts, and it remembers the number.
 
-> **State, 23 Dec 2026:** the format, the tool and the brain's read and compare functions exist (brain code.py 0.89,
-> `noknok_release` 1.0.0). Brains with code.py 0.95 install from one (DEV-396).
-> **No release record is published yet.** Until then the brain takes module versions from each module's own [`firmware/index.json`](firmware-index.md), as before.
+> **State, 2 Jan 2027:** the first release, [2.0.0](releases/2.0.0/release.json), is published and signed. The app checks the signature and orders the
+> update; brains with code.py 0.95 or newer install it. A brain that has never been brought to a release takes module versions from each module's own
+> [`firmware/index.json`](firmware-index.md), as before.
 
 ## The file
 
