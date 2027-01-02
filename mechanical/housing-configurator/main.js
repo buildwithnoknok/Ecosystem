@@ -805,7 +805,7 @@ function showHover(target, mm) {
   const ADD = 'var(--accent)', DEL = '#ff5c5c', NO = 'var(--muted)', col = p.add ? ADD : p.del ? DEL : NO, dash = key ? 'none' : '1.2 0.8';
   hint = el('g', { 'pointer-events':'none' }, svg);
   const wall = (segs, c) => { for (const sk of segs) { const [gx,gy,s] = sk.split(','), [x1,y1,x2,y2] = wallXY(+gx,+gy,s);
-    el('line', { x1,y1,x2,y2, stroke:c, 'stroke-width':3, 'stroke-opacity':0.6, 'stroke-dasharray':dash }, hint); } };
+    el('line', { x1,y1,x2,y2, stroke:c, 'stroke-width':3, 'stroke-opacity':0.85, 'stroke-dasharray':dash }, hint); } };
   const look = { fill:col, 'fill-opacity': key ? 0.3 : 0, stroke:col, 'stroke-width':0.6, 'stroke-dasharray':dash };
   if (hit) {
     const segs = !key || wallMode === 'inner' ? [hit.seg] : featSegs(key), lost = (p.drop || []).flatMap(o => featSegs(o.key));
