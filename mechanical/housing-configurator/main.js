@@ -815,9 +815,14 @@ function showHover(target, mm) {
   else if (p.cells) { const xs = p.cells.map(c => c[0]), ys = p.cells.map(c => c[1]), x0 = Math.min(...xs), y1 = Math.max(...ys) + 1;
     el('rect', { x:x0*GRID, y:VBH-y1*GRID, width:(Math.max(...xs)+1-x0)*GRID, height:(y1-Math.min(...ys))*GRID, ...look }, hint); }
 }
+// red outline where a dragged module has no room (the module itself stays at its last free place)
+function showBlocked(x, y, fp) {
+  clearHint(); hint = el('g', { 'pointer-events':'none' }, svg);
+  el('rect', { x, y:VBH-(y+fp.h), width:fp.w, height:fp.h, rx:1.5, fill:'#ff2a2a', 'fill-opacity':0.12, stroke:'#ff2a2a', 'stroke-width':1, 'stroke-dasharray':'3 1.5' }, hint);
+}
 // ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell, drag on = paint ----
 let drag = null;                   // pid = the pointer that drags (a second finger must not join in)
-function endDrag(e) { drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){} }
+function endDrag(e) { drag = null; clearHint(); try { svg.releasePointerCapture(e.pointerId); } catch(_){} }
 svg.addEventListener('pointerdown', (e) => {
   const wall = wallHit(e.target, toMM(e));
   if (wall) { const why = placeWallFeature(wall.seg, wall.t); if (why) warn(why); render(); return; }
@@ -863,7 +868,7 @@ svg.addEventListener('pointermove', (e) => {
   const p = placed.find(q=>q.id===drag.id); const mm = toMM(e);
   const nx = snap(mm.x-drag.ox), ny = snap(mm.y-drag.oy), fp = footprint(p);
   // don't drop onto another module or another module's label (no overlaps)
-  if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return;
+  if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) { showBlocked(nx, ny, fp); return; }
   p.x = nx; p.y = ny; update();
 });
 for (const ev of ['pointerup', 'pointercancel']) svg.addEventListener(ev, (e) => {

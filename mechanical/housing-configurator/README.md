@@ -73,6 +73,8 @@ is often enough for two facing Qwiic plugs (check the cable lanes in *Boards + c
   feature it overlaps; click a feature again to remove it.
 - **Paint cells** — in *box* mode, press on an empty cell and drag: if the first cell is removed the drag removes,
   otherwise it adds. Cells of modules, labels and logos are never removed.
+- **No room** — a module dragged onto another module, a label or a dovetail socket stays at its last free place; a red
+  outline shows the blocked place until you release.
 - **Hover preview** — the cell or the wall segments under the mouse light up before you click: green = a click adds,
   red = it removes (also a feature that the new one replaces), grey dashed = not possible here. The preview and the
   click use the same functions (`wallPlan()`, `cellPlan()`). A touch screen has no hover, so no preview.
