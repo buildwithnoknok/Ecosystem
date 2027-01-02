@@ -107,6 +107,11 @@ downloads each binary, compares it with its index and writes the record. A `--br
 `version`, `size`, `sha256`, `url`. `--downloads downloads.json` adds the hand-copied images; brain-Pico
 `tools/image/check_images.py list` writes that file from the build. `check` downloads every part again and compares size and hashes.
 
+**A repair** (2.0.1) starts from a published record instead of `main`: `build ... --base software/releases/2.0.0/release.json` takes every module and
+bootloader from there, and `--take knob@<commit>` takes one part anew. **Taking a release back:** `release_record.py withdraw software/releases 2.1.0`
+moves its folder to `software/releases/withdrawn/` and writes `newest.json`. Its number is never used again. Both step by step:
+[brain-Pico `tools/image`](https://github.com/buildwithnoknok/brain-Pico/blob/main/tools/image/README.md#repair-a-release-dev-59).
+
 Published records live in `software/releases/<number>/release.json`.
 
 **`software/releases/newest.json`** tells the app which record to look at: `{"format": 1, "newest": ["3.0.0", "2.10.0"]}`, the
