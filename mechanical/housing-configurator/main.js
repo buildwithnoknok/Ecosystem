@@ -707,25 +707,26 @@ function addModule(key) {
 // Click on a wall segment `seg` at fraction t (0..1 along +x / +y) in wall mode `mode`. A feature covers SPAN
 // segments of one straight wall: the clicked one and the neighbour on the side of the click (else the other side).
 // Clicking a feature of the same mode removes it; a feature of another mode on those segments is replaced.
-// Returns '' or a plain refusal message. Inner walls (grid lines inside the box) take vents, a cable notch or a
-// cable opening; inner-wall mode adds / removes the 5 mm inner wall segment itself.
+// Inner walls (grid lines inside the box) take vents, a cable notch or a cable opening; inner-wall mode adds / removes
+// the 5 mm inner wall segment itself. wallPlan() only says what the click would do (the hover preview shows it):
+// { add:key, drop:[{ mode, key }] } (drop = the features it replaces), { del:key }, { why } = refused, {} = nothing.
+// placeWallFeature() does it and returns '' or the plain refusal message.
 const FEAT_NAME = { hole:'a USB-C slot', latch:'a latch', maleDT:'a dovetail', femaleDT:'a dovetail socket', opening:'a cable opening',
   vent:'a vent', foot:'a foot', ear:'a screw ear' };
-function placeWallFeature(seg, t = 0.5, mode = wallMode) {
+function wallPlan(seg, t = 0.5, mode = wallMode) {
   const isInner = innerEdges().some(([gx,gy,s]) => `${gx},${gy},${s}` === seg);
   if (mode === 'inner') {
-    if (!isInner) return '⚠ inner walls go on the grid lines INSIDE the box (the dashed lines)';
-    if (inner.has(seg)) { inner.delete(seg); return ''; }               // features that lose a segment are pruned
+    if (!isInner) return { why:'⚠ inner walls go on the grid lines INSIDE the box (the dashed lines)' };
+    if (inner.has(seg)) return { del:seg };                              // features that lose a segment are pruned
     const [gx,gy,s] = seg.split(','), why = innerBlocked(+gx,+gy,s);
-    if (why) return `⚠ no inner wall here: ${why}`;
-    inner.add(seg); return '';
+    return why ? { why:`⚠ no inner wall here: ${why}` } : { add:seg, drop:[] };
   }
-  const sets = featureSets(), active = sets[mode]; if (!active) return '';
-  if (isInner && !inner.has(seg)) return '';
+  if (!featureSets()[mode]) return {};
+  if (isInner && !inner.has(seg)) return {};
   if (isInner && !['hole','opening','vent'].includes(mode))
-    return '⚠ an inner wall takes vents, a cable notch (power slot) or a cable opening — latches, dovetails, feet and ears go on the outside walls';
-  const own = segOwners().get(seg);
-  if (own && own.mode === mode) { active.delete(own.key); return ''; }  // click on it again = remove
+    return { why:'⚠ an inner wall takes vents, a cable notch (power slot) or a cable opening — latches, dovetails, feet and ears go on the outside walls' };
+  const owners = segOwners(), own = owners.get(seg);
+  if (own && own.mode === mode) return { del:own.key };  // click on it again = remove
   const ok = isInner ? (k) => featSegs(k).every(sk => inner.has(sk))
                      : (() => { const v = new Set(boundaryWalls().map(([gx,gy,s]) => `${gx},${gy},${s}`)); return (k) => featSegs(k).every(sk => v.has(sk)); })();
   const [gx, gy, s] = seg.split(','), [ax, ay] = ALONG[s], prev = `${+gx - ax},${+gy - ay},${s}`;
@@ -733,58 +734,129 @@ function placeWallFeature(seg, t = 0.5, mode = wallMode) {
     if (!ok(k)) continue;
     if (mode === 'femaleDT') { const mc = moduleCells(), lc = allLabelCells();
       if (featSegs(k).some(sk => { const [x,y] = sk.split(','); return mc.has(ck(+x,+y)) || lc.has(ck(+x,+y)); }))
-        return '⚠ a female dovetail fills the two cells behind it — free them first (move the module, or add empty cells with Reshape box)'; }
-    const owners = segOwners();
-    for (const sk of featSegs(k)) { const o = owners.get(sk); if (o) sets[o.mode].delete(o.key); }   // one feature per segment
-    active.add(k); return '';
+        return { why:'⚠ a female dovetail fills the two cells behind it — free them first (move the module, or add empty cells with Reshape box)' }; }
+    return { add:k, drop:featSegs(k).map(sk => owners.get(sk)).filter(Boolean) };   // one feature per segment
   }
-  return `⚠ ${FEAT_NAME[mode]} needs ${SPAN*GRID} mm of straight wall (${SPAN} segments of ${GRID} mm) — this wall is too short here`;
+  return { why:`⚠ ${FEAT_NAME[mode]} needs ${SPAN*GRID} mm of straight wall (${SPAN} segments of ${GRID} mm) — this wall is too short here` };
 }
-// ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell ----
-let drag = null;
+function placeWallFeature(seg, t = 0.5, mode = wallMode) {
+  const plan = wallPlan(seg, t, mode), sets = { ...featureSets(), inner };
+  if (plan.del) sets[mode].delete(plan.del);
+  if (plan.add) { for (const o of plan.drop) sets[o.mode].delete(o.key); sets[mode].add(plan.add); }
+  return plan.why || '';
+}
+// The wall segment under the pointer and where along it (t 0..1), or null
+function wallHit(target, mm) {
+  const wl = target.closest('[data-wall]'); if (!wl) return null;
+  const seg = wl.dataset.wall, [gx,gy,s] = seg.split(',');
+  return { seg, t: (s === 'N' || s === 'S') ? mm.x/GRID - gx : mm.y/GRID - gy };
+}
+// What a click at mm would do in cell mode `mode`, next to walls, modules and logos. Like wallPlan(): { add } or { del }
+// (the cell, hook, logo or screw hole), or neither = refused (why = the message, if any). cells / disc = where it is.
+function cellPlan(mm, mode = cellMode) {
+  if (mode === 'mount') {                           // wall-mount screw hole: anywhere in the box, also under modules
+    const hit = mounts.find(o => Math.hypot(o.x - mm.x, o.y - mm.y) < MOUNT.head/2 + 0.5); if (hit) return { del:hit, disc:hit };
+    const mt = { x: Math.round(mm.x/MOUNT.snap)*MOUNT.snap, y: Math.round(mm.y/MOUNT.snap)*MOUNT.snap }, why = mountProblem(mt);
+    return why ? { why:`⚠ no screw hole here: ${why}`, disc:mt } : { add:mt, disc:mt };
+  }
+  const gx = Math.floor(mm.x/GRID), gy = Math.floor(mm.y/GRID);
+  if (gx<0 || gy<0 || gx>=VBW/GRID || gy>=VBH/GRID) return {};
+  if (mode === 'hook') {                                        // mushroom cable retainer (2 x 2 cells)
+    const h = hooks.find(q => hookCells(q).some(([x,y]) => x===gx && y===gy));
+    if (h) return { del:h, cells:hookCells(h) };                // click again to remove (it's symmetric, no rotation)
+    const nh = { gx: Math.round(mm.x/GRID) - 1, gy: Math.round(mm.y/GRID) - 1 }, cells = hookCells(nh);   // centred on the grid point nearest the click
+    const mc = moduleCells(), lc = allLabelCells(), hc = allHookCells();
+    if (cells.every(([x,y]) => { const k = ck(x,y); return region.has(k) && !mc.has(k) && !lc.has(k) && !hc.has(k); })) return { add:nh, cells };
+    return { why:'⚠ a cable hook needs 10 x 10 mm (2 x 2 cells) of empty box around the click', cells };
+  }
+  if (mode === 'logo') {                                        // a noknok logo of the chosen size (top cover)
+    const lo = { gx, gy, kind:logoKind, rot:0 }, cells = logoCells(lo);   // the clicked tile = the field's bottom-left cell
+    return logoFits(lo) ? { add:lo, cells }                     // only on empty in-box tiles (solid top plate)
+      : { why:'⚠ no room for that logo here — it needs empty in-box tiles up and to the right of the click', cells };
+  }
+  const k = ck(gx,gy), cells = [[gx,gy]];
+  if (requiredCells().has(k)) return { cells };                 // never carve a module or label cell
+  return region.has(k) ? { del:k, cells } : { add:k, cells };
+}
+// Drag-painting in box mode: the cells the pointer crossed between two points (1 mm steps, a fast move skips none) ...
+function cellsBetween(a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)) || 1, out = new Set();
+  for (let i = 0; i <= n; i++) out.add(ck(Math.floor((a.x + (b.x - a.x)*i/n)/GRID), Math.floor((a.y + (b.y - a.y)*i/n)/GRID)));
+  return out;
+}
+// ... are all added to the box or all removed. Module, label and logo cells are never removed. Returns true if a cell changed.
+function paintCells(cells, add) {
+  const keep = requiredCells(), before = region.size;
+  for (const lo of logos) for (const [x,y] of logoCells(lo)) keep.add(ck(x,y));
+  for (const k of cells) { const [gx,gy] = k.split(',').map(Number);
+    if (gx<0 || gy<0 || gx>=VBW/GRID || gy>=VBH/GRID) continue;
+    if (add) region.add(k); else if (!keep.has(k)) region.delete(k); }
+  return region.size !== before;
+}
+// ---- hover preview: what a click here would change. Green = add, red = remove, grey dashed = not possible here.
+// One <g> on top of the drawing, so a mouse move needs no render(); render() wipes it with everything else.
+let hint = null;
+function clearHint() { if (hint) hint.remove(); hint = null; }
+function showHover(target, mm) {
+  clearHint();
+  const hit = wallHit(target, mm);
+  if (!hit && cellMode !== 'mount' && target.closest('g[data-id], [data-logo]')) return;   // a click selects it
+  const p = hit ? wallPlan(hit.seg, hit.t) : cellPlan(mm), key = p.add || p.del;
+  const ADD = 'var(--accent)', DEL = '#ff5c5c', NO = 'var(--muted)', col = p.add ? ADD : p.del ? DEL : NO, dash = key ? 'none' : '1.2 0.8';
+  hint = el('g', { 'pointer-events':'none' }, svg);
+  const wall = (segs, c) => { for (const sk of segs) { const [gx,gy,s] = sk.split(','), [x1,y1,x2,y2] = wallXY(+gx,+gy,s);
+    el('line', { x1,y1,x2,y2, stroke:c, 'stroke-width':3, 'stroke-opacity':0.85, 'stroke-dasharray':dash }, hint); } };
+  const look = { fill:col, 'fill-opacity': key ? 0.3 : 0, stroke:col, 'stroke-width':0.6, 'stroke-dasharray':dash };
+  if (hit) {
+    const segs = !key || wallMode === 'inner' ? [hit.seg] : featSegs(key), lost = (p.drop || []).flatMap(o => featSegs(o.key));
+    wall(lost.filter((sk, i) => !segs.includes(sk) && lost.indexOf(sk) === i), DEL);   // a feature it replaces goes too
+    wall(segs, col);
+  } else if (p.disc) el('circle', { cx:p.disc.x, cy:VBH-p.disc.y, r:MOUNT.head/2, ...look }, hint);
+  else if (p.cells) { const xs = p.cells.map(c => c[0]), ys = p.cells.map(c => c[1]), x0 = Math.min(...xs), y1 = Math.max(...ys) + 1;
+    el('rect', { x:x0*GRID, y:VBH-y1*GRID, width:(Math.max(...xs)+1-x0)*GRID, height:(y1-Math.min(...ys))*GRID, ...look }, hint); }
+}
+// red outline where a dragged module has no room (the module itself stays at its last free place)
+function showBlocked(x, y, fp) {
+  clearHint(); hint = el('g', { 'pointer-events':'none' }, svg);
+  el('rect', { x, y:VBH-(y+fp.h), width:fp.w, height:fp.h, rx:1.5, fill:'#ff2a2a', 'fill-opacity':0.12, stroke:'#ff2a2a', 'stroke-width':1, 'stroke-dasharray':'3 1.5' }, hint);
+}
+// ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell, drag on = paint ----
+let drag = null;                   // pid = the pointer that drags (a second finger must not join in)
+function endDrag(e) { drag = null; clearHint(); try { svg.releasePointerCapture(e.pointerId); } catch(_){} }
 svg.addEventListener('pointerdown', (e) => {
-  const wl = e.target.closest('[data-wall]');
-  if (wl) { const seg = wl.dataset.wall, [gx,gy,s] = seg.split(',').map((v, i) => i < 2 ? +v : v), mm = toMM(e);
-    const t = (s === 'N' || s === 'S') ? mm.x/GRID - gx : mm.y/GRID - gy;   // where along the 5 mm segment the click landed
-    const why = placeWallFeature(seg, t); if (why) warn(why); render(); return; }
-  if (cellMode === 'mount') {                       // wall-mount screw hole: anywhere in the box, also under modules
-    const mm = toMM(e), x = Math.round(mm.x/MOUNT.snap)*MOUNT.snap, y = Math.round(mm.y/MOUNT.snap)*MOUNT.snap;
-    const hit = mounts.find(o => Math.hypot(o.x - mm.x, o.y - mm.y) < MOUNT.head/2 + 0.5);
-    if (hit) mounts = mounts.filter(o => o !== hit);
-    else { const mt = { x, y }, why = mountProblem(mt); why ? warn(`⚠ no screw hole here: ${why}`) : mounts.push(mt); }
+  const wall = wallHit(e.target, toMM(e));
+  if (wall) { const why = placeWallFeature(wall.seg, wall.t); if (why) warn(why); render(); return; }
+  if (cellMode === 'mount') {
+    const plan = cellPlan(toMM(e));
+    if (plan.del) mounts = mounts.filter(o => o !== plan.del); else if (plan.add) mounts.push(plan.add); else warn(plan.why);
     selId = null; selLogo = null; render(); return;
   }
   const grp = e.target.closest('g[data-id]');
   if (grp) { const id = +grp.dataset.id; selId = id; selLogo = null; const p = placed.find(q=>q.id===id);
-    const mm = toMM(e); drag = { id, ox: mm.x-p.x, oy: mm.y-p.y }; svg.setPointerCapture(e.pointerId); render(); return; }
+    const mm = toMM(e); drag = { pid: e.pointerId, id, ox: mm.x-p.x, oy: mm.y-p.y }; svg.setPointerCapture(e.pointerId); render(); return; }
   const lg = e.target.closest('[data-logo]');       // the noknok logo drags like a module (any mode); a click selects it
   if (lg) { const lo = logos[+lg.dataset.logo];
     if (lo) { const mm = toMM(e); selId = null; selLogo = lo;
-      drag = { logo: lo, moved: false, dx: Math.floor(mm.x/GRID) - lo.gx, dy: Math.floor(mm.y/GRID) - lo.gy };
+      drag = { pid: e.pointerId, logo: lo, moved: false, dx: Math.floor(mm.x/GRID) - lo.gx, dy: Math.floor(mm.y/GRID) - lo.gy };
       try { svg.setPointerCapture(e.pointerId); } catch(_){} render(); }
     return; }
-  const mm = toMM(e); const gx = Math.floor(mm.x/GRID), gy = Math.floor(mm.y/GRID); selId = null; selLogo = null;
-  if (gx<0 || gy<0 || gx>=VBW/GRID || gy>=VBH/GRID) { render(); return; }
-  if (cellMode === 'hook') {                                    // place / remove a mushroom cable retainer (2 x 2 cells)
-    const h = hooks.find(q => hookCells(q).some(([x,y]) => x===gx && y===gy));
-    if (h) { hooks = hooks.filter(q => q !== h); render(); return; }   // click again to remove (it's symmetric, no rotation)
-    const nh = { gx: Math.round(mm.x/GRID) - 1, gy: Math.round(mm.y/GRID) - 1 };   // centred on the grid point nearest the click
-    const mc = moduleCells(), lc = allLabelCells(), hc = allHookCells();
-    if (hookCells(nh).every(([x,y]) => { const k = ck(x,y); return region.has(k) && !mc.has(k) && !lc.has(k) && !hc.has(k); })) hooks.push(nh);
-    else warn('⚠ a cable hook needs 10 x 10 mm (2 x 2 cells) of empty box around the click');
-    render(); return;
-  }
-  if (cellMode === 'logo') {                                    // add a noknok logo of the chosen size (top cover)
-    const lo = { gx, gy, kind:logoKind, rot:0 };               // the clicked tile = the field's bottom-left cell
-    if (logoFits(lo)) { logos.push(lo); selLogo = lo; logoDismissed = false; }   // only on empty in-box tiles (solid top plate)
-    else warn('⚠ no room for that logo here — it needs empty in-box tiles up and to the right of the click');
-    render(); return;
-  }
-  if (requiredCells().has(ck(gx,gy))) { render(); return; }   // never carve a module or label cell
-  autoBox = false; const k = ck(gx,gy); region.has(k) ? region.delete(k) : region.add(k); render();
+  const mm = toMM(e), plan = cellPlan(mm), { add, del } = plan; selId = null; selLogo = null;
+  if (plan.why) warn(plan.why);
+  else if (cellMode === 'hook') { if (del) hooks = hooks.filter(q => q !== del); else if (add) hooks.push(add); }
+  else if (cellMode === 'logo') { if (add) { logos.push(add); selLogo = add; logoDismissed = false; } }
+  else if (add || del) { autoBox = false; add ? region.add(add) : region.delete(del);
+    if (e.button === 0) { drag = { pid: e.pointerId, paint: true, add: !!add, last: mm, x: e.clientX, y: e.clientY }; svg.setPointerCapture(e.pointerId); } }   // the first cell decides: add or remove
+  render();
 });
 svg.addEventListener('pointermove', (e) => {
-  if (!drag) return;
+  if (drag && drag.pid !== e.pointerId) return;
+  if (drag && !e.buttons) endDrag(e);               // the release got lost (e.g. a context menu opened)
+  if (!drag) { if (e.pointerType !== 'touch') showHover(e.target, toMM(e)); return; }   // a finger has no hover
+  if (drag.paint) {
+    if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;   // a click with a shaky hand stays a click
+    const mm = toMM(e), cells = cellsBetween(drag.last, mm); drag.on = true; drag.last = mm;
+    if (paintCells(cells, drag.add)) render(); return;
+  }
   if (drag.logo) {                                  // drag the logo to wherever its whole field is free
     const mm = toMM(e), gx = Math.floor(mm.x/GRID) - drag.dx, gy = Math.floor(mm.y/GRID) - drag.dy, lo = drag.logo;
     if (lo.gx === gx && lo.gy === gy) return;
@@ -796,12 +868,13 @@ svg.addEventListener('pointermove', (e) => {
   const p = placed.find(q=>q.id===drag.id); const mm = toMM(e);
   const nx = snap(mm.x-drag.ox), ny = snap(mm.y-drag.oy), fp = footprint(p);
   // don't drop onto another module or another module's label (no overlaps)
-  if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return;
+  if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) { showBlocked(nx, ny, fp); return; }
   p.x = nx; p.y = ny; update();
 });
-svg.addEventListener('pointerup', (e) => {
-  drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){}   // (a logo click selects it: rotate / remove it with the Selected buttons)
+for (const ev of ['pointerup', 'pointercancel']) svg.addEventListener(ev, (e) => {
+  if (drag && drag.pid === e.pointerId) endDrag(e);   // (a logo click selects it: rotate / remove it with the Selected buttons)
 });
+svg.addEventListener('pointerleave', clearHint);
 
 // ================= 3D box generation =================
 const BOX = { frontT:PLATE_T, backT:2.0, wallT:1.5, postR:2.0, pegR:1.15, pegLen:1.6, socketR:1.8,   // backT 2.0: thicker, more rigid bottom cover
@@ -2241,7 +2314,7 @@ document.querySelectorAll('#cellMode button').forEach(b => b.addEventListener('c
     ? '<b>noknok logo:</b> debossed on the top cover, one 1×1 added by default in a spare tile. Pick a size above (square mark 1×1 or 2×2 cm, one-line wordmark 2×1 or 3×1 cm), then click an empty cell: the field grows up and to the right from it. <b>Drag</b> a logo to move it (any mode); <b>click</b> it to select it, then use <b>rotate</b> / <b>remove</b> under “Selected”. Show you’re part of the noknok ecosystem 💜'
     : cellMode === 'mount'
     ? '<b>Wall screw:</b> click anywhere in the box, also under a module, to add a countersunk screw hole in the bottom cover (5 mm steps); click it again to remove it. Not possible under a column or next to the box edge (it turns red). Screw the empty bottom cover to the wall, press the boards on, then click the top cover on. For 3–3.5 mm countersunk wood screws.'
-    : '<b>Reshape box:</b> click empty cells to hug, notch, or bridge modules into one box.';
+    : '<b>Reshape box:</b> click empty cells, or drag over them, to hug, notch, or bridge modules into one box.';
 }));
 // show the overlay with a message, yield a frame so it paints, then run the (blocking) work, then hide it.
 // The overlay covers the WHOLE page (position:fixed) so the layout can't be edited while an async build

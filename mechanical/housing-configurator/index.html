@@ -93,7 +93,7 @@
         <button id="rotate" disabled>⟳ rotate 90°</button>
         <button id="remove" disabled>🗑 remove</button>
       </div>
-      <div class="note" id="selNote">click a placed module to select it, then drag to move.</div>
+      <div class="note" id="selNote">click a placed module to select it, then drag to move. A red outline = no room there.</div>
       <div id="sinkBox" style="display:none;margin-top:8px;">
         <label for="sink">Sink the LED Button: <span id="sinkVal">0 mm</span></label>
         <input type="range" id="sink" min="0" max="8" step="0.5" value="0" style="width:100%;">
@@ -139,8 +139,9 @@
         <button data-kind="h20" title="one-line noknok wordmark, 2×1 cm">▭ 2×1</button>
         <button data-kind="h30" title="one-line noknok wordmark, 3×1 cm">▭ 3×1</button>
       </div>
-      <div class="note" id="cellModeNote"><b>Reshape box:</b> click empty cells to hug, notch, or bridge
-        modules into one box.</div>
+      <div class="note" id="cellModeNote"><b>Reshape box:</b> click empty cells, or drag over them, to hug,
+        notch, or bridge modules into one box.</div>
+      <div class="note">Point at a cell or a wall to see what a click does: green = add, red = remove, grey = not possible.</div>
       <div class="row" style="margin-top:6px;"><button id="resetBox">↺ reset to rectangle</button></div>
     </div>
 
