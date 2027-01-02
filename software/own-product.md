@@ -136,4 +136,4 @@ forgets the pairings. To remove your source too, delete its line in `settings.to
 | Cannot reach a brain | Same WiFi? Try the IP address instead of the name |
 | size / sha256 do not match | Run `--fix-hashes` and push; just pushed: wait 5 minutes |
 
-Want everybody to have it? [Publish it](https://github.com/buildwithnoknok/poc#contributing-a-product).
+Want everybody to have it? [Publish it](https://github.com/buildwithnoknok/poc#contributing-a-product-makers).
