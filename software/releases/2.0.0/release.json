@@ -1,0 +1,136 @@
+{
+ "format": 1,
+ "noknok": "2.0.0",
+ "circuitpython": "11.0.0",
+ "brain": {
+  "pico2w": {
+   "version": "0.134",
+   "size": 1252240,
+   "sha256": "9b8355d0b3d0ac4763d16f3799a1af16dc4356bb079a528b73d601d3e78af10d",
+   "url": "https://github.com/buildwithnoknok/brain-Pico/releases/download/brain-0.134/noknok-brain-pico2w-0.134-app.bin"
+  },
+  "esp32s3": {
+   "version": "0.134",
+   "size": 1707408,
+   "sha256": "4d6a5fe15250d5ec501eb7a5b2a0ae9f22e3de7ab42219da2b822914433fafb4",
+   "url": "https://github.com/buildwithnoknok/brain-Pico/releases/download/brain-s3-0.134/noknok-brain-s3-zero-slots-0.134-cp11.0.1-app.bin"
+  }
+ },
+ "bootloaders": {
+  "CH32V003": {
+   "version": "1.2.0",
+   "layout": 2,
+   "size": 2984,
+   "crc32": "5b0f52d3",
+   "sha256": "b4c909fb8df8a0ba9cf346cc75bf003482acd8dded0435433b3c327e214b3dcd",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-bootloader/a98d79015d962ef89b09ea647d930e16f139fba1/firmware/bin/noknok_stage1.bin"
+  },
+  "CH32V203": {
+   "version": "2.1.0",
+   "layout": 4,
+   "size": 5892,
+   "crc32": "473f5642",
+   "sha256": "58c5b8f8688a3839afa9fae7c93d1cbd6970a45582f9020bcf35a57524399676",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-USB-bootloader/e26416b1d2ba3f88256e7c3994100f4dfb58635d/firmware/bin/noknok_usb_stage1.bin"
+  }
+ },
+ "modules": {
+  "buzzer": {
+   "bus": "i2c",
+   "version": "3.6.0",
+   "layout": 2,
+   "size": 3048,
+   "crc32": "7a9ab395",
+   "sha256": "4451f38ccf154effc922d7486ea6834159c728050ce3760431257b75b4e01de8",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-buzzer/aed92b4321f6ec5a8f1023346c724a2cbc4a80be/firmware/bin/buzzer_firmware.bin"
+  },
+  "display": {
+   "bus": "i2c",
+   "version": "0.8.0",
+   "layout": 2,
+   "size": 5700,
+   "crc32": "a6eba900",
+   "sha256": "22a6641cf5c3a844129f7e8c03fdffa5a79c91db3d7a6be20c9face6e320252f",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-1.42-display/efcbea213b3baea454d1d09cb3a2d6c9626a1a48/firmware/bin/display_firmware.bin"
+  },
+  "knob": {
+   "bus": "i2c",
+   "version": "2.4.0",
+   "layout": 2,
+   "size": 2764,
+   "crc32": "94bb1c7d",
+   "sha256": "6a8d9eb01627e02398663f067e1d3e0e591ac87ba154811dd725b3b367240bb5",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-knob/f34736a3d92adb74fe2eaf56717ace75fabb8500/firmware/bin/knob_firmware.bin"
+  },
+  "led_button": {
+   "bus": "i2c",
+   "version": "2.5.0",
+   "layout": 2,
+   "size": 3200,
+   "crc32": "9f52fed7",
+   "sha256": "8af4fc09547f3c23397d3995abcd87f03fa8fd3a75cd62d7f3b05fb857acda31",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-ledbutton/122ae6be2b6df8cf26cef6de9d9d4532254becd1/firmware/bin/keyboard_firmware.bin"
+  },
+  "picohub": {
+   "bus": "i2c",
+   "version": "0.4.1",
+   "layout": 3,
+   "size": 17640,
+   "crc32": "a04c3d52",
+   "sha256": "8a712f0c47c4b38c806aa084b36e3ba2892bffdbb2067b60fe32553e40efa22f",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-I2C-picohub-MOD-0011/57f44a158c22bc89969326a0783d68572c10cd1b/firmware/bin/picohub.bin"
+  },
+  "usb_leds": {
+   "bus": "usb",
+   "version": "1.9.0",
+   "layout": null,
+   "size": 6780,
+   "crc32": "59cb8360",
+   "sha256": "2bed7af84938f1bc1b579fcd50f2e8a6318f0315774124f4f4d1ba2fbed0771c",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led/f6dc83f681b1293adc6fcd2c2b713fe2c5b594c8/firmware/bin/noknok_leds.bin"
+  },
+  "usb_leds_16x": {
+   "bus": "usb",
+   "version": "2.3.0",
+   "layout": null,
+   "size": 8840,
+   "crc32": "a563909a",
+   "sha256": "46e5bf056bee955bee8407af523aff98c8ae15129ef547e4a55fc52d8eb35d99",
+   "url": "https://raw.githubusercontent.com/buildwithnoknok/module-usb-led-16x/2e2617b03d4f86bea3245a80ca4733a6c3cd3d5b/firmware/bin/noknok_leds.bin"
+  }
+ },
+ "severity": "security",
+ "notes": "Safer: a broken setup request can no longer show your WiFi password in the device status. Easier setup: after a wrong WiFi password you can try again right away, and your product installs more reliably. Better help: the problem report now says more about a missing module. Your product, WiFi and settings stay. The device restarts by itself; please leave it plugged in until it is done.",
+ "downloads": [
+  {
+   "platform": "pico2w",
+   "version": "0.134",
+   "tag": "brain-0.134",
+   "files": [
+    "noknok-brain-pico2w-0.134-wipe.uf2"
+   ],
+   "size": 2579456,
+   "sha256": "c1ea8f76b31a6b33cb0719b05137ed9f8b84184e577b70f23c0ece60abbefd1f"
+  },
+  {
+   "platform": "pico2w",
+   "version": "0.134",
+   "tag": "brain-0.134",
+   "files": [
+    "noknok-brain-pico2w-0.134.uf2"
+   ],
+   "size": 2563072,
+   "sha256": "ca68397ae6b32b0bc83660a6298442ea937b3f6b8a3d13a4867d3441a543fa89"
+  },
+  {
+   "platform": "esp32s3",
+   "version": "0.134",
+   "tag": "brain-s3-0.134",
+   "files": [
+    "noknok-brain-s3-zero-slots-0.134-cp11.0.1-browser-repair.zip"
+   ],
+   "size": 1806108,
+   "sha256": "ce5ab33dbcae286aaad8445ba56f447b2d7a8f661cb1fc86a8487d6bcc2c20e5"
+  }
+ ]
+}
