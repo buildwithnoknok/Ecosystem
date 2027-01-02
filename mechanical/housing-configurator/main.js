@@ -675,6 +675,7 @@ function render() {
     document.getElementById('sinkBox').style.display = on ? 'block' : 'none';
     if (on) { const v = +p.sink || 0; document.getElementById('sink').value = v; document.getElementById('sinkVal').textContent = v ? `${v} mm` : '0 mm (normal)'; } }
   document.getElementById('remove').disabled = selId===null && !selLogo;
+  recordStep();   // every change of the layout ends here: one undo step if it really changed something
 }
 
 function boxSizeText() {   // outer size of the box's bounding rectangle (5 mm cells + gap + wall on each side)
@@ -799,8 +800,9 @@ svg.addEventListener('pointermove', (e) => {
   if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return;
   p.x = nx; p.y = ny; update();
 });
-svg.addEventListener('pointerup', (e) => {
+for (const ev of ['pointerup', 'pointercancel']) svg.addEventListener(ev, (e) => {
   drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){}   // (a logo click selects it: rotate / remove it with the Selected buttons)
+  recordStep();   // the whole drag = one undo step
 });
 
 // ================= 3D box generation =================
@@ -1929,6 +1931,7 @@ function show3D(on) {
   document.getElementById('grid').style.display = on ? 'none' : 'block';
   renderer.domElement.style.display = on ? 'block' : 'none';
   document.getElementById('backTo2d').style.display = on ? 'inline-block' : 'none';
+  document.getElementById('history').style.display = on ? 'none' : 'flex';
   document.getElementById('viewToggle').style.display = on ? 'flex' : 'none';
   document.getElementById('boardsBtn').style.display = on ? 'inline-block' : 'none';
   if (on) { renderer.setSize(viewEl.clientWidth, viewEl.clientHeight);
@@ -2134,7 +2137,7 @@ function buildPalette() {
     pal.appendChild(b);
   }
 }
-document.getElementById('rotate').addEventListener('click', () => {
+function rotateSelected() {
   if (selLogo) {                                    // turn the selected logo 90° (its field turns with it)
     const lo = selLogo, old = lo.rot || 0; lo.rot = (old + 90) % 360;
     if (!logoFits(lo)) { lo.rot = old; warn('⚠ no room to turn the logo here — move it first'); }
@@ -2147,7 +2150,8 @@ document.getElementById('rotate').addEventListener('click', () => {
     p.rot = old; setStatus('⚠ no room to rotate here — move the module first'); return;
   }
   update();
-});
+}
+document.getElementById('rotate').addEventListener('click', rotateSelected);
 // Sink a button module by s mm (0 = normal, else WELL.sinkMin..sinkMax). The tile grows from 20 to 25 mm toward
 // +x / +y, so it needs room there. Returns '' or a plain refusal.
 function setSink(p, s) {
@@ -2166,11 +2170,28 @@ document.getElementById('sink').addEventListener('change', (e) => {
 });
 document.getElementById('sink').addEventListener('input', (e) => {
   document.getElementById('sinkVal').textContent = +e.target.value ? `${e.target.value} mm` : '0 mm (normal)'; });
-document.getElementById('remove').addEventListener('click', () => {
+function removeSelected() {
   if (selLogo) { logos = logos.filter(l => l !== selLogo); selLogo = null; logoDismissed = true; render(); return; }   // removing = opt out of the default logo
   labels = labels.filter(l=>l.modId!==selId);   // drop that module's labels too
   placed = placed.filter(q=>q.id!==selId); selId = null; update();
-});
+}
+document.getElementById('remove').addEventListener('click', removeSelected);
+// Move the selected module or logo by whole cells (arrow keys). Same rule as dragging, and never off the design area.
+function moveSelected(dx, dy) {
+  const inside = (at, size, d, max) => d > 0 ? at + size + d <= max : d < 0 ? at + d >= 0 : true;
+  const onArea = (gx, gy, w, h) => inside(gx, w, dx, VBW/GRID) && inside(gy, h, dy, VBH/GRID);
+  const refuse = () => setStatus('⚠ no room to move it that way');
+  if (selLogo) {
+    const lo = selLogo; if (!onArea(lo.gx, lo.gy, ...logoDims(lo))) return refuse();
+    lo.gx += dx; lo.gy += dy;
+    if (!logoFits(lo)) { lo.gx -= dx; lo.gy -= dy; return refuse(); }
+    logoDismissed = false; render(); return;
+  }
+  const p = placed.find(q => q.id === selId); if (!p) return;
+  const fp = footprint(p), gx = p.x/GRID, gy = p.y/GRID, w = fp.w/GRID, h = fp.h/GRID;
+  if (!onArea(gx, gy, w, h) || !fits(gx + dx, gy + dy, w, h, occupiedBy(p.id))) return refuse();
+  p.x += dx*GRID; p.y += dy*GRID; update();
+}
 
 // ---- labels ----
 function renderLabelList() {
@@ -2212,6 +2233,7 @@ document.querySelectorAll('#labelSide button').forEach(b => b.addEventListener('
 function syncEdgeUI() { document.getElementById('edgeR').value = edgeR;
   document.getElementById('edgeRVal').textContent = edgeR ? edgeR.toFixed(1) + ' mm' : 'off (square)'; }
 document.getElementById('edgeR').addEventListener('input', (e) => { edgeR = +e.target.value; syncEdgeUI(); });
+document.getElementById('edgeR').addEventListener('change', () => recordStep());   // slider released = one undo step
 syncEdgeUI();
 document.getElementById('labelSize').addEventListener('input', (e) => {
   labelSize = +e.target.value; document.getElementById('labelSizeVal').textContent = labelSize.toFixed(1);
@@ -2322,14 +2344,8 @@ function saveDesign() {
   a.download = `noknok_housing_${placed.length}mod.json`; a.click();
   setStatus(`saved design · ${placed.length} module${placed.length!==1?'s':''} (.json)`);
 }
-// Restore a design. Tolerant: rejects non-noknok files, and skips any module key this build doesn't know
-// (so a newer file can't crash an older tool) rather than throwing.
-function loadDesign(data) {
-  if (!data || data.type !== 'noknok-housing-configurator' || !Array.isArray(data.placed)) {
-    setStatus('⚠ not a noknok design file'); return;
-  }
-  if (data.version !== 2) { setStatus('⚠ this design file is from the 10 mm grid version: open it in V8 (housing-configurator/V8/)'); return; }
-  const unknown = [...new Set(data.placed.filter(p => !MODULES[p.key]).map(p => p.key))];
+// Put a design's data into the live layout, without drawing it or reporting anything (loading a file and undo / redo).
+function restoreDesign(data) {
   placed  = data.placed.filter(p => MODULES[p.key]).map(p => ({ id:+p.id, key:p.key, x:+p.x, y:+p.y, rot:+p.rot||0,
     ...(+p.sink > 0 && canSink(MODULES[p.key]) ? { sink: Math.min(WELL.sinkMax, Math.max(WELL.sinkMin, +p.sink)) } : {}) }));
   const keptIds = new Set(placed.map(p => p.id));
@@ -2349,6 +2365,16 @@ function loadDesign(data) {
   selId   = null;
   nextId      = placed.reduce((m,p) => Math.max(m, p.id), 0) + 1;
   nextLabelId = labels.reduce((m,l) => Math.max(m, l.id), 0) + 1;
+}
+// Load a design file. Tolerant: rejects non-noknok files, and skips any module key this build doesn't know
+// (so a newer file can't crash an older tool) rather than throwing.
+function loadDesign(data) {
+  if (!data || data.type !== 'noknok-housing-configurator' || !Array.isArray(data.placed)) {
+    setStatus('⚠ not a noknok design file'); return;
+  }
+  if (data.version !== 2) { setStatus('⚠ this design file is from the 10 mm grid version: open it in V8 (housing-configurator/V8/)'); return; }
+  const unknown = [...new Set(data.placed.filter(p => !MODULES[p.key]).map(p => p.key))];
+  restoreDesign(data);
   update();
   setStatus(unknown.length
     ? `⚠ loaded, but skipped unknown module(s): ${unknown.join(', ')}`
@@ -2363,6 +2389,59 @@ document.getElementById('designFile').addEventListener('change', (e) => {
   r.readAsText(f);
   e.target.value = '';   // let the same file be chosen again
 });
+
+// ---- undo / redo ----
+// A step is the whole design as JSON text, exactly what a design file holds, so it shares nothing with the live layout.
+const UNDO_MAX = 200, undoSteps = [], redoSteps = [];
+let current = '';   // the design after the last step ('' = take the next one as it is, without a step)
+function recordStep() {
+  if (drag) return;                                 // recorded when the drag ends
+  const now = JSON.stringify(serializeDesign());
+  if (now !== current) {                            // selecting, switching modes or a refused click changes nothing
+    if (current) { undoSteps.push(current); if (undoSteps.length > UNDO_MAX) undoSteps.shift(); redoSteps.length = 0; }
+    current = now;
+  }
+  document.getElementById('undo').disabled = !undoSteps.length;
+  document.getElementById('redo').disabled = !redoSteps.length;
+  const f = document.activeElement; if (f && f.disabled) f.blur();   // a button that just went grey must not swallow the next key
+}
+// the 2D layout is on screen and nothing is in progress
+const canEdit = () => !drag && !working && svg.style.display !== 'none';
+function timeStep(from, to) {
+  if (!canEdit()) return;
+  recordStep();                                     // a slider that is still held
+  if (!from.length) return;
+  to.push(current);
+  const old = placed.find(p => p.id === selId), logoAt = logos.indexOf(selLogo), nLogos = logos.length;
+  restoreDesign(JSON.parse(from.pop())); current = '';
+  if (old && placed.some(p => p.id === old.id && p.key === old.key)) selId = old.id;   // keep the selection if it is still there
+  if (logoAt >= 0 && logos.length === nLogos) selLogo = logos[logoAt];
+  render();
+}
+function undo() { timeStep(undoSteps, redoSteps); }
+function redo() { timeStep(redoSteps, undoSteps); }
+document.getElementById('undo').addEventListener('click', undo);
+document.getElementById('redo').addEventListener('click', redo);
+
+// ---- keyboard shortcuts ----
+const ARROWS = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,1], ArrowDown:[0,-1] };
+function onKey(e) {
+  const at = (sel) => !!(e.target && e.target.matches && e.target.matches(sel));
+  if (at('input:not([type=range]), textarea, select') || !canEdit()) return;   // typing, dragging, busy or in the 3D preview
+  const k = e.key > '~' ? (e.code || '').slice(3).toLowerCase() : e.key.toLowerCase();   // non-Latin keyboard: go by the key's place
+  let act = null;
+  if (e.ctrlKey || e.metaKey) {                     // everything else with Ctrl / Cmd stays the browser's
+    if (!e.altKey) act = k === 'z' ? (e.shiftKey ? redo : undo) : k === 'y' && !e.shiftKey ? redo : null;
+  } else if (!e.altKey && (selId !== null || selLogo)) {
+    const a = ARROWS[e.key];
+    if (a) { if (!at('input[type=range]')) act = () => moveSelected(...a); }   // a focused slider keeps its arrow keys
+    else if (k === 'delete' || k === 'backspace') act = removeSelected;
+    else if (k === 'r') act = e.repeat ? null : rotateSelected;
+    else if (k === 'escape') act = () => { selId = null; selLogo = null; render(); };
+  }
+  if (act) { e.preventDefault(); act(); }
+}
+document.addEventListener('keydown', onKey);
 
 applyList(BUNDLED);
 buildPalette();
