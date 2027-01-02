@@ -329,9 +329,12 @@ function ensureDefaultLogo() {
   const hc = allHookCells(), [w, h] = logoDims({ kind:'sq10' });
   const corners = [...region].map(c => c.split(',').map(Number)).sort((a,b) => b[1]-a[1] || b[0]-a[0]);   // top-most then right-most = a quiet corner
   for (const [gx, gy] of corners) { const lo = { gx: gx - w + 1, gy: gy - h + 1, kind:'sq10', rot:0 };   // that cell = the field's top-right
-    if (logoFits(lo) && logoCells(lo).every(([x,y]) => !hc.has(ck(x,y)))) { logos.push(lo); return; } }
+    if (logoFits(lo) && logoCells(lo).every(([x,y]) => !hc.has(ck(x,y)))) { logos.push(lo); if (lost.logo) lost.logo--; return; } }   // moved, not lost
 }
-const update = () => { if (autoBox) recomputeBox(); render(); };
+function update() {
+  if (autoBox) { let n; do { n = dtFemale.size; recomputeBox(); pruneWalls(); } while (dtFemale.size < n); }   // a dropped dovetail socket no longer holds the box open
+  render();
+}
 // The box has ONE uniform interior height, set by the tallest board's stack. Mixing a very tall module
 // (the PicoHub, ~20 mm because a Pico is always plugged into it) with flat ones therefore
 // inflates the whole housing. We don't forbid it — a single box is sometimes exactly what the designer
@@ -441,9 +444,24 @@ function logoFits(lo) {
   for (const o of logos) if (o !== lo) for (const [x,y] of logoCells(o)) others.add(ck(x,y));
   return logoCells(lo).every(([x,y]) => { const k = ck(x,y); return region.has(k) && !mc.has(k) && !lc.has(k) && !others.has(k); });
 }
+// What pruneWalls() had to drop since the last status text, as { kind: count }; render() tells the user.
+let lost = {}, lostNote = '';
+const LOST_NAME = { hole:'power slot', latch:'latch', maleDT:'dovetail', femaleDT:'dovetail socket', opening:'cable opening', vent:'vent',
+  foot:'foot', ear:'screw ear', inner:'inner wall piece', hook:'cable hook', logo:'logo', bigLogo:'large logo' };
+function partCounts() {
+  const out = { inner:inner.size, hook:hooks.length, logo:logos.filter(l => l.kind === 'sq10').length }, sets = featureSets();
+  out.bigLogo = logos.length - out.logo;
+  for (const mode in sets) out[mode] = sets[mode].size; return out;
+}
+function lostText() {
+  const many = (w) => w === 'foot' ? 'feet' : w + (w.endsWith('ch') ? 'es' : 's');
+  const list = Object.keys(LOST_NAME).filter(k => lost[k]).map(k => `${lost[k]} ${lost[k] > 1 ? many(LOST_NAME[k]) : LOST_NAME[k]}`);
+  return list.length ? `⚠ removed, no longer fits the box: ${list.join(', ')}` : '';
+}
 // drop any power slot / latch whose wall is no longer a boundary of the box (e.g. after a tile is
 // removed or a module moves) — otherwise it lingers invisibly and reappears in the 3D box.
 function pruneWalls() {
+  const before = partCounts();
   const valid = new Set(boundaryWalls().map(([gx,gy,s]) => `${gx},${gy},${s}`));
   const interior = new Set(innerEdges().map(([gx,gy,s]) => `${gx},${gy},${s}`));
   for (const k of [...inner])    if (!interior.has(k)) inner.delete(k);   // a board in the way is flagged, not dropped
@@ -463,6 +481,35 @@ function pruneWalls() {
   hooks = hooks.filter(o => hookCells(o).every(([x,y]) => free(x, y)));
   logos = logos.filter(o => logoCells(o).every(([x,y]) => free(x, y)));
   if (selLogo && !logos.includes(selLogo)) selLogo = null;
+  const after = partCounts(); for (const k in before) lost[k] = (lost[k] || 0) + before[k] - after[k];
+}
+// ---- moving a module: everything that sits on the box, copied and shifted by dx, dy cells ----
+function copyParts(o, dx = 0, dy = 0) {
+  const walls = (s) => new Set([...s].map(k => { const [x, y, side] = k.split(','); return `${+x + dx},${+y + dy},${side}`; }));
+  const cells = (a) => a.map(q => ({ ...q, gx:q.gx + dx, gy:q.gy + dy }));
+  return { holes:walls(o.holes), latches:walls(o.latches), dtMale:walls(o.dtMale), dtFemale:walls(o.dtFemale), openings:walls(o.openings),
+    vents:walls(o.vents), feet:walls(o.feet), ears:walls(o.ears), inner:walls(o.inner), hooks:cells(o.hooks), logos:cells(o.logos),
+    mounts:o.mounts.map(m => ({ x:m.x + dx*GRID, y:m.y + dy*GRID })) };
+}
+const takeParts = () => copyParts({ holes, latches, dtMale, dtFemale, openings, vents, feet, ears, inner, hooks, logos, mounts });
+const putParts = (o) => { ({ holes, latches, dtMale, dtFemale, openings, vents, feet, ears, inner, hooks, logos, mounts } = o); };
+const dragStart = (p) => ({ x:p.x, y:p.y, parts:takeParts() });
+// One drag step: module p to x, y (mm). Always worked out from the start of the drag, so a shape the box only has
+// on the way costs nothing. The only module of an automatic box takes the whole box along, with all that is on it.
+function dragModule(p, x, y, start) {
+  const whole = autoBox && placed.length === 1, ox = p.x, oy = p.y, fp = footprint(p);
+  putParts(copyParts(start.parts));
+  // don't drop onto another module or another module's label (no overlaps)
+  if (whole || fits(x/GRID, y/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) { p.x = x; p.y = y; }
+  else { p.x = ox; p.y = oy; }
+  if (whole) putParts(copyParts(start.parts, (x - start.x)/GRID, (y - start.y)/GRID));
+  update();
+}
+// "reset to rectangle": the plain rectangle around modules + labels. What still has its place on it stays.
+function resetBox() {
+  const sockets = dtFemale; autoBox = true;
+  dtFemale = new Set(); recomputeBox(); dtFemale = sockets; pruneWalls();   // a socket must not hold the old shape open
+  update();
 }
 function wallXY(gx,gy,s) {          // SVG endpoints of a wall segment (Y flipped)
   const x0=gx*GRID, x1=(gx+1)*GRID, ya=VBH-(gy+1)*GRID, yb=VBH-gy*GRID;
@@ -510,6 +557,8 @@ function render() {
   svg.innerHTML = '';
   pruneWalls();          // keep power slots / latches only on walls that still exist
   ensureDefaultLogo();   // default-on branding: drop a logo in a free tile unless the user removed it
+  lostNote = lostText(); lost = {};
+  if (lostNote) warn(pendingWarn ? `${pendingWarn} · ${lostNote}` : lostNote);
   // grid lines
   const g = el('g', { stroke:'var(--grid)' }, svg);   // 5 mm lines thin, every cm a little stronger
   for (let x=0; x<=VBW; x+=GRID) el('line', {x1:x,y1:0,x2:x,y2:VBH, 'stroke-width': x % 10 ? 0.12 : 0.3}, g);
@@ -756,7 +805,7 @@ svg.addEventListener('pointerdown', (e) => {
   }
   const grp = e.target.closest('g[data-id]');
   if (grp) { const id = +grp.dataset.id; selId = id; selLogo = null; const p = placed.find(q=>q.id===id);
-    const mm = toMM(e); drag = { id, ox: mm.x-p.x, oy: mm.y-p.y }; svg.setPointerCapture(e.pointerId); render(); return; }
+    const mm = toMM(e); drag = { id, ox: mm.x-p.x, oy: mm.y-p.y, start: dragStart(p) }; svg.setPointerCapture(e.pointerId); render(); return; }
   const lg = e.target.closest('[data-logo]');       // the noknok logo drags like a module (any mode); a click selects it
   if (lg) { const lo = logos[+lg.dataset.logo];
     if (lo) { const mm = toMM(e); selId = null; selLogo = lo;
@@ -794,10 +843,7 @@ svg.addEventListener('pointermove', (e) => {
     return;
   }
   const p = placed.find(q=>q.id===drag.id); const mm = toMM(e);
-  const nx = snap(mm.x-drag.ox), ny = snap(mm.y-drag.oy), fp = footprint(p);
-  // don't drop onto another module or another module's label (no overlaps)
-  if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return;
-  p.x = nx; p.y = ny; update();
+  dragModule(p, snap(mm.x-drag.ox), snap(mm.y-drag.oy), drag.start);
 });
 svg.addEventListener('pointerup', (e) => {
   drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){}   // (a logo click selects it: rotate / remove it with the Selected buttons)
@@ -2217,10 +2263,7 @@ document.getElementById('labelSize').addEventListener('input', (e) => {
   labelSize = +e.target.value; document.getElementById('labelSizeVal').textContent = labelSize.toFixed(1);
 });
 document.getElementById('addLabel').addEventListener('click', addOrUpdateLabel);
-document.getElementById('resetBox').addEventListener('click', () => {
-  autoBox = true; holes = new Set(); latches = new Set(); dtMale = new Set(); dtFemale = new Set(); openings = new Set();
-  vents = new Set(); feet = new Set(); ears = new Set(); inner = new Set(); update();
-});
+document.getElementById('resetBox').addEventListener('click', resetBox);
 const WALL_MODE_BTNS = '#wallMode button, #joinMode button, #extraMode button';
 document.querySelectorAll(WALL_MODE_BTNS).forEach(b => b.addEventListener('click', () => {
   wallMode = b.dataset.mode;
@@ -2350,9 +2393,9 @@ function loadDesign(data) {
   nextId      = placed.reduce((m,p) => Math.max(m, p.id), 0) + 1;
   nextLabelId = labels.reduce((m,l) => Math.max(m, l.id), 0) + 1;
   update();
-  setStatus(unknown.length
+  setStatus((unknown.length
     ? `⚠ loaded, but skipped unknown module(s): ${unknown.join(', ')}`
-    : `loaded design · ${placed.length} module${placed.length!==1?'s':''}`);
+    : `loaded design · ${placed.length} module${placed.length!==1?'s':''}`) + (lostNote ? ` · ${lostNote}` : ''));
 }
 document.getElementById('saveDesign').addEventListener('click', saveDesign);
 document.getElementById('loadDesign').addEventListener('click', () => document.getElementById('designFile').click());
