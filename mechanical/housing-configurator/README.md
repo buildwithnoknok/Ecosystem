@@ -71,6 +71,8 @@ is often enough for two facing Qwiic plugs (check the cable lanes in *Boards + c
   on a segment picks the pair (left half = this and the previous segment, right half = this and the next).
   A wall that is only 5 mm long is refused with a plain message ("too short"). A new feature replaces any
   feature it overlaps; click a feature again to remove it.
+- **Paint cells** — in *box* mode, press on an empty cell and drag: if the first cell is removed the drag removes,
+  otherwise it adds. Cells of modules, labels and logos are never removed.
 - **Hover preview** — the cell or the wall segments under the mouse light up before you click: green = a click adds,
   red = it removes (also a feature that the new one replaces), grey dashed = not possible here. The preview and the
   click use the same functions (`wallPlan()`, `cellPlan()`). A touch screen has no hover, so no preview.

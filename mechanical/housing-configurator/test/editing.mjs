@@ -1,4 +1,4 @@
-// Editing the 2D layout: the hover preview says what a click will really do.
+// Editing the 2D layout: the hover preview says what a click will really do, and dragging paints cells.
 // node test/editing.mjs   SPDX-License-Identifier: MIT
 import { loadTool } from './harness.mjs';
 let fails = 0; const ok = (c, name, extra = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', name, c ? '' : extra); };
@@ -45,5 +45,17 @@ const sets = () => { const s = T.state(); return { hole:s.holes, latch:s.latches
   ok(at('26,24', 'logo').add && at('26,24', 'logo').cells.length === 4 && /no room/.test(at('28,24', 'logo').why), 'logo: 2 x 2 cells, refused at the edge');
   ok(T.cellPlan({ x:131, y:126 }, 'mount').del === T.serializeDesign().mounts[0] && /no screw hole/.test(T.cellPlan({ x:91, y:91 }, 'mount').why), 'wall screw: click again removes it, refused at the edge');
   ok(snapshot() === before, 'cellPlan() leaves the design alone'); }
+
+// --- 3. drag to paint cells
+{ const line = (a, b) => [...T.cellsBetween(a, b)];
+  ok(line({ x:91, y:91 }, { x:138, y:91 }).join(' ') === rect(18, 18, 27, 18).join(' '), 'one fast move crosses every cell of a row');
+  ok(line({ x:91, y:91 }, { x:91, y:91 }).join() === '18,18', 'no move = one cell');
+  const d = line({ x:91, y:93 }, { x:140, y:128 }).map(k => k.split(',').map(Number));
+  ok(d.every(([x, y], i) => !i || Math.abs(x - d[i-1][0]) + Math.abs(y - d[i-1][1]) <= 2), 'a slanted move leaves no gap', JSON.stringify(d));
+  load({ logos:[{ gx:25, gy:20, kind:'sq10', rot:0 }] }); const R = () => T.state().region, n = R().size;
+  ok(T.paintCells(rect(18, 21, 28, 21), false) && R().size === n - 5 && R().has('21,21') && R().has('25,21') && !R().has('19,21'), 'removing skips the module and the logo', R().size - n);
+  ok(!T.paintCells(rect(20, 24, 23, 25), false), 'removing skips the label');
+  ok(!T.paintCells(['-1,5', '72,5', '5,48'], true), 'nothing outside the design area');
+  ok(T.paintCells(rect(18, 21, 28, 21), true) && R().size === n && !T.paintCells(rect(18, 21, 28, 21), true), 'adding fills the row again, a second pass changes nothing'); }
 
 console.log(fails ? `\nFAIL: ${fails}` : '\nPASS'); process.exit(fails ? 1 : 0);

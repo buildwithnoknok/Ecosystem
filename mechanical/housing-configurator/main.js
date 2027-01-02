@@ -778,6 +778,21 @@ function cellPlan(mm, mode = cellMode) {
   if (requiredCells().has(k)) return { cells };                 // never carve a module or label cell
   return region.has(k) ? { del:k, cells } : { add:k, cells };
 }
+// Drag-painting in box mode: the cells the pointer crossed between two points (1 mm steps, a fast move skips none) ...
+function cellsBetween(a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)) || 1, out = new Set();
+  for (let i = 0; i <= n; i++) out.add(ck(Math.floor((a.x + (b.x - a.x)*i/n)/GRID), Math.floor((a.y + (b.y - a.y)*i/n)/GRID)));
+  return out;
+}
+// ... are all added to the box or all removed. Module, label and logo cells are never removed. Returns true if a cell changed.
+function paintCells(cells, add) {
+  const keep = requiredCells(), before = region.size;
+  for (const lo of logos) for (const [x,y] of logoCells(lo)) keep.add(ck(x,y));
+  for (const k of cells) { const [gx,gy] = k.split(',').map(Number);
+    if (gx<0 || gy<0 || gx>=VBW/GRID || gy>=VBH/GRID) continue;
+    if (add) region.add(k); else if (!keep.has(k)) region.delete(k); }
+  return region.size !== before;
+}
 // ---- hover preview: what a click here would change. Green = add, red = remove, grey dashed = not possible here.
 // One <g> on top of the drawing, so a mouse move needs no render(); render() wipes it with everything else.
 let hint = null;
@@ -800,8 +815,9 @@ function showHover(target, mm) {
   else if (p.cells) { const xs = p.cells.map(c => c[0]), ys = p.cells.map(c => c[1]), x0 = Math.min(...xs), y1 = Math.max(...ys) + 1;
     el('rect', { x:x0*GRID, y:VBH-y1*GRID, width:(Math.max(...xs)+1-x0)*GRID, height:(y1-Math.min(...ys))*GRID, ...look }, hint); }
 }
-// ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell ----
-let drag = null;
+// ---- pointer: wall click -> hole; module click -> select+drag; empty click -> toggle box cell, drag on = paint ----
+let drag = null;                   // pid = the pointer that drags (a second finger must not join in)
+function endDrag(e) { drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){} }
 svg.addEventListener('pointerdown', (e) => {
   const wall = wallHit(e.target, toMM(e));
   if (wall) { const why = placeWallFeature(wall.seg, wall.t); if (why) warn(why); render(); return; }
@@ -812,22 +828,30 @@ svg.addEventListener('pointerdown', (e) => {
   }
   const grp = e.target.closest('g[data-id]');
   if (grp) { const id = +grp.dataset.id; selId = id; selLogo = null; const p = placed.find(q=>q.id===id);
-    const mm = toMM(e); drag = { id, ox: mm.x-p.x, oy: mm.y-p.y }; svg.setPointerCapture(e.pointerId); render(); return; }
+    const mm = toMM(e); drag = { pid: e.pointerId, id, ox: mm.x-p.x, oy: mm.y-p.y }; svg.setPointerCapture(e.pointerId); render(); return; }
   const lg = e.target.closest('[data-logo]');       // the noknok logo drags like a module (any mode); a click selects it
   if (lg) { const lo = logos[+lg.dataset.logo];
     if (lo) { const mm = toMM(e); selId = null; selLogo = lo;
-      drag = { logo: lo, moved: false, dx: Math.floor(mm.x/GRID) - lo.gx, dy: Math.floor(mm.y/GRID) - lo.gy };
+      drag = { pid: e.pointerId, logo: lo, moved: false, dx: Math.floor(mm.x/GRID) - lo.gx, dy: Math.floor(mm.y/GRID) - lo.gy };
       try { svg.setPointerCapture(e.pointerId); } catch(_){} render(); }
     return; }
-  const plan = cellPlan(toMM(e)), { add, del } = plan; selId = null; selLogo = null;
+  const mm = toMM(e), plan = cellPlan(mm), { add, del } = plan; selId = null; selLogo = null;
   if (plan.why) warn(plan.why);
   else if (cellMode === 'hook') { if (del) hooks = hooks.filter(q => q !== del); else if (add) hooks.push(add); }
   else if (cellMode === 'logo') { if (add) { logos.push(add); selLogo = add; logoDismissed = false; } }
-  else if (add || del) { autoBox = false; add ? region.add(add) : region.delete(del); }
+  else if (add || del) { autoBox = false; add ? region.add(add) : region.delete(del);
+    if (e.button === 0) { drag = { pid: e.pointerId, paint: true, add: !!add, last: mm, x: e.clientX, y: e.clientY }; svg.setPointerCapture(e.pointerId); } }   // the first cell decides: add or remove
   render();
 });
 svg.addEventListener('pointermove', (e) => {
+  if (drag && drag.pid !== e.pointerId) return;
+  if (drag && !e.buttons) endDrag(e);               // the release got lost (e.g. a context menu opened)
   if (!drag) { if (e.pointerType !== 'touch') showHover(e.target, toMM(e)); return; }   // a finger has no hover
+  if (drag.paint) {
+    if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;   // a click with a shaky hand stays a click
+    const mm = toMM(e), cells = cellsBetween(drag.last, mm); drag.on = true; drag.last = mm;
+    if (paintCells(cells, drag.add)) render(); return;
+  }
   if (drag.logo) {                                  // drag the logo to wherever its whole field is free
     const mm = toMM(e), gx = Math.floor(mm.x/GRID) - drag.dx, gy = Math.floor(mm.y/GRID) - drag.dy, lo = drag.logo;
     if (lo.gx === gx && lo.gy === gy) return;
@@ -842,8 +866,8 @@ svg.addEventListener('pointermove', (e) => {
   if (!fits(nx/GRID, ny/GRID, fp.w/GRID, fp.h/GRID, occupiedBy(p.id))) return;
   p.x = nx; p.y = ny; update();
 });
-svg.addEventListener('pointerup', (e) => {
-  drag = null; try { svg.releasePointerCapture(e.pointerId); } catch(_){}   // (a logo click selects it: rotate / remove it with the Selected buttons)
+for (const ev of ['pointerup', 'pointercancel']) svg.addEventListener(ev, (e) => {
+  if (drag && drag.pid === e.pointerId) endDrag(e);   // (a logo click selects it: rotate / remove it with the Selected buttons)
 });
 svg.addEventListener('pointerleave', clearHint);
 
@@ -2285,7 +2309,7 @@ document.querySelectorAll('#cellMode button').forEach(b => b.addEventListener('c
     ? '<b>noknok logo:</b> debossed on the top cover, one 1×1 added by default in a spare tile. Pick a size above (square mark 1×1 or 2×2 cm, one-line wordmark 2×1 or 3×1 cm), then click an empty cell: the field grows up and to the right from it. <b>Drag</b> a logo to move it (any mode); <b>click</b> it to select it, then use <b>rotate</b> / <b>remove</b> under “Selected”. Show you’re part of the noknok ecosystem 💜'
     : cellMode === 'mount'
     ? '<b>Wall screw:</b> click anywhere in the box, also under a module, to add a countersunk screw hole in the bottom cover (5 mm steps); click it again to remove it. Not possible under a column or next to the box edge (it turns red). Screw the empty bottom cover to the wall, press the boards on, then click the top cover on. For 3–3.5 mm countersunk wood screws.'
-    : '<b>Reshape box:</b> click empty cells to hug, notch, or bridge modules into one box.';
+    : '<b>Reshape box:</b> click empty cells, or drag over them, to hug, notch, or bridge modules into one box.';
 }));
 // show the overlay with a message, yield a frame so it paints, then run the (blocking) work, then hide it.
 // The overlay covers the WHOLE page (position:fixed) so the layout can't be edited while an async build
