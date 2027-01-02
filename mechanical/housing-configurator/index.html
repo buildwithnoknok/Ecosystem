@@ -55,7 +55,7 @@
   .labelChip button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:13px; padding:0 4px; }
   .labelChip button:hover { color:var(--accent); }
   hr { border:0; border-top:1px solid #262b35; margin:2px 0; }
-  #status { position:absolute; top:12px; left:12px; background:#000a; padding:6px 10px; border-radius:6px; font-size:12px; }
+  #status { position:absolute; top:12px; left:12px; max-width:calc(100% - 200px); background:#000a; padding:6px 10px; border-radius:6px; font-size:12px; }
   #busy { display:none; position:fixed; inset:0; z-index:6; background:rgba(15,17,21,0.72); align-items:center; justify-content:center; }
   #busy > div { display:flex; gap:12px; align-items:center; background:var(--panel); border:1px solid #2a2f3a;
     border-radius:12px; padding:18px 24px; font-size:15px; color:var(--ink); box-shadow:0 8px 30px #0008; }
@@ -93,7 +93,8 @@
         <button id="rotate" disabled>⟳ rotate 90°</button>
         <button id="remove" disabled>🗑 remove</button>
       </div>
-      <div class="note" id="selNote">click a placed module to select it, then drag to move.</div>
+      <div class="note" id="selNote">click a placed module to select it, then drag to move.
+        Keys: <b>arrows</b> move 5&nbsp;mm, <b>R</b> rotate, <b>Del</b> remove, <b>Esc</b> deselect.</div>
       <div id="sinkBox" style="display:none;margin-top:8px;">
         <label for="sink">Sink the LED Button: <span id="sinkVal">0 mm</span></label>
         <input type="range" id="sink" min="0" max="8" step="0.5" value="0" style="width:100%;">
@@ -246,6 +247,10 @@
     </div>
     <button id="boardsBtn" title="Show the boards: PCB (green), sockets at their real height (grey; RED = touches the box or another module), cable lanes (orange; AMBER = runs into something, judge whether your cable fits)" style="display:none;position:absolute;top:12px;left:12px;background:var(--panel);color:var(--muted);border:1px solid #2a2f3a;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;z-index:2;">Boards + cables</button>
     <button id="backTo2d" style="display:none;position:absolute;top:12px;right:12px;background:var(--panel);color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;z-index:2;">← edit layout</button>
+    <div class="row" id="history" style="position:absolute;top:12px;right:12px;z-index:2;white-space:nowrap;">
+      <button id="undo" disabled title="Undo (Ctrl+Z, Cmd+Z on a Mac)">↶ undo</button>
+      <button id="redo" disabled title="Redo (Ctrl+Shift+Z or Ctrl+Y, Cmd on a Mac)">↷ redo</button>
+    </div>
     <svg id="grid"></svg>
   </div>
 
