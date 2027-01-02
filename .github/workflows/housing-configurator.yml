@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MIT
+# Housing configurator (mechanical/housing-configurator):
+# - tests: the three suites behind `npm test`, one job each so that they run at the same time
+# - bundle: the committed app.js is what main.js builds to, so a change cannot be merged without its build
+# The bundle job does not refresh housing-list-data.js: that reads the module repos, which change on their own.
+name: housing-configurator
+on:
+  push:
+    paths: &paths
+      - 'mechanical/housing-configurator/**'
+      - '!mechanical/housing-configurator/V*/**'
+      - '!mechanical/housing-configurator/**.md'
+      - 'mechanical/keycaps/keycap.js'
+      - 'software/thirdparty-boards.json'
+      - '.github/workflows/housing-configurator.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: mechanical/housing-configurator
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [run, extras, grid5]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: node test/${{ matrix.suite }}.mjs
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - name: app.js matches its source
+        run: |
+          node build.mjs
+          git diff --quiet -- app.js || { echo "::error::app.js is out of date: run 'npm run build' and commit app.js"; exit 1; }
